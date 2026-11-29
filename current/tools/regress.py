@@ -18,7 +18,10 @@ def check(name, ok, detail=''):
 PATH_JS = r"""()=>{const out=[];['#view','#page','#sheet'].forEach(q=>{const r=document.querySelector(q);if(!r)return;const w=document.createTreeWalker(r,NodeFilter.SHOW_TEXT);let n;while((n=w.nextNode())){if(/(?:~|\/Users)\/|AI工作夾\//.test(n.nodeValue)&&!(n.parentNode&&n.parentNode.closest('textarea,input,code,pre')))out.push(n.nodeValue.slice(0,60))}});return out}"""
 
 async def page_for(p, w, h):
-    b = await p.chromium.launch()
+    try:
+        b = await p.chromium.launch()
+    except Exception:   # 1130：playwright 自帶瀏覽器被清掉時改用系統 Chrome
+        b = await p.chromium.launch(channel='chrome')
     ctx = await b.new_context(viewport={'width': w, 'height': h}, color_scheme='dark', has_touch=w < 700, is_mobile=w < 700)
     pg = await ctx.new_page(); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)[:160]))

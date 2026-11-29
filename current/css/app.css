@@ -2181,3 +2181,12 @@ body.fselmode .ckbox .ck.want.fpick .ckbx{background:#f5b301!important;border-co
 body.fselmode .ckbox .ck.want:not(.done):not(.fpick) .ckbx{border-radius:7px!important}
 .fov .fvlog .fvp{text-align:left}
 .ckbox .ck.want.durop{z-index:21}
+/* v244 節奏清單 A 款（建置書題 9）：正在做的那一列 */
+.fov.fmin{display:none}
+.fov .fvmin{margin-left:auto;margin-right:8px;width:auto;padding:0 12px;font-size:14px;border-radius:999px;min-height:44px}
+.ck.want.cknow{--sc:#4d86ff;background:color-mix(in oklab,var(--sc) 14%,transparent);box-shadow:inset 3px 0 0 var(--sc)}
+.ckring{width:44px;height:44px;flex:none;border:0;background:none;display:grid;place-items:center;cursor:pointer;padding:0}
+.ckring i{width:22px;height:22px;border-radius:50%;border:3px solid var(--sc);box-shadow:0 0 0 3px color-mix(in oklab,var(--sc) 28%,transparent)}
+.cknclk{flex:none;font-size:14px;font-weight:800;color:color-mix(in oklab,var(--sc) 55%,var(--ink,#fff));margin-left:4px;white-space:nowrap}
+@media (prefers-reduced-motion:no-preference){.ckring i{animation:ckpulse 2.4s ease-in-out 3}}
+@keyframes ckpulse{50%{box-shadow:0 0 0 6px color-mix(in oklab,var(--sc) 18%,transparent)}}
