@@ -140,7 +140,7 @@ export async function createAdapter() {
   const mockFlag = qs.get('mock');
   const forceMock = mockFlag !== null && mockFlag !== '0';
   if ((hasKey() || hasSession()) && !forceMock && CONFIG.SUPABASE_URL.startsWith('http')) return liveAdapter();
-  const { mockAdapter } = await import('./mock.js?v241');
+  const { mockAdapter } = await import('./mock.js?v242');
   return countWrap(mockAdapter(forceMock ? mockFlag : ''));
 }
 
@@ -312,6 +312,7 @@ function liveAdapter() {
 ,
     async botInbox() { return normInbox(await rpc(R.botInbox, {})); },
     async hubToday() { return normHub(await rpc(R.hubToday, {})); },
+    async jiaoban() { return rpc('hub_jiaoban_get', {}); },   // 2026-11-29 今天交辦：本機交辦帳的單向鏡射（只讀）
     async moneySubs() { return normMoney(await rpc(R.moneySubs, {}, 0, W)); },   // v35：403＝這把金鑰不能看錢（AI協作金鑰），不是金鑰失效，不清金鑰
     // v41：目標、行事曆、生活、錢總覽。回傳原樣，app.js 檔尾轉成設計稿的形狀；寫入與錢的 403 不清金鑰
     async goals() { return rpc(R.goals, {}); },

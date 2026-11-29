@@ -2644,7 +2644,7 @@ const calUpd=()=>{const a=calAgo();return a?`<div class="mrow calupd"><small>行
 
 /* ---------- 開機 ---------- */
 (async()=>{try{
- const A=await import('./adapter.js?v241');LV.A=A;const q=new URLSearchParams(location.search),mf=q.get('mock');
+ const A=await import('./adapter.js?v242');LV.A=A;const q=new URLSearchParams(location.search),mf=q.get('mock');
  LV.forced=mf!==null&&mf!=='0';LV.nokey=!A.hasKey()&&!A.hasSession()&&!LV.forced;
  if(LV.nokey){loginShow();return}   // v60：沒金鑰也沒登入＝登入頁（示範資料改用 ?mock=1 或登入頁的「先看示範」）
  LV.api=await A.createAdapter();LV.mode=LV.api.mode;
@@ -6204,5 +6204,42 @@ function decDetailHTML(d,isDec){const txt=String(d.detail||'').trim();if(!txt)re
 const CO_CAL_RE=/客戶|交件|會議|開會|出班|進組|拍攝|外拍|評選|簡報|開標|標案|提案|審查|好咖|業主|阿肯|巴西|Louis|CC/i;
 document.addEventListener('input',e=>{if(!e.target||e.target.id!=='ceT')return;const c=document.getElementById('ceCco');if(!c||c.dataset.man)return;c.checked=CO_CAL_RE.test(e.target.value)});
 document.addEventListener('change',e=>{if(e.target&&(e.target.id==='ceCco'||e.target.id==='ceCme')){e.target.dataset.man='1';const m=document.getElementById('ceCme'),c=document.getElementById('ceCco');if(m&&c&&!m.checked&&!c.checked){m.checked=true;toast('至少要放一個行事曆')}}});
+
+
+/* ---------- v242（2026-11-29，櫃檯轉單 brief_逐流今天交辦_1129）：首頁「今天交辦」 ----------
+   老大 11/29 14:34「1,2,3都可以，只要我能夠順暢處理就好」。資料＝Mac 交辦帳 export 的單向鏡射（hub_jiaoban，launchd 每 2 分鐘推）。
+   每件一行：名稱＋白話狀態＋卡在誰；沒到位→等你回→在跑→今天完成。編號只給程式比對，畫面不顯示。決定照舊只在「要你決定」。 */
+const JB={d:null,sig:'',busy:false};
+const JBG=st=>/失敗|失聯/.test(st)?0:st==='等老大'?1:/完成|取消/.test(st)?3:2;
+const JBM=['▲ 沒到位','● 等你回','○ 在跑','✓ 完成'];
+const JBHM=t=>{const m=String(t||'').match(/(\d{1,2}):(\d{2})/);return m?m[1].padStart(2,'0')+':'+m[2]:''};
+function jbDemo(){const n=new Date().toISOString();return {updated_at:n,items:[
+ {key:'d1',名稱:'示意：標案報告書',狀態:'等老大',白話狀態:'等你回',負責者:'肉咖',下一步:'你點頭才送出',卡在誰:'老大',老大原話:'示意原話',最後更新:'',子事:false},
+ {key:'d2',名稱:'示意：精華片修改',狀態:'進行中',白話狀態:'在做',負責者:'監工',下一步:'一支好交一支',卡在誰:'',老大原話:'示意原話',最後更新:'',子事:false},
+ {key:'d3',名稱:'示意：系統整理',狀態:'完成',白話狀態:'完成',負責者:'總控',下一步:'',卡在誰:'',老大原話:'示意原話',最後更新:'',子事:false}]}}
+async function jbLoad(){if(JB.busy||!LV.api)return;JB.busy=true;
+ try{const d=(LV.forced||typeof LV.api.jiaoban!=='function')?jbDemo():await LV.api.jiaoban();const s=JSON.stringify(d&&d.items||[]);
+  const first=!JB.d;JB.d=d||{items:[]};if(s!==JB.sig||first){JB.sig=s;LV.dirty=true;paint()}}catch(e){}finally{JB.busy=false}}
+function jbDec(it){const nm=String(it.名稱||'').replace(/[\s\d_：:、，,]/g,'');if(nm.length<3)return null;
+ const hit=(DB.dec||[]).filter(d=>{const t=String((d.projFull||d.proj||'')+(d.q||'')+(d.detail||''));for(let i=0;i+3<=nm.length;i++)if(t.includes(nm.slice(i,i+3)))return true;return false});return hit.length===1?hit[0]:null}
+function jbRow(it){const g=JBG(it.狀態),who=g<3&&it.卡在誰&&it.狀態!=='等老大'?'・卡在'+it.卡在誰:'';
+ return `<div class="rowi"><div class="rowb"><button class="tx" data-act="sheet" data-id="jb:${esc(it.key)}" style="min-height:44px;text-align:left"><b>${esc(it.名稱||'')}</b><small>${esc(JBM[g].slice(0,2)+(it.白話狀態||it.狀態||'')+who)}</small></button></div></div>`}
+function jbSec(){const d=JB.d;if(!d||!Array.isArray(d.items))return '';const a=d.items.filter(x=>x&&!x.子事).slice().sort((x,y)=>JBG(x.狀態)-JBG(y.狀態)||String(y.最後更新||'').localeCompare(String(x.最後更新||'')));
+ if(!a.length)return `<section class="sec" id="secJb">${sh('','今天交代的事')}<p class="note">今天還沒有交代的事。你在 LINE 交代的會出現在這裡。</p></section>`;
+ const live=a.filter(x=>JBG(x.狀態)<3),done=a.filter(x=>JBG(x.狀態)===3),bad=live.filter(x=>JBG(x.狀態)===0).length,wait=live.filter(x=>JBG(x.狀態)===1).length;
+ const up=d.updated_at?Date.parse(d.updated_at):0,stale=up&&Date.now()-up>15*60000;
+ const small=[bad?`▲ ${bad} 件沒到位`:'',wait?`${wait} 件等你回`:'',live.length-bad-wait?`${live.length-bad-wait} 件在跑`:''].filter(Boolean).join('・')||'都做完了';
+ return `<section class="sec" id="secJb">${sh('','今天交代的事',esc(small))}`+(stale?`<p class="note" role="status">▲ 已經 ${esc(LAGO(up).replace('前',''))}沒同步，下面可能不是最新。</p>`:'')+
+  (live.length?`<div class="rows">${live.map(jbRow).join('')}</div>`:'')+
+  (done.length?`<details class="jbdone"><summary style="min-height:44px;display:flex;align-items:center;cursor:pointer">今天完成 ${done.length} 件</summary><div class="rows">${done.map(jbRow).join('')}</div></details>`:'')+`</section>`}
+{const _h=homeL2;homeL2=function(){const h=_h(),y=jbSec();if(!y)return h;const i=h.indexOf('id="secYou"'),j=i<0?h.indexOf('id="secDec"'):i;
+ if(j<0)return y+h;const k=h.lastIndexOf('<section',j);return h.slice(0,k)+y+h.slice(k)}}
+{const _s=sheetHTML;sheetHTML=function(){const a=(S.sheet||'').split(':');if(a[0]!=='jb')return _s();const key=a.slice(1).join(':');
+ const it=((JB.d&&JB.d.items)||[]).find(x=>x.key===key);if(!it)return shHead('這件不在今天的清單裡了');const g=JBG(it.狀態),dc=g===1?jbDec(it):null;
+ return shHead(esc(it.名稱||''))+`<p class="note"><b>${esc(JBM[g].slice(0,2)+(it.白話狀態||it.狀態||''))}</b>${it.負責者?'・'+esc(it.負責者)+' 負責':''}${it.卡在誰&&g<3?'・卡在'+esc(it.卡在誰):''}${it.最後更新?'・'+esc(JBHM(it.最後更新))+' 更新':''}</p>`+
+  fullP('下一步',it.下一步)+fullP('你交代時說的',it.老大原話)+
+  (g===1?`<div class="btns">${dc?B('去拍板 ›','sheet','dec:'+dc.id,'pri'):B('看要你決定 ›','jump','secDec','ghost')}</div>`:'')}}
+setTimeout(function jbTick(){jbLoad();setTimeout(jbTick,document.hidden?180000:60000)},1500);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)jbLoad()});
 
 })();
