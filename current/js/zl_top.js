@@ -67,3 +67,6 @@
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){stuck();theme();toph()});
   else {stuck();theme();toph()}
 })();
+
+/* 鎖雙指放大（老大 12/01 05:34 拍板：兩個頁面都不要能放大）。iOS 會忽略 viewport 的 user-scalable=no，所以再擋 gesture 事件與兩指以上的 touchmove；一指捲動、點按不受影響 */
+(function(){var no=function(e){e.preventDefault()};document.addEventListener('gesturestart',no,{passive:false});document.addEventListener('gesturechange',no,{passive:false});document.addEventListener('gestureend',no,{passive:false});document.addEventListener('touchmove',function(e){if(e.touches&&e.touches.length>1)e.preventDefault()},{passive:false})})();

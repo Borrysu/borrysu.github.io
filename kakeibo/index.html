@@ -2,7 +2,7 @@
 <html lang="zh-Hant" data-skin="6" data-theme="dark" data-variant="A">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default"><!-- v34.8 原值 black-translucent，退回就改回這個值 --><meta name="apple-mobile-web-app-title" content="塔塔記帳">
@@ -1265,6 +1265,8 @@ html.kk-clamp:not([data-kkh="B"]):not([data-kkh="D"]) body{bottom:auto;height:va
 </style>
 <script>/* v34.8 外殼高度模式，先套再畫；預設 C，換新鍵 kk_hmode2，v34.7 留下的 kk_hmode 不再讀 */try{var m=localStorage.getItem('kk_hmode2');if(m==='B'||m==='D')document.documentElement.setAttribute('data-kkh',m)}catch(e){}</script>
 
+<style>html,body{touch-action:pan-x pan-y}</style>
+<script>/* kk-v37.4 鎖雙指放大（老大 12/01 05:34 拍板：兩個頁面都不要能放大）。iOS 會忽略 viewport 的 user-scalable=no，所以再擋 gesture 事件與兩指以上的 touchmove；一指捲動、點按不受影響 */(function(){var no=function(e){e.preventDefault()};document.addEventListener('gesturestart',no,{passive:false});document.addEventListener('gesturechange',no,{passive:false});document.addEventListener('gestureend',no,{passive:false});document.addEventListener('touchmove',function(e){if(e.touches&&e.touches.length>1)e.preventDefault()},{passive:false})})();</script>
 </head>
 <body>
 <a class="vh" href="#main">跳到內容</a>
@@ -3825,7 +3827,7 @@ function updText(name, bal, asof, isCard) { return '[面板請塔塔更新帳戶
 /* ---------- v34.7 手機外殼高度＋除錯讀數 ----------
  不讀螢幕尺寸（不用 screen 物件）。A 模式只在「主畫面模式、100lvh 比視窗多出的高度剛好等於上方安全區」時改用 100lvh 量測值；其他模式照 CSS。
  長按標題 3 秒開關除錯浮層，可切 B／C／D（v34.8 起預設 C，存 localStorage kk_hmode2）。 */
-var KK_VER = 'kk-v37.3', KK_SHELL = '.app', KK_TITLE = '.hd-t h1';
+var KK_VER = 'kk-v37.4', KK_SHELL = '.app', KK_TITLE = '.hd-t h1';
 function kkStandalone() { try { return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches; } catch (e) { return false; } }
 function kkProbe() {
   var d = document.createElement('div');

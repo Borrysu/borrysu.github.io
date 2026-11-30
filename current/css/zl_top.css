@@ -79,3 +79,6 @@ body:has(#mkFab) .top .mkbtn{visibility:hidden}
 .app.over .toast{top:calc(var(--ph,0px) + var(--toph,57px) + 8px)}
 /* 編修模式開著時，標題列下面多了一條編修工具列（#mkBar）：toast 再往下讓到工具列下緣以下 8px（--mkpad 由 zl_top.js 量，已含 8px），免得被工具列蓋住 */
 html.marking .app.over .toast,html.marking .app.over .toast:has(#toastGo:not([hidden])){top:calc(var(--ph,0px) + var(--toph,57px) + var(--mkpad,0px))}
+
+/* 鎖雙指放大（老大 12/01 05:34 拍板：兩個頁面都不要能放大）。iOS 會忽略 viewport 的 user-scalable=no，所以JS 另擋 gesture 事件與兩指以上的 touchmove；一指捲動、點按不受影響 */
+html,body{touch-action:pan-x pan-y}
