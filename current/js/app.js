@@ -2660,7 +2660,7 @@ const calUpd=()=>{const a=calAgo();return a?`<div class="mrow calupd"><small>行
 
 /* ---------- 開機 ---------- */
 (async()=>{try{
- const A=await import('./adapter.js?v254');LV.A=A;const q=new URLSearchParams(location.search),mf=q.get('mock');
+ const A=await import('./adapter.js?v255');LV.A=A;const q=new URLSearchParams(location.search),mf=q.get('mock');
  LV.forced=mf!==null&&mf!=='0';LV.nokey=!A.hasKey()&&!A.hasSession()&&!LV.forced;
  if(LV.nokey){loginShow();return}   // v60：沒金鑰也沒登入＝登入頁（示範資料改用 ?mock=1 或登入頁的「先看示範」）
  LV.api=await A.createAdapter();LV.mode=LV.api.mode;
@@ -6458,7 +6458,7 @@ window.__ZL_SPEC_V1=1;
 repaint();
 }
 
-/* ---------- v254 d10（皮皮第四輪 12/01 05:05：前端補的做完先跟事件去重；抽屜沒案名只寫回到要你做）／v253 d10（皮皮第三輪 12/01 04:40：晚點再看不先改本機狀態、卡留原位，抽屜從 AK 列剛按的那件；沒案名做完補進最近做完；段尾目的地跟之後在一致；之後在改短）／v252 d10（皮皮第二輪 12/01 04:10：晚點再看 10 秒內抽屜就有那件、之後在帶回來時間、沒案名的做完跳最近做完）／v251 d10（2026-11-30 22:44 皮皮依手冊 v1.1 第 124、132～139、191～194、345～366 行定案；23:46 驗收第一輪退件後改；draft） ----------
+/* ---------- v255 d10（皮皮第五輪 12/01 05:25：去重時間是數字直接用、案名要一樣、容許縮到 15 秒）／v254 d10（皮皮第四輪 12/01 05:05：前端補的做完先跟事件去重；抽屜沒案名只寫回到要你做）／v253 d10（皮皮第三輪 12/01 04:40：晚點再看不先改本機狀態、卡留原位，抽屜從 AK 列剛按的那件；沒案名做完補進最近做完；段尾目的地跟之後在一致；之後在改短）／v252 d10（皮皮第二輪 12/01 04:10：晚點再看 10 秒內抽屜就有那件、之後在帶回來時間、沒案名的做完跳最近做完）／v251 d10（2026-11-30 22:44 皮皮依手冊 v1.1 第 124、132～139、191～194、345～366 行定案；23:46 驗收第一輪退件後改；draft） ----------
    按鈕要對題：要你做＝入口主鈕＋我做好了／晚點再看／交派（沒有入口的卡不開回覆列）；同意題（kind=agree，沒有就看「只有一個做法」）＝好／退回／交派；選擇題照 d02。
    案子、機會、帳單、生活不放回覆列（next_ux.js 那段關掉）。全部送 hub_ask_reply。
    按下去立刻兩行：「已回：〔按鈕字〕　復原 10」＋「之後在：案子 › 〔案名〕　去看 ›」（沒有案名＝任務 › 正在跑；晚點再看＝要你做底下的晚點再看）。
@@ -6539,12 +6539,16 @@ repaint();
  // v253（皮皮第三輪 2）：正式版按「我做好了」只把 hub_jobs 改成 done，不會寫 hub_events，所以「最近做完」(evtList) 本來沒有這件。
  // 這裡在最前面補上 30 分鐘內在這台按過「我做好了」的任務（從 AK 讀；有案名的也列，「看全部」頁才找得到每一件）
  const akLaterLive=()=>Object.keys(AK).filter(k=>{const s=AK[k];if(!akLive(s)||s.r!=='later'||s.t!=='job'||!s.job)return false;const j=akJob(s.job.id);return !(j&&j.status==='snoozed')});
- // v254（皮皮第四輪 1）：去重。已經有一筆事件、時間不早於按下的時間（容許 60 秒時鐘差），而且內容含那件的標題（或卡上顯示的那句），
- // 或案名相同、標題也相同，就不補。事件目前沒有 job id；之後後端加了 job_id 或 done 時自己寫事件，再改用 id 去重或整段拿掉。
+ // v255（皮皮第五輪）：去重。事件 e.raw 是 adapter normHub 正規化過的，at 已經是毫秒數字（是數字直接用，是文字才解析）。
+ // 條件：事件時間不早於按下時間減 15 秒（hub_ask_reply 沒回傳伺服器時間，只能用這台的按下時間，留 15 秒時鐘差），
+ // 而且兩邊案名一樣（都有就要相同、都沒有才算），內容含那件的標題或卡上那句。事件目前沒有 job id；之後後端加了 job_id 或 done 時自己寫事件，再改用 id 或整段拿掉。
  const akN=t=>String(t||'').replace(/（示意）/g,'').replace(/\s+/g,'');
+ const akAt=v=>typeof v==='number'?v:typeof v==='string'&&v?Date.parse(v):NaN;
+ const AKSLACK=15e3;
  const akHasEvt=s=>{const j=s.job||{},ttl=akN(j.title),face=akN(s.face),prj=akN(j.project);
-  return (evts()||[]).some(e=>{const r=e.raw||{},at=Date.parse(r.at);if(!(at>=s.at-60e3))return false;const sum=akN(r.summary),txt=sum+'｜'+akN(r.ask);
-   return (ttl&&txt.indexOf(ttl)>-1)||(face&&txt.indexOf(face)>-1)||(!!prj&&akN(r.project)===prj&&!!ttl&&sum===ttl)})};
+  return (evts()||[]).some(e=>{const r=e.raw||{},at=akAt(r.at);if(!(at>=s.at-AKSLACK))return false;
+   if(akN(r.project)!==prj)return false;
+   const txt=akN(r.summary)+'｜'+akN(r.ask);return (!!ttl&&txt.indexOf(ttl)>-1)||(!!face&&txt.indexOf(face)>-1)})};
  const akRecentDone=()=>Object.keys(AK).filter(k=>{const s=AK[k];return s&&s.st==='sent'&&s.r==='done'&&s.t==='job'&&s.job&&Date.now()-s.at<KEEP&&!akHasEvt(s)}).sort((a,b)=>AK[b].at-AK[a].at);
  {const _e=evtList;evtList=function(n){const h=_e(n);if(!AKON())return h;const ks=akRecentDone();if(!ks.length)return h;
   const rows=ks.map(k=>{const s=AK[k],m=Math.max(0,Math.round((Date.now()-s.at)/60e3));return `<div class="rowi akrecent" data-card="akdone-${esc(s.job.id)}"><div class="rowb"><span class="bm" aria-hidden="true">✓</span><span class="tx"><b>${esc(s.face||'這件')}</b><small>你按了我做好了・${m?m+' 分鐘前':'剛剛'}</small></span></div></div>`}).join('');
