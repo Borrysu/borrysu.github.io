@@ -2660,7 +2660,7 @@ const calUpd=()=>{const a=calAgo();return a?`<div class="mrow calupd"><small>行
 
 /* ---------- 開機 ---------- */
 (async()=>{try{
- const A=await import('./adapter.js?v249');LV.A=A;const q=new URLSearchParams(location.search),mf=q.get('mock');
+ const A=await import('./adapter.js?v250');LV.A=A;const q=new URLSearchParams(location.search),mf=q.get('mock');
  LV.forced=mf!==null&&mf!=='0';LV.nokey=!A.hasKey()&&!A.hasSession()&&!LV.forced;
  if(LV.nokey){loginShow();return}   // v60：沒金鑰也沒登入＝登入頁（示範資料改用 ?mock=1 或登入頁的「先看示範」）
  LV.api=await A.createAdapter();LV.mode=LV.api.mode;
@@ -6456,6 +6456,94 @@ if(document.readyState==='complete')capSheets();else addEventListener('load',cap
 
 window.__ZL_SPEC_V1=1;
 repaint();
+}
+
+/* ---------- v250 d10（2026-11-30 22:44 皮皮依手冊 v1.1 第 124、132～139、191～194、345～366 行定案；draft，等 390／1280 截圖驗收） ----------
+   按鈕要對題：要你做＝入口主鈕＋我做好了／晚點再看／交派（沒有入口的卡不開回覆列）；同意題（只有一個做法）＝好／退回／交派；選擇題照 d02（選項本身就是按鈕）。
+   案子、機會、帳單、生活不放回覆列（next_ux.js 那段關掉）。全部送 hub_ask_reply；按完「已回」10 秒內可復原，之後一行「之後在：哪裡・去看 ›」；送不出去卡留著寫「沒送出，再按一次」。
+   晚點再看：3 小時後回到等你（落在台北 22:00～09:00 就改隔天 09:00），伺服器讀取時判斷；這段期間不通知，只放在要你做底下的「晚點再看」抽屜。
+   開關：window.__ZL_ASK10=false 或網址 ?ask10=0 整段關，回到 v249。 */
+{const AKON=()=>window.__ZL_ASK10!==false&&!/[?&]ask10=0(&|$)/.test(location.search)&&!!(LV.api&&LV.api.askReply);
+ const AK={},AKS='zl_ask10';
+ try{const o=JSON.parse(localStorage.getItem(AKS)||'{}'),t=Date.now();Object.keys(o).forEach(k=>{if(o[k]&&t-o[k].at<30*60e3)AK[k]=o[k]})}catch(e){}
+ const akSave=()=>{try{const o={};Object.keys(AK).forEach(k=>{if(AK[k].st==='sent')o[k]=AK[k]});localStorage.setItem(AKS,JSON.stringify(o))}catch(e){}};
+ const AKB={daqi:'大器',baba:'霸霸',din:'定定',jiji:'集集',tata:'塔塔',peng:'朋朋',mon:'萌萌',kim:'金金'};
+ const akCode=n=>{n=String(n||'');for(const k in AKB)if(n.indexOf(AKB[k])>-1)return k;return LBOT(n)};
+ const AKRHY=/節奏|專注|番茄|休息|時段|張弛/;
+ const AKW={done:'我做好了',later:'晚點再看',give:'交派',ok:'好',back:'退回'};
+ const ICO={done:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"/></svg>',ok:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"/></svg>',
+  later:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>',back:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7L4 12l5 5M4 12h11a5 5 0 010 10h-2"/></svg>',
+  give:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h12M13 7l5 5-5 5"/></svg>'};
+ const akSplit=k=>{const i=k.indexOf(':');return [k.slice(0,i),k.slice(i+1)]};
+ const akJob=id=>((LV.hub&&LV.hub.jobs)||[]).find(x=>x.id===id);
+ const akDecRaw=id=>((LV.hub&&LV.hub.open)||[]).find(x=>x.id===id);
+ const akEntry=j=>{const P=ydPlan(j);return P.kind==='run'||P.kind==='link'||(P.kind==='call'&&!!P.href)};
+ const akAgree=d=>!!d&&d.kind==='choice'&&(d.opts||[]).length===1;   // 只有一個做法＝要不要照這個做
+ const akFace=(t,id)=>{if(t==='job'){const j=akJob(id);return j?ydFace(j):''}const d=(DB.dec||[]).find(x=>x.id===id);return d?clip(cleanTxt(d.ask||d.q),26):''};
+ const akPri=(t,id)=>{const j=t==='job'?akJob(id):null,d=t==='dec'?(DB.dec||[]).find(x=>x.id===id):null;
+  const s=j?[j.ask,j.title,j.note,j.project].join(' '):d?[d.q,d.proj,d.detail].join(' '):'';return AKRHY.test(s)?'din':'daqi'};
+ const akBackTo=id=>{const d=akDecRaw(id);return (d&&(d.askedBy||d.origin))||'大器'};
+ const hm=s=>{const d=new Date(s);if(isNaN(d))return '';const n=new Date(),tm=`${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`;return d.toDateString()===n.toDateString()?tm:'明天 '+tm};
+ const akB=(label,act,id,cls,x)=>`<button type="button" class="nab ${cls||''}" data-act="${act}" data-id="${esc(id)}"${x||''}>${label}</button>`;
+ const akLab=s=>s.r==='later'?`晚點再看${s.until?'（'+hm(s.until)+' 回來）':''}`:s.r==='give'?`交派給${s.to}`:s.r==='back'?`退回給${s.to}`:AKW[s.r]||s.r;
+ const akWhere=s=>s.r==='later'?'要你做底下的「晚點再看」':s.r==='done'?'大器那邊':`${s.to||'大器'}那邊`;
+ function akDone(k,s){const left=Math.max(0,Math.ceil((s.at+10e3-Date.now())/1e3)),dot=s.r==='done'||s.r==='ok'?'ok':s.r==='later'?'give':s.r;
+  return `<div class="nact akbar akdone" data-ak="${esc(k)}"><div class="nact-done" role="status"><span class="nadot nadot-${dot}" aria-hidden="true"></span><span>已回：<b>${esc(akLab(s))}</b>${left>0?'':`<small class="akwhere">之後在：${esc(akWhere(s))}</small>`}</span>${left>0?akB(`復原 <i data-akc="${esc(k)}">${left}</i>`,'akundo',k,'nab-sm'):akB('去看 ›','aklook',k,'nab-sm')}</div></div>`}
+ function akBar(t,id){const k=t+':'+id,s=AK[k]||{},ek=esc(k);
+  if(s.st==='sent')return akDone(k,s);
+  if(s.st==='back')return `<div class="nact akbar" data-ak="${ek}"><div class="nact-form"><label class="nlab">退回給${esc(s.toN||'原來那隻')}，理由（一句就好，可以空白）<input data-akin="${ek}" maxlength="80" value="${esc(s.why||'')}" placeholder="例如：先等客戶回" autocomplete="off"></label><div class="nact-row">${akB('取消','akx',k)}${akB('送出退回','aksend',k+'|back','nab-ok')}</div></div></div>`;
+  if(s.st==='give'){const pri=s.to||akPri(t,id),all=[pri].concat(Object.keys(AKB).filter(b=>b!==pri&&b!=='mon'&&b!=='kim'));
+   return `<div class="nact akbar" data-ak="${ek}"><div class="nact-form"><p class="nlab">交給誰</p><div class="nwhos" role="group" aria-label="交給誰">${all.map(b=>`<button type="button" class="nwho${b===pri?' on':''}" data-act="akwho" data-id="${esc(k+'|'+b)}" aria-pressed="${b===pri}">${AKB[b]}</button>`).join('')}</div><label class="nlab">補一句要他做什麼（可以空白）<input data-akin="${ek}" maxlength="80" value="${esc(s.why||'')}" autocomplete="off"></label><div class="nact-row">${akB('取消','akx',k)}${akB('交出去','aksend',k+'|give','nab-ok')}</div></div></div>`}
+  const rs=t==='job'?['done','later','give']:['ok','back','give'],bz=s.st==='busy'?' disabled':'';
+  return `<div class="nact akbar" data-ak="${ek}"><div class="nact-row" role="group" aria-label="回覆這件">${rs.map((r,i)=>akB(ICO[r]+AKW[r],r==='back'||r==='give'?'akopen':'akgo',k+'|'+r,i||t==='job'?'':'nab-ok',bz)).join('')}</div>${s.st==='fail'?'<p class="err akfail" role="alert">▲ 沒送出，再按一次'+(s.err?'（'+esc(s.err)+'）':'')+'</p>':''}${s.st==='busy'?'<p class="note akbusy" role="status">送出中…</p>':''}</div>`}
+ let akT=0;function akTick(){if(akT)return;akT=setInterval(()=>{let live=0,flip=0;Object.keys(AK).forEach(k=>{const s=AK[k];if(s.st!=='sent')return;const left=Math.ceil((s.at+10e3-Date.now())/1e3);
+   if(left>0){live=1;document.querySelectorAll('[data-akc]').forEach(x=>{if(x.dataset.akc===k)x.textContent=left})}else if(!s.flip){s.flip=1;flip=1}});
+  if(flip)render('keep');if(!live){clearInterval(akT);akT=0}},1000)}
+ async function akSend(k,r){const s=AK[k]||{},[t,id]=akSplit(k);if(s.st==='busy')return;
+  const to=r==='give'?AKB[s.to||akPri(t,id)]:null,note=(r==='back'||r==='give')?String(s.why||'').trim().slice(0,80)||null:null,face=akFace(t,id),bk=r==='back'?akBackTo(id):'';
+  AK[k]={st:'busy',why:s.why,to:s.to};render('keep');
+  try{const res=await LV.api.askReply(t,id,r,to,note);
+   AK[k]={st:'sent',r,t,rid:res&&res.reply_id,at:Date.now(),until:res&&res.snooze_until,to:to||bk||(res&&res.where)||'',face};akSave();render('keep');akTick();
+   setTimeout(()=>{if(AK[k]&&AK[k].st==='sent')hubAfter()},10500)}
+  catch(e){AK[k]={st:'fail',err:LERR(e),why:s.why,to:s.to};render('keep')}}
+ async function akUndo(k){const s=AK[k];if(!s||!s.rid)return;if(Date.now()-s.at>15e3){toast('超過 10 秒，收不回來了');return}
+  try{await LV.api.askUndo(s.rid);delete AK[k];akSave();await hubAfter();toast('收回了，放回原位')}catch(e){toast('沒收回：'+LERR(e))}}
+ ACT.akgo=v=>{const i=v.lastIndexOf('|');akSend(v.slice(0,i),v.slice(i+1))};
+ ACT.akopen=v=>{const i=v.lastIndexOf('|'),k=v.slice(0,i),r=v.slice(i+1),[t,id]=akSplit(k),s=AK[k]||{};
+  AK[k]={st:r,why:s.why||'',to:s.to||akPri(t,id),toN:r==='back'?akBackTo(id):''};render('keep');
+  setTimeout(()=>{const x=[...document.querySelectorAll('[data-akin]')].find(e=>e.dataset.akin===k);if(x)x.focus({preventScroll:true})},60)};
+ ACT.akx=k=>{delete AK[k];render('keep')};
+ ACT.akwho=v=>{const i=v.lastIndexOf('|'),k=v.slice(0,i);AK[k]=AK[k]||{st:'give'};AK[k].to=v.slice(i+1);render('keep')};
+ ACT.aksend=v=>{const i=v.lastIndexOf('|'),k=v.slice(0,i),x=[...document.querySelectorAll('[data-akin]')].find(e=>e.dataset.akin===k);if(AK[k]&&x)AK[k].why=x.value;akSend(k,v.slice(i+1))};
+ ACT.akundo=k=>akUndo(k);
+ ACT.aklook=k=>{const s=AK[k];if(!s)return;if(s.r==='later')return ACT.sheet('aklater');ACT.bot(s.r==='done'?'daqi':akCode(s.to))};
+ WRITE.push('akgo','aksend','akundo');
+ document.addEventListener('input',e=>{const k=e.target&&e.target.dataset&&e.target.dataset.akin;if(k&&AK[k])AK[k].why=e.target.value});
+ // 要你做：有入口的卡，主鈕固定是入口（去看片 ›、打開連結 ›、開始登入），回覆列另外一排
+ {const _m=ydMain;ydMain=function(j){if(!AKON()||!akEntry(j))return _m(j);const P=ydPlan(j),bz=YD.busy?' disabled':'';
+  if(P.kind==='run')return B(esc(P.verb),'ydrun',j.id,'pri',bz);
+  return `<a class="btn pri" style="text-decoration:none" href="${esc(P.href)}"${P.kind==='link'?' target="_blank" rel="noopener noreferrer"':''} data-act="ydgo" data-id="${esc(j.id)}">${esc(P.verb)} ›</a>`}}
+ {const _y=ydSec;ydSec=function(){let h=_y();if(!AKON())return h;
+  ydJobs().forEach(j=>{if(!akEntry(j)&&!(AK['job:'+j.id]&&AK['job:'+j.id].st==='sent'))return;const m=`<div class="rowi" data-card="${esc(j.id)}">`,s=h.indexOf(m);if(s<0)return;
+   let e=h.indexOf('<div class="rowi"',s+m.length);if(e<0)e=h.indexOf('</div></section>',s);if(e<0)return;const c=h.lastIndexOf('</div>',e-1);
+   h=h.slice(0,s)+m.replace('class="rowi"','class="rowi akrowi"')+h.slice(s+m.length,c)+akBar('job',j.id)+h.slice(c)});
+  const zz=((LV.hub&&LV.hub.jobs)||[]).filter(j=>j.status==='snoozed');if(!zz.length)return h;
+  const dr=`<button type="button" class="dcdb akzz" data-act="sheet" data-id="aklater">晚點再看 ${zz.length} 件 ›</button>`;
+  if(!h)return `<section class="sec" id="secYou">${sh('daqi','要你做','0 件')}${dr}</section>`;
+  const q=h.lastIndexOf('</section>');return h.slice(0,q)+dr+h.slice(q)}}
+ // 同意題：好／退回／交派（選擇題不動，照 d02）
+ {const _f=decFace;decFace=function(d){const f=_f(d);if(!AKON()||!akAgree(d))return f;return Object.assign({},f,{btns:akBar('dec',d.id),more:'',alt:false})}}
+ // 已經離開原位的回覆（伺服器狀態變了）：首頁「剛回覆」摘要列，30 分鐘後自己消失
+ const akGone=()=>Object.keys(AK).filter(k=>{const s=AK[k];if(s.st!=='sent')return false;const [t,id]=akSplit(k);
+  return t==='job'?!ydJobs().some(j=>j.id===id):!(DB.dec||[]).some(d=>d.id===id)});
+ {const _h=homeL2;homeL2=function(){const h=_h();if(!AKON())return h;const g=akGone();if(!g.length)return h;
+  const sec=`<section class="sec" id="secAsked">${sh('daqi','剛回覆',g.length+' 件')}<div class="rows">${g.map(k=>`<div class="rowi akrowi akgone" data-card="${esc('ak-'+k)}"><div class="rowb"><span class="tx akface"><b>${esc(AK[k].face||'這件')}</b></span></div>${akDone(k,AK[k])}</div>`).join('')}</div></section>`;
+  let i=h.indexOf('id="secYou"');if(i<0)i=h.indexOf('id="secDec"');const p=i<0?-1:h.lastIndexOf('<section',i);return p<0?sec+h:h.slice(0,p)+sec+h.slice(p)}}
+ // 晚點再看抽屜
+ {const _s=sheetHTML;sheetHTML=function(){if(S.sheet!=='aklater')return _s();const zz=((LV.hub&&LV.hub.jobs)||[]).filter(j=>j.status==='snoozed');
+  return shHead('晚點再看')+(zz.length?`<ul class="aklist">${zz.map(j=>`<li><b>${esc(ydFace(j))}</b><small>${esc(hm(j.snoozeUntil))} 回到要你做・${esc(j.project||j.agent||'大器')}</small></li>`).join('')}</ul>`:'<p class="note">沒有晚點再看的事。</p>')
+   +'<p class="note">這段期間不會通知你。到時間自己回到「要你做」；落在晚上 10 點到早上 9 點的，改成早上 9 點回來。</p>'}}
+ if(window.__zl)window.__zl.ask10={AK,akAgree,akEntry};
 }
 
 })();

@@ -16,17 +16,15 @@
    正式版 v245（皮皮 11/30）：後端還沒接，先關著，免得按了「好」卻沒送出。通通接好 hub_ask_reply 後，
    把 window.__ZL_ASKBAR 設 true（或網址加 ?askbar=1 預覽）就會出現。 */
 (function(){
+  // v250 d10（皮皮 11/30 22:44）：要你做、同意題的回覆列改由 app.js 接 hub_ask_reply；案子、機會、帳單、生活不放回覆列。這段本機版只在 ?ask10=0 且 ?askbar=1 時才出現（舊版對照用）
+  if(window.__ZL_ASK10!==false&&!/[?&]ask10=0(&|$)/.test(location.search))return;
   if(!window.__ZL_ASKBAR&&!/[?&]askbar=1(&|$)/.test(location.search))return;
   var BOTS={daqi:'大器',baba:'霸霸',din:'定定',jiji:'集集',tata:'塔塔',peng:'朋朋'};
   var RHY=/節奏|專注|番茄|休息|時段/;
   // 哪些是「要你做事或拍板」：依類型列，kind 寫進交接單
   var RULES=[
     {k:'dec', sel:'.dslide.dcx,.dcard'},
-    {k:'todo',sel:'.rowi:not(.sw):not(.mzr)', test:function(e,t){return inAskSec(e)||/▲ 等你|等你：|等你看|等你拍板|要你|回一句/.test(t)||!!e.querySelector('[data-act="yddone"]')}},
-    {k:'proj',sel:'.card.cardx:not(.ocard)', test:function(e,t){return /等你|卡在|要你/.test(t)}},
-    {k:'opp', sel:'.card.cardx.ocard'},
-    {k:'pay', sel:'.card.dr'},
-    {k:'life',sel:'.rowi.sw', test:function(e,t){return /▲ 超過/.test(t)}}
+    {k:'todo',sel:'.rowi:not(.sw):not(.mzr)', test:function(e,t){return inAskSec(e)||/▲ 等你|等你：|等你看|等你拍板|要你|回一句/.test(t)||!!e.querySelector('[data-act="yddone"]')}}
   ];
   var ASKH=/要你做|要你看|要你按|等你拍板|拍板後續/;
   function inAskSec(e){var b=e.closest('.rows,.stack');if(!b)return false;var p=b.previousElementSibling;for(var i=0;p&&i<2;i++,p=p.previousElementSibling){if(ASKH.test(p.textContent||''))return true}var s=b.closest('section');var h=s&&s.querySelector('h2,h3,.sh');return !!(h&&ASKH.test(h.textContent))}

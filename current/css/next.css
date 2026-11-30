@@ -92,3 +92,17 @@
 /* 有回覆列的列：交派已在列底，右側兩張代辦頭像收起，標題吃滿寬度 */
 .rowi.nask .rt .ydface{display:none}
 @media (min-width:900px){.nact-row,.nact-form{margin-left:0}.nact-form .nact-row{max-width:none;width:100%}}
+
+/* v250 d10：回覆列接 hub_ask_reply */
+.rowi.akrowi>.nact{margin:0 12px 12px}
+.dcx .nact.akbar{border-top:0;padding-top:4px}
+.nact.akbar .nact-row .nab{white-space:nowrap}
+.akfail{margin:8px 0 0;font-size:var(--fs-sm)}
+.akbusy{margin:6px 0 0;font-size:var(--fs-sm)}
+.akwhere{display:block;opacity:.75;margin-top:2px}
+.akdone .nab-sm i{font-style:normal;opacity:.7;margin-left:4px;font-variant-numeric:tabular-nums}
+.akzz{display:block;margin:6px 12px 0}
+.akgone .rowb{min-height:0;padding-bottom:0}
+.aklist{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.aklist li{display:grid;gap:2px;padding:12px;border-radius:12px;background:rgba(255,255,255,.05)}
+.aklist small{opacity:.75}

@@ -17,7 +17,7 @@
 //   longname     第一張卡改成很長的案名（驗右上角不跑版）
 //   xss          第一張卡的文字欄都塞惡意 HTML、連結改成 javascript:（驗跳脫用，window.__xss 應一直是 undefined）
 //   以上資料一律轉成後端（opp_list）的欄位格式再交給 normalize，所以示範與真後端走同一條路。
-import { AdapterError, normalize, normScan, normHistory, normMsgs, normInbox, normHub, normMoney } from './adapter.js?v249';
+import { AdapterError, normalize, normScan, normHistory, normMsgs, normInbox, normHub, normMoney } from './adapter.js?v250';
 
 const H = 3600e3, D = 24 * H;
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -171,6 +171,8 @@ export function mockAdapter(modeStr) {
   if (flags.has('xss')) msgs.push({ id: 3, item_id: null, kind: 'daqi', author: '大器', body: '<img src=x onerror="window.__xss=6">', created_at: new Date().toISOString() }, { id: 4, item_id: null, kind: 'bot', bot: 'tata', author: '塔塔', body: '<img src=x onerror="window.__xss=7">', created_at: new Date().toISOString() });
   // 今天頁的示範資料
   const badH = '<img src=x onerror="window.__xss=7">';
+  const askUntil = now => { const t = now + 3 * H, tp = new Date(t + 8 * H), h = tp.getUTCHours(); if (h >= 9 && h < 22) return new Date(t).toISOString();
+    const d = new Date(Date.UTC(tp.getUTCFullYear(), tp.getUTCMonth(), tp.getUTCDate() + (h >= 22 ? 1 : 0), 9 - 8)); return d.toISOString(); };
   const hub = { open: [
       { id: 'h1', project: flags.has('xss') ? badH : '藍鯨 NOVA', question: flags.has('xss') ? badH : '產品段配樂不變速，只有 3 個接點在拍上，能不能接受？', detail: flags.has('xss') ? badH : '扣合那一下不在拍上。\n\n要對拍就得把這段變速到 120 BPM，音色會變。', kind: 'choice', asked_by: flags.has('xss') ? badH : '大器', origin: '巡查待辦', created_at: new Date(Date.now() - 5 * H).toISOString(),
         options: [{ key: 'ok', label: flags.has('xss') ? badH : '接受，不變速', note: flags.has('xss') ? badH : '聽感自然', recommended: true }, { key: 'speed', label: '改成變速對拍' }] },
@@ -194,6 +196,9 @@ export function mockAdapter(modeStr) {
   hub.jobs.push({ id: 'j11', agent: 'Gig Gig', machine: 'Gig Gig 的電腦', project: '機會雷達', title: '掃創作補助新公告', status: 'running', note: '進度：Gig Gig 讀完 3 份公告，Kim Kim 在對預算', updated_at: new Date(Date.now() - 8 * 60e3).toISOString() });
   // 2026-11-24 v94 示範：網址預覽與「讀不到」換路（虛構網址與內容）
   hub.jobs.push({ id: 'j7', agent: '大器（Claude）', machine: 'Mac', project: '示範工作坊（示意）', title: '看活動頁決定要不要報名', status: 'waiting_you', ask: '看示範工作坊活動頁，決定要不要報名', note: '活動頁：https://example.org/events/demo-workshop\n群組裡的報名表 PDF 大器讀不到（附件打不開）\n想去的話回「我做好了」，大器接著幫你報名', updated_at: new Date(Date.now() - 15 * 60e3).toISOString() });
+  // v250 d10 示範：同意題（只有一個做法）、晚點再看抽屜（虛構）
+  hub.open.push({ id: 'h3', project: '某咖啡品牌開幕短片（示意）', question: '片尾 Logo 用第二版', detail: '第二版動態比較短，3 秒內收完，客戶上次說喜歡乾淨一點。', kind: 'choice', asked_by: '大器', origin: '大器', created_at: new Date(Date.now() - 50 * 60e3).toISOString(), options: [{ key: 'ok', label: '照第二版做', recommended: true }] });
+  hub.jobs.push({ id: 'j12', agent: '定定', machine: 'Mac', project: '今日節奏（示意）', title: '下午專注時段要不要往後挪', status: 'snoozed', snooze_until: askUntil(Date.now() - H), ask: '看下午專注時段排得順不順', note: '連結：https://example.com/tide', updated_at: new Date(Date.now() - 60 * 60e3).toISOString() });
   // 大器引擎燈：?mock=codex（Codex 代班）、?mock=quota（兩邊額度用完）、其餘＝Claude 正常
   hub.beats.push({ name: '大器引擎', machine: 'MacBook', expect_every_s: 3600, last_at: new Date(Date.now() - 60e3).toISOString(), late: false,
     note: flags.has('quota') ? '兩邊額度用完｜17:40 恢復' : flags.has('codex') ? 'Codex 代班｜預計 17:40 切回' : 'Claude｜額度正常' });
@@ -246,6 +251,8 @@ export function mockAdapter(modeStr) {
   const ping = () => listeners.forEach(f => f());
   const find = id => { const r = rows.find(x => x.id === id); if (!r) throw new AdapterError('server', '找不到這筆'); return r; };
   const view = r => { const o = Object.assign({}, r); delete o.full_text; o.has_full_text = !!r.full_text; o.earnings = earn(r); return o; };
+  let askSeq = 0, askLast = null; const askLog = {};
+  if (typeof window !== 'undefined') window.__askLast = () => askLast;
   const sorry = () => { if (flags.has('setfail')) throw new AdapterError('server', '伺服器沒有回應'); };
   let nextN = 0;
   const WEEK = 7 * D;
@@ -265,8 +272,27 @@ export function mockAdapter(modeStr) {
       if (flags.has('auth')) throw new AdapterError('auth', '金鑰不對', 401);
       return { items: rows.filter(r => r.status !== 'closed').map(r => normalize(view(r))), serverTime: Date.now() };
     },
-    async hubToday() { await wait(120); return normHub(JSON.parse(JSON.stringify(hub))); },
+    async hubToday() { await wait(120); const c = JSON.parse(JSON.stringify(hub)); c.jobs.forEach(j => { if (j.status === 'snoozed' && j.snooze_until && Date.parse(j.snooze_until) <= Date.now()) { j.status = 'waiting_you'; j.snooze_back = true; } }); return normHub(c); },
     async marksGet() { await wait(80); if (flags.has('marksfail')) throw new AdapterError('server', '雲端記號壞了（示意）'); try { return JSON.parse(localStorage.getItem('zl_mock_marks') || '{}'); } catch (e) { return {}; } },
+    // v250 d10：回覆列（假資料）。?mock=askfail＝送不出去
+    async askReply(target, id, reply, to, note) { await wait(300); if (flags.has('askfail')) throw new AdapterError('server', '伺服器沒有回應'); sorry();
+      const rid = 'r' + (++askSeq), now = Date.now();
+      if (target === 'job') { const j = hub.jobs.find(x => x.id === id); if (!j || j.status !== 'waiting_you') throw new AdapterError('state', '這件已經不在等你');
+        const prev = { status: j.status, snooze_until: j.snooze_until || null, reassigned_to: j.reassigned_to || null }; let where = '完成', until = null;
+        if (reply === 'done') j.status = 'done'; else if (reply === 'later') { until = askUntil(now); j.status = 'snoozed'; j.snooze_until = until; where = '晚點再看'; }
+        else if (reply === 'give') { j.status = 'reassigned'; j.reassigned_to = to || '大器'; where = j.reassigned_to; } else throw new AdapterError('server', 'bad reply');
+        askLog[rid] = { target, id, prev, at: now }; askLast = { target, id, reply, to, note }; return { ok: true, reply_id: rid, where, snooze_until: until, undo_s: 10 }; }
+      const d = hub.open.find(x => x.id === id); if (!d) throw new AdapterError('state', '這件已經不在等你');
+      const prev = JSON.parse(JSON.stringify(d)); hub.open = hub.open.filter(x => x !== d); let where = d.origin || '大器';
+      if (reply === 'ok') { const o = (d.options || [])[0] || { key: '_ok', label: '好' }; Object.assign(d, { status: 'answered', answer_key: o.key, answer_label: o.label, answer_via: '逐流回覆列', answered_at: new Date(now).toISOString(), picked_up_at: null }); hub.answered.unshift(d); }
+      else if (reply === 'back') { where = d.asked_by || d.origin || '大器'; Object.assign(d, { status: 'returned', returned_to: where, answer_key: '_back', answer_label: '退回', answer_note: note || '' }); (hub.replied = hub.replied || []).unshift(d); }
+      else if (reply === 'give') { where = to || '大器'; Object.assign(d, { status: 'reassigned', reassigned_to: where, answer_label: '交派給' + where, answer_note: note || '' }); (hub.replied = hub.replied || []).unshift(d); }
+      else throw new AdapterError('server', 'bad reply');
+      askLog[rid] = { target, id, prev, at: now }; askLast = { target, id, reply, to, note }; return { ok: true, reply_id: rid, where, snooze_until: null, undo_s: 10 }; },
+    async askUndo(rid) { await wait(200); sorry(); const L = askLog[rid]; if (!L || Date.now() - L.at > 15e3) throw new AdapterError('state', '超過時間，收不回來了'); delete askLog[rid];
+      if (L.target === 'job') { const j = hub.jobs.find(x => x.id === L.id); Object.assign(j, L.prev); }
+      else { hub.answered = hub.answered.filter(x => x.id !== L.id); hub.replied = (hub.replied || []).filter(x => x.id !== L.id); hub.open.unshift(L.prev); }
+      return { ok: true }; },
     async marksSet(scope, mark, value) { await wait(60); if (flags.has('marksfail')) throw new AdapterError('server', '雲端記號壞了（示意）'); let o = {}; try { o = JSON.parse(localStorage.getItem('zl_mock_marks') || '{}'); } catch (e) {} (o[scope] = o[scope] || {})[mark] = value === undefined ? true : value; try { localStorage.setItem('zl_mock_marks', JSON.stringify(o)); } catch (e) {} return { ok: true }; },
     async moneySubs() { await wait(150); const d = new Date(), iso = n => { const x = new Date(d.getTime() + n * 864e5); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
       return normMoney({ total_active: 4280, total_company_monthly: 600, items: [
