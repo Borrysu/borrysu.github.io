@@ -4948,7 +4948,7 @@ details.kk-more[open]>summary .kk-dots{background:var(--ink2);color:var(--solid)
   var XK = 'kk_cf_excl', VR = '老大判定不對，待塔塔重看（面板 kk-v35.4）';
   function exLocal() { try { return JSON.parse(localStorage.getItem(XK) || '{}') || {}; } catch (e) { return {}; } }
   function exRemove(id) { var x = exLocal(); delete x[id]; try { localStorage.setItem(XK, JSON.stringify(x)); } catch (e) {} }
-  function unmark(key) { var d = done(); delete d[key]; try { localStorage.setItem(DK, JSON.stringify(d)); } catch (e) {} }
+  function unmark(key) { var d = done(); delete d[key]; try { localStorage.setItem(DK, JSON.stringify(d)); } catch (e) {} cfCloud(key, { v: null, off: 1, at: new Date().toISOString() }); }
   function excl() { return []; }
   function isExcl() { return false; }
   function pendSum() {
@@ -4963,7 +4963,24 @@ details.kk-more[open]>summary .kk-dots{background:var(--ink2);color:var(--solid)
     var s = pendSum(), a = scope === 'all' ? s.all : s.acct[name], sc = scope === 'all' ? 'all' : 'acct:' + name;
     return a && a.n ? '<span class="kkpd" role="button" tabindex="0" data-kkpend="' + esc(sc) + '">含待確認 ' + a.n + ' 筆 ' + fmt(a.amt) + '</span>' : '';
   }
-  function mark(key, v) { var d = done(); d[key] = { v: v, at: new Date().toISOString() }; try { localStorage.setItem(DK, JSON.stringify(d)); } catch (e) {} }
+  function mark(key, v) { var d = done(); d[key] = { v: v, at: new Date().toISOString() }; try { localStorage.setItem(DK, JSON.stringify(d)); } catch (e) {} cfCloud(key, d[key]); }
+  /* kk-v37.3 d06（老大 11/30 22:16 同意）：處理過的記號上雲（ui_marks app=kk scope=cf_done），換手機也記得。
+     寫：本機先記，再送雲端；送不出去就留本機（照舊），下次開會把雲端沒有的補上去。取消不刪列，寫 {off:1,at}。
+     讀：開頁拿到金鑰後拉一次，用 at 比新舊合併；雲端壞了就只用本機。KK_CF_CLOUD 改 false 整段關掉。 */
+  var KK_CF_CLOUD = true, cfPulled = false;
+  function cfKey() { var k = C('key'); return KK_CF_CLOUD && typeof k === 'string' && k.length >= 20 ? k : ''; }
+  function cfCloud(key, val) { if (!cfKey()) return; try { rpc('ui_marks_set', { p_app: 'kk', p_scope: 'cf_done', p_mark: String(key).slice(0, 300), p_value: val }).catch(function () {}); } catch (e) {} }
+  function cfPull() {
+    if (cfPulled || !cfKey()) return; cfPulled = true;
+    rpc('ui_marks_get', { p_app: 'kk' }).then(function (all) {
+      var c = (all && all.cf_done) || {}, d = done(), ch = false, up = 0;
+      Object.keys(c).forEach(function (k) { var cv = c[k], lv = d[k]; if (!cv || typeof cv !== 'object') return; var ca = String(cv.at || ''), la = String((lv && lv.at) || '');
+        if (cv.off) { if (lv && la <= ca) { delete d[k]; ch = true; } }
+        else if (!lv || la < ca) { d[k] = { v: cv.v, at: cv.at }; ch = true; } });
+      Object.keys(d).forEach(function (k) { if (!c[k] && up < 60) { up++; cfCloud(k, d[k]); } });
+      if (ch) { try { localStorage.setItem(DK, JSON.stringify(d)); } catch (e) {} try { paint(); } catch (e) {} }
+    }).catch(function () { cfPulled = false; });
+  }
   function h32(s) { var h = 0; s = String(s || ''); for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
   function md(iso) { var d = new Date(iso); if (isNaN(d)) return ''; var t = new Date(d.getTime() + 8 * 3600000); return (t.getUTCMonth() + 1) + '/' + t.getUTCDate() + ' ' + String(t.getUTCHours()).padStart(2, '0') + ':' + String(t.getUTCMinutes()).padStart(2, '0'); }
   var LIAB = ['credit_card', 'loan_in'], INVK = ['stock', 'investment'];
@@ -5315,7 +5332,8 @@ details.kk-more[open]>summary .kk-dots{background:var(--ink2);color:var(--solid)
   }, { capture: true, passive: false });
   var raf = 0;
   try { new MutationObserver(function () { if (painting || raf) return; raf = requestAnimationFrame(function () { raf = 0; paint(); }); }).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
-  window.KKCF = { items: items, html: html, count: function () { return items().length; }, paint: paint, acctDiff: acctDiff, mark: mark, done: done, excl: excl, isExcl: isExcl, pendSum: pendSum, pdHtml: pdHtml, focus: focus };
+  window.KKCF = { items: items, html: html, count: function () { return items().length; }, paint: paint, acctDiff: acctDiff, mark: mark, done: done, excl: excl, isExcl: isExcl, pendSum: pendSum, pdHtml: pdHtml, focus: focus, cfPull: cfPull };
+  (function () { var n = 0, t = setInterval(function () { if (cfPulled || ++n > 40) { clearInterval(t); return; } cfPull(); }, 1500); })();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', paint); else paint();
 })();
 </script>

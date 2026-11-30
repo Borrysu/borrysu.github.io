@@ -2660,7 +2660,7 @@ const calUpd=()=>{const a=calAgo();return a?`<div class="mrow calupd"><small>行
 
 /* ---------- 開機 ---------- */
 (async()=>{try{
- const A=await import('./adapter.js?v248');LV.A=A;const q=new URLSearchParams(location.search),mf=q.get('mock');
+ const A=await import('./adapter.js?v249');LV.A=A;const q=new URLSearchParams(location.search),mf=q.get('mock');
  LV.forced=mf!==null&&mf!=='0';LV.nokey=!A.hasKey()&&!A.hasSession()&&!LV.forced;
  if(LV.nokey){loginShow();return}   // v60：沒金鑰也沒登入＝登入頁（示範資料改用 ?mock=1 或登入頁的「先看示範」）
  LV.api=await A.createAdapter();LV.mode=LV.api.mode;
@@ -6210,7 +6210,7 @@ document.addEventListener('change',e=>{const t=e.target;if(t&&t.classList&&t.cla
    執行端（非老大本人）把某步改成做完／卡住，資料庫會自動蓋 result_at／result_by（opp_progress_set 已接）；這裡把最近 7 天還沒看過的列在首頁，
    點進去就是那張卡那一步（已展開），看過記在這台裝置。 */
 function rvSeen(){try{return JSON.parse(localStorage.getItem('zl_rv')||'{}')}catch(e){return {}}}
-function rvMark(k){try{const o=rvSeen();o[k]=Date.now();const ks=Object.keys(o);if(ks.length>300)ks.sort((a,b)=>o[a]-o[b]).slice(0,ks.length-300).forEach(x=>delete o[x]);localStorage.setItem('zl_rv',JSON.stringify(o))}catch(e){}}
+function rvMark(k){try{zlMarkUp('rv_mark',k,Date.now())}catch(e){}try{const o=rvSeen();o[k]=Date.now();const ks=Object.keys(o);if(ks.length>300)ks.sort((a,b)=>o[a]-o[b]).slice(0,ks.length-300).forEach(x=>delete o[x]);localStorage.setItem('zl_rv',JSON.stringify(o))}catch(e){}}
 function rvItems(){const seen=rvSeen(),lim=Date.now()-7*864e5,out=[];(LV.items||[]).forEach(c=>{if(!c||['closed','dropped','expired'].indexOf(c.status)>-1)return;(c.progressSteps||[]).forEach((st,i)=>{if(!st||!st.result_at||/^(Borry|老大)$/.test(String(st.result_by||'')))return;const t=Date.parse(st.result_at);if(!t||t<lim)return;const k=c.id+'|'+st.name+'|'+st.result_at;if(seen[k])return;out.push({k,id:c.id,i,t,card:c.shortTitle||c.title,step:st.name,res:String(st.result||st.note||'').replace(/〔[^〕]*〕/g,'').trim()||'做完了',by:st.result_by||'大器',st:st.status})})});
  // v226（msg 1570）：同一張卡的排在一起、照步驟順序；卡跟卡之間，最近有新結果的在前
  const last={};out.forEach(x=>{last[x.id]=Math.max(last[x.id]||0,x.t)});return out.sort((a,b)=>a.id===b.id?a.i-b.i:(last[b.id]-last[a.id])||String(a.id).localeCompare(String(b.id)))}
@@ -6258,7 +6258,7 @@ window.__zl=Object.assign(window.__zl||{},{cwAsk:d=>cwAsk(d)});   /* 測試用�
 ACT.cwview=id=>{const d=(LV.cw||[]).find(x=>x.id===id)||DB.dec.find(x=>x.id===id);if(!d)return;if(d.si>-1)S.open['pst:'+d.cid+':'+d.si]=1;if(DB.proj.some(p=>p.id===d.cid))ACT.page('proj:'+d.cid);else toast('這張卡不在案子清單裡')};
 ACT.cwdone=async id=>{const d=(LV.cw||[]).find(x=>x.id===id)||DB.dec.find(x=>x.id===id);if(!d||!LV.api||!LV.api.act){toast('離線中，連上再按');return}
  try{if(d.si>-1){const P=window.__pst,old=P&&P.stepsOf(d.cid);if(!old||!old[d.si]){toast('找不到那一步');return}const nw=old.map(s=>({...s}));nw[d.si].status='done';const n=nw.findIndex((s,k)=>k>d.si&&s.status==='pending');if(n>-1&&!nw.some(s=>s.status==='current'))nw[n].status='current';await P.saveSteps(d.cid,nw,old,'這步標成做完了')}
-  else if(d.noteWait){try{const o=JSON.parse(localStorage.getItem('zl_cwn')||'{}');o[d.id+'|'+d.detail.length]=Date.now();localStorage.setItem('zl_cwn',JSON.stringify(o))}catch(e){}paint('keep');toast('這件先收起來了（卡上現況更新後會再出現）')}
+  else if(d.noteWait){try{zlMarkUp('cw_seen',d.id+'|'+d.detail.length,Date.now())}catch(e){}try{const o=JSON.parse(localStorage.getItem('zl_cwn')||'{}');o[d.id+'|'+d.detail.length]=Date.now();localStorage.setItem('zl_cwn',JSON.stringify(o))}catch(e){}paint('keep');toast('這件先收起來了（卡上現況更新後會再出現）')}
   else{const c=(LV.items||[]).find(x=>x.id===d.cid),old=String((c&&c.progressBlocker)||'');await LV.api.act(d.cid,'blocker',{text:''});await reload();paint('keep');toast('清掉卡點了',async()=>{try{await LV.api.act(d.cid,'blocker',{text:old});await reload();paint('keep');toast('還原了')}catch(e){toast('沒還原：'+LERR(e))}})}}
  catch(e){toast('沒處理到：'+LERR(e))}};
 WRITE.push('cwdone');
@@ -6350,6 +6350,27 @@ document.addEventListener('change',e=>{if(e.target&&(e.target.id==='ceCco'||e.ta
  const box=`<div class="card ydwhy"><p class="h4" style="margin-top:0">你選「${esc(YDNO.lab)}」</p><label class="f">原因（一句就好，可以空白）<textarea id="ydWhy" rows="2" maxlength="200" placeholder="例：節奏太慢，第二段再剪短"></textarea></label><div class="btns">${B('送出','ydnosend',YDNO.id+'|'+YDNO.lab,'pri wide')}</div><p class="note">會用總聊天告訴大器，這張卡先留著。</p></div>`;
  const k=h.indexOf('</h2>');const e=k>-1?h.indexOf('</div>',k):-1;return e>-1?h.slice(0,e+6)+box+h.slice(e+6):box+h}}
 
+/* ---------- v249 d06（老大 11/30 22:16 同意）：處理過的記號上雲 ----------
+   新進度看過（zl_rv → ui_marks scope rv_mark）、卡片現況「這件先收起來」（zl_cwn → cw_seen）換裝置也記得。
+   寫：本機先記，再送雲端，送不出去就留本機（照舊）。讀：開機拿到資料後拉一次，兩邊取聯集（時間取新的），本機有雲端沒有的補上去。
+   「隱藏」那一類這次不接（老大 22:33）。ZL_MARKS_CLOUD 改 false 整段關掉。 */
+var ZL_MARKS_CLOUD=true,zlMarksPulled=false;
+const ZLMK={rv_mark:'zl_rv',cw_seen:'zl_cwn'};
+function zlMarkOk(){return ZL_MARKS_CLOUD&&LV.api&&typeof LV.api.marksSet==='function'&&S.st!=='error'}
+function zlMarkUp(scope,k,v){if(!zlMarkOk())return;try{LV.api.marksSet(scope,k,v).catch(()=>{})}catch(e){}}
+function zlMarksPull(){if(zlMarksPulled||!LV.api||typeof LV.api.marksGet!=='function'||!ZL_MARKS_CLOUD)return;zlMarksPulled=true;
+ LV.api.marksGet().then(all=>{let ch=false;all=all||{};
+  Object.keys(ZLMK).forEach(sc=>{const lk=ZLMK[sc],c=all[sc]||{};let o={};try{o=JSON.parse(localStorage.getItem(lk)||'{}')||{}}catch(e){}let up=0;
+   Object.keys(c).forEach(k=>{const v=c[k];if(v===false||v==null)return;const t=typeof v==='number'?v:Date.parse(v)||1;if(!o[k]||o[k]<t){o[k]=t;ch=true}});
+   Object.keys(o).forEach(k=>{if(c[k]==null&&up<60){up++;zlMarkUp(sc,k,o[k])}});
+   if(sc==='rv_mark'){const ks=Object.keys(o);if(ks.length>300)ks.sort((a,b)=>o[a]-o[b]).slice(0,ks.length-300).forEach(x=>delete o[x])}
+   try{localStorage.setItem(lk,JSON.stringify(o))}catch(e){}});
+  if(ch){try{addCardWaits()}catch(e){}try{render('keep')}catch(e){}}})
+ .catch(()=>{zlMarksPulled=false;zlMarksTry++});}
+let zlMarksTry=0;
+{const _ad2=applyData;applyData=function(){const r=_ad2.apply(this,arguments);if(zlMarksTry<3)setTimeout(zlMarksPull,0);return r}}
+window.__zl=Object.assign(window.__zl||{},{marksPull:()=>{zlMarksPulled=false;zlMarksPull()}});
+
 /* spec v1（2026-11-30 老大 14 件定案：d02 d03 d04 d05 d12 d13＋原則 14／15、硬規則 7）
    放在主程式最後，只包既有函式，不改資料庫。退回：刪掉這一整段與 index.html 的 css/spec_v1.css 即可。 */
 {
@@ -6432,6 +6453,7 @@ function capSheets(){const keep=/drain|spin|dot|breath|blink|idle|float|bob|puls
   if(st.animationDuration&&!/infinite/.test(st.animationIterationCount||'')&&!keep.test(st.animationName||''))st.animationDuration=cap(st.animationDuration)}};
  for(const s of document.styleSheets){try{if(s.href&&new URL(s.href).origin!==location.origin)continue;walk(s.cssRules)}catch(e){}}}
 if(document.readyState==='complete')capSheets();else addEventListener('load',capSheets);
+
 window.__ZL_SPEC_V1=1;
 repaint();
 }

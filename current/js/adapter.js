@@ -140,7 +140,7 @@ export async function createAdapter() {
   const mockFlag = qs.get('mock');
   const forceMock = mockFlag !== null && mockFlag !== '0';
   if ((hasKey() || hasSession()) && !forceMock && CONFIG.SUPABASE_URL.startsWith('http')) return liveAdapter();
-  const { mockAdapter } = await import('./mock.js?v248');
+  const { mockAdapter } = await import('./mock.js?v249');
   return countWrap(mockAdapter(forceMock ? mockFlag : ''));
 }
 
@@ -312,6 +312,9 @@ function liveAdapter() {
 ,
     async botInbox() { return normInbox(await rpc(R.botInbox, {})); },
     async hubToday() { return normHub(await rpc(R.hubToday, {})); },
+    // v249 d06（老大 11/30 22:16）：處理過的記號上雲（ui_marks app=zl）。用 W：403＝這把金鑰不能寫，不清金鑰
+    async marksGet() { const d = await rpc('ui_marks_get', { p_app: 'zl' }, 8000, W); return d && typeof d === 'object' ? d : {}; },
+    async marksSet(scope, mark, value) { return rpc('ui_marks_set', { p_app: 'zl', p_scope: scope, p_mark: String(mark).slice(0, 300), p_value: value === undefined ? true : value }, 8000, W); },
     async moneySubs() { return normMoney(await rpc(R.moneySubs, {}, 0, W)); },   // v35：403＝這把金鑰不能看錢（AI協作金鑰），不是金鑰失效，不清金鑰
     // v41：目標、行事曆、生活、錢總覽。回傳原樣，app.js 檔尾轉成設計稿的形狀；寫入與錢的 403 不清金鑰
     async goals() { return rpc(R.goals, {}); },
