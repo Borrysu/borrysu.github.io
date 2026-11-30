@@ -2660,7 +2660,7 @@ const calUpd=()=>{const a=calAgo();return a?`<div class="mrow calupd"><small>行
 
 /* ---------- 開機 ---------- */
 (async()=>{try{
- const A=await import('./adapter.js?v253');LV.A=A;const q=new URLSearchParams(location.search),mf=q.get('mock');
+ const A=await import('./adapter.js?v254');LV.A=A;const q=new URLSearchParams(location.search),mf=q.get('mock');
  LV.forced=mf!==null&&mf!=='0';LV.nokey=!A.hasKey()&&!A.hasSession()&&!LV.forced;
  if(LV.nokey){loginShow();return}   // v60：沒金鑰也沒登入＝登入頁（示範資料改用 ?mock=1 或登入頁的「先看示範」）
  LV.api=await A.createAdapter();LV.mode=LV.api.mode;
@@ -6458,7 +6458,7 @@ window.__ZL_SPEC_V1=1;
 repaint();
 }
 
-/* ---------- v253 d10（皮皮第三輪 12/01 04:40：晚點再看不先改本機狀態、卡留原位，抽屜從 AK 列剛按的那件；沒案名做完補進最近做完；段尾目的地跟之後在一致；之後在改短）／v252 d10（皮皮第二輪 12/01 04:10：晚點再看 10 秒內抽屜就有那件、之後在帶回來時間、沒案名的做完跳最近做完）／v251 d10（2026-11-30 22:44 皮皮依手冊 v1.1 第 124、132～139、191～194、345～366 行定案；23:46 驗收第一輪退件後改；draft） ----------
+/* ---------- v254 d10（皮皮第四輪 12/01 05:05：前端補的做完先跟事件去重；抽屜沒案名只寫回到要你做）／v253 d10（皮皮第三輪 12/01 04:40：晚點再看不先改本機狀態、卡留原位，抽屜從 AK 列剛按的那件；沒案名做完補進最近做完；段尾目的地跟之後在一致；之後在改短）／v252 d10（皮皮第二輪 12/01 04:10：晚點再看 10 秒內抽屜就有那件、之後在帶回來時間、沒案名的做完跳最近做完）／v251 d10（2026-11-30 22:44 皮皮依手冊 v1.1 第 124、132～139、191～194、345～366 行定案；23:46 驗收第一輪退件後改；draft） ----------
    按鈕要對題：要你做＝入口主鈕＋我做好了／晚點再看／交派（沒有入口的卡不開回覆列）；同意題（kind=agree，沒有就看「只有一個做法」）＝好／退回／交派；選擇題照 d02。
    案子、機會、帳單、生活不放回覆列（next_ux.js 那段關掉）。全部送 hub_ask_reply。
    按下去立刻兩行：「已回：〔按鈕字〕　復原 10」＋「之後在：案子 › 〔案名〕　去看 ›」（沒有案名＝任務 › 正在跑；晚點再看＝要你做底下的晚點再看）。
@@ -6539,7 +6539,13 @@ repaint();
  // v253（皮皮第三輪 2）：正式版按「我做好了」只把 hub_jobs 改成 done，不會寫 hub_events，所以「最近做完」(evtList) 本來沒有這件。
  // 這裡在最前面補上 30 分鐘內在這台按過「我做好了」的任務（從 AK 讀；有案名的也列，「看全部」頁才找得到每一件）
  const akLaterLive=()=>Object.keys(AK).filter(k=>{const s=AK[k];if(!akLive(s)||s.r!=='later'||s.t!=='job'||!s.job)return false;const j=akJob(s.job.id);return !(j&&j.status==='snoozed')});
- const akRecentDone=()=>Object.keys(AK).filter(k=>{const s=AK[k];return s&&s.st==='sent'&&s.r==='done'&&s.t==='job'&&s.job&&Date.now()-s.at<KEEP}).sort((a,b)=>AK[b].at-AK[a].at);
+ // v254（皮皮第四輪 1）：去重。已經有一筆事件、時間不早於按下的時間（容許 60 秒時鐘差），而且內容含那件的標題（或卡上顯示的那句），
+ // 或案名相同、標題也相同，就不補。事件目前沒有 job id；之後後端加了 job_id 或 done 時自己寫事件，再改用 id 去重或整段拿掉。
+ const akN=t=>String(t||'').replace(/（示意）/g,'').replace(/\s+/g,'');
+ const akHasEvt=s=>{const j=s.job||{},ttl=akN(j.title),face=akN(s.face),prj=akN(j.project);
+  return (evts()||[]).some(e=>{const r=e.raw||{},at=Date.parse(r.at);if(!(at>=s.at-60e3))return false;const sum=akN(r.summary),txt=sum+'｜'+akN(r.ask);
+   return (ttl&&txt.indexOf(ttl)>-1)||(face&&txt.indexOf(face)>-1)||(!!prj&&akN(r.project)===prj&&!!ttl&&sum===ttl)})};
+ const akRecentDone=()=>Object.keys(AK).filter(k=>{const s=AK[k];return s&&s.st==='sent'&&s.r==='done'&&s.t==='job'&&s.job&&Date.now()-s.at<KEEP&&!akHasEvt(s)}).sort((a,b)=>AK[b].at-AK[a].at);
  {const _e=evtList;evtList=function(n){const h=_e(n);if(!AKON())return h;const ks=akRecentDone();if(!ks.length)return h;
   const rows=ks.map(k=>{const s=AK[k],m=Math.max(0,Math.round((Date.now()-s.at)/60e3));return `<div class="rowi akrecent" data-card="akdone-${esc(s.job.id)}"><div class="rowb"><span class="bm" aria-hidden="true">✓</span><span class="tx"><b>${esc(s.face||'這件')}</b><small>你按了我做好了・${m?m+' 分鐘前':'剛剛'}</small></span></div></div>`}).join('');
   return h.indexOf('<div class="rows">')===0?'<div class="rows">'+rows+h.slice(18):`<div class="rows">${rows}</div>`}}
@@ -6603,10 +6609,10 @@ repaint();
  {const _s=sheetHTML;sheetHTML=function(){if(S.sheet!=='aklater')return _s();
   const zz=akJobs().filter(j=>j.status==='snoozed'&&!WK[j.id]),ws=Object.keys(WK),lv=akLaterLive();
   const row=(id,face,sub,right)=>`<li class="akzrow"><div class="akzt"><b>${esc(face)}</b><small>${sub}</small></div>${right}</li>`;
-  const items=lv.map(k=>{const L=AK[k],j=L.job;return row(j.id,L.face||ydFace(j),`剛放進來・${esc(hm(L.until))} 回到要你做・${esc(j.project||j.agent||'大器')}`,akB(`復原 <i data-akc="${esc(k)}">${akLeft(L)}</i>`,'akundo',k,'nab-sm'))}).concat(ws.map(id=>{const w=WK[id];if(w.st==='sent')return row(id,w.face,'拿回來了，放回要你做',akB(`復原 <i data-akc="${esc(id)}">${akLeft(w)}</i>`,'akwakeundo',id,'nab-sm'));
+  const items=lv.map(k=>{const L=AK[k],j=L.job;return row(j.id,L.face||ydFace(j),`剛放進來・${esc(hm(L.until))} 回到要你做${j.project?'・'+esc(j.project):''}`,akB(`復原 <i data-akc="${esc(k)}">${akLeft(L)}</i>`,'akundo',k,'nab-sm'))}).concat(ws.map(id=>{const w=WK[id];if(w.st==='sent')return row(id,w.face,'拿回來了，放回要你做',akB(`復原 <i data-akc="${esc(id)}">${akLeft(w)}</i>`,'akwakeundo',id,'nab-sm'));
     if(w.st==='busy')return row(id,w.face,'拿回來中…',akB('現在拿回來','akwake',id,'nab-sm',' disabled'));
     return row(id,w.face,`<span class="akfail" role="alert">▲ 沒送出，再按一次（${esc(w.err||'')}）</span>`,akB('現在拿回來','akwake',id,'nab-sm'))})
-   .concat(zz.map(j=>{const L=AK['job:'+j.id],sub=`${esc(hm(j.snoozeUntil))} 回到要你做・${esc(j.project||j.agent||'大器')}`;
+   .concat(zz.map(j=>{const L=AK['job:'+j.id],sub=`${esc(hm(j.snoozeUntil))} 回到要你做${j.project?'・'+esc(j.project):''}`;   // v254：沒案名就只寫「回到要你做」，不接人名
     return akLive(L)&&L.r==='later'?row(j.id,ydFace(j),'剛放進來・'+sub,akB(`復原 <i data-akc="${esc('job:'+j.id)}">${akLeft(L)}</i>`,'akundo','job:'+j.id,'nab-sm'))   // v252：剛按的 10 秒內，右邊是復原
      :row(j.id,ydFace(j),sub,akB('現在拿回來','akwake',j.id,'nab-sm'))})));   // v253：10 秒內剛按晚點再看、伺服器還沒刷新的那件，從 AK 列在最前面
   return shHead('晚點再看')+(items.length?`<ul class="aklist">${items.join('')}</ul>`:'<p class="note">沒有晚點再看的事。</p>')
