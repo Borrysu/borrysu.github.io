@@ -44,8 +44,9 @@ html[data-skin] .top .mkbtn[aria-pressed="true"]{background:color-mix(in srgb,va
 @media (hover:hover){.top .mkbtn:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}}
 @media (prefers-reduced-motion:reduce){.top .mkbtn{transition:none}.top .mkbtn:active{transform:none}}
 
-/* v249.2（皮皮 PR#12 審 3）：往下捲時「離線中」那條不再滑進標題列底下，改成貼在標題列下緣跟著走。 */
-.offline{position:sticky;top:calc(56px + env(safe-area-inset-top, 0px) + 8px);z-index:19}
+/* v249.2（皮皮 PR#12 審 3）：往下捲時「離線中」那條不再滑進標題列底下，改成貼在標題列下緣跟著走。
+   v249.3：基準改用量到的標題列高度（--toph，zl_top.js 量），量不到退回 57px（含瀏海安全區）。 */
+.offline{position:sticky;top:calc(var(--toph, calc(57px + env(safe-area-inset-top, 0px))) + 8px);z-index:19}
 /* v249.2（皮皮 PR#12 審 4）：編修工具列在 390 寬折成四行、蓋住「晚安，老大」。
    窄螢幕改兩排：上排一行字（太長用…收），下排五顆鈕平分；頁面頂端讓出工具列的高度（--mkpad 由 zl_top.js 量）。 */
 @media (max-width:560px){
@@ -55,3 +56,19 @@ html[data-skin] .top .mkbtn[aria-pressed="true"]{background:color-mix(in srgb,va
   .mkbar .btn{flex:1 1 0;min-width:0;padding:0 4px}
 }
 html.marking #view{padding-top:var(--mkpad,0px)}
+
+/* v249.3（皮皮 PR#12 第二輪 1）：卡片開著時右上那顆 v84「編修」浮鈕（#mkFab）不再是黃色，跟閒置的編修鈕同一套：
+   透明底、邊 18%、字 72%（暗色外觀用白，亮色用 --ink）、視覺高 32、點擊區 44；開著（完成）用淡底 15%。
+   位置對齊底下那顆編修鈕；浮鈕在時把底下那顆藏起來（保留位置），免得兩顆疊出重影。 */
+.mkfab{top:calc(env(safe-area-inset-top, 0px) + 12px);bottom:auto;height:32px;min-height:32px;border-radius:16px;padding:0 12px 0 10px;gap:6px;
+  background:transparent;color:color-mix(in srgb,var(--ink) 72%,transparent);border:1px solid color-mix(in srgb,var(--ink) 18%,transparent);box-shadow:none;
+  font-size:var(--fs-sm);font-weight:600;-webkit-tap-highlight-color:transparent;transition:transform 140ms cubic-bezier(.23,1,.32,1),background-color 140ms cubic-bezier(.23,1,.32,1)}
+.mkfab::before{content:'';position:absolute;left:50%;top:50%;width:max(100%,44px);height:44px;transform:translate(-50%,-50%)}
+.mkfab span{font-size:16px;line-height:1;display:inline-flex}
+.mkfab:active{transform:scale(.97)}
+html[data-skin="1"] .mkfab,html[data-skin="6"] .mkfab{color:rgba(255,255,255,.72);border-color:rgba(255,255,255,.18)}
+@media (prefers-color-scheme:dark){html[data-skin="2"] .mkfab,html[data-skin="3"] .mkfab,html[data-skin="4"] .mkfab,html[data-skin="5"] .mkfab{color:rgba(255,255,255,.72);border-color:rgba(255,255,255,.18)}}
+html[data-skin] .mkfab[aria-pressed="true"]{background:color-mix(in srgb,var(--ink) 15%,transparent);color:var(--ink);border-color:color-mix(in srgb,var(--ink) 40%,transparent);box-shadow:none}
+@media (hover:hover){.mkfab:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}}
+@media (prefers-reduced-motion:reduce){.mkfab{transition:none}.mkfab:active{transform:none}}
+body:has(#mkFab) .top .mkbtn{visibility:hidden}

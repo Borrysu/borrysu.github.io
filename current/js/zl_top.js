@@ -45,17 +45,25 @@
     var p=Math.max(0,Math.round(b.getBoundingClientRect().bottom-t.getBoundingClientRect().height+8));
     root.style.setProperty('--mkpad',p+'px');
   }
-  function mkq(){if(!mq)mq=requestAnimationFrame(mkpad)}
+  /* v249.3：卡片開著時的「編修」浮鈕（#mkFab）對齊到標題列那顆編修鈕的正中，看起來就是同一顆 */
+  function fabpos(){var f=document.getElementById('mkFab'),k=document.getElementById('mkBtn');if(!f||!k)return;
+    var r=k.getBoundingClientRect();if(!r.width)return;var fw=f.offsetWidth||r.width;
+    f.style.left=Math.round(r.left+r.width/2-fw/2)+'px';f.style.right='auto';f.style.top=Math.round(r.top+r.height/2-(f.offsetHeight||32)/2)+'px'}
+  function mkq(){if(!mq)mq=requestAnimationFrame(function(){mkpad();fabpos()})}
   if(window.MutationObserver){
     new MutationObserver(mkq).observe(document.body||document.documentElement,{childList:true,subtree:false});
     new MutationObserver(mkq).observe(document.documentElement,{attributes:true,attributeFilter:['class']});
   }
   addEventListener('resize',mkq);
+  /* v249.3：量標題列實際高度給離線條當基準（--toph）；量不到就不設，CSS 退回 57px */
+  function toph(){if(!t) t=document.getElementById('top');if(!t) return;var h=t.offsetHeight;if(h>0) document.documentElement.style.setProperty('--toph',h+'px')}
+  if(window.ResizeObserver){var ro=new ResizeObserver(toph);var hook=function(){if(!t) t=document.getElementById('top');if(t) ro.observe(t)};if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',hook);else hook()}
+  addEventListener('resize',toph);
   function onScroll(){if(!q)q=requestAnimationFrame(function(){q=0;stuck()})}
   addEventListener('scroll',onScroll,{passive:true});
   if(window.MutationObserver){
     new MutationObserver(theme).observe(document.documentElement,{attributes:true,attributeFilter:['data-skin']});
   }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){stuck();theme()});
-  else {stuck();theme()}
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){stuck();theme();toph()});
+  else {stuck();theme();toph()}
 })();
