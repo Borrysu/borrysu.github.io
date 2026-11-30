@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hant" data-skin="1" data-theme="light" data-variant="A">
+<html lang="zh-Hant" data-skin="6" data-theme="dark" data-variant="A">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
@@ -13,8 +13,8 @@
 (function(){try{var q=new URLSearchParams(location.search),v=q.get("layout")||localStorage.getItem("kk_layout");if(v!=="E")return;var m=location.pathname.match(/\/k\/([A-Za-z0-9_-]{20,})\/?$/),dir=location.pathname.replace(/\/k\/[^/]+\/?$/,"/").replace(/[^/]*$/,"");q.delete("layout");if(m&&!q.get("k"))q.set("k",m[1]);var s=q.toString();location.replace(dir+"orig.html"+(s?"?"+s:"")+location.hash)}catch(e){}})();</script>
 <style>
 /* 後備值：themes.css 沒載到時仍看得見。:where 權重為零，不會蓋過 themes.css。 */
-:where(html){--bg:#fff;--bg2:#f6f6f4;--surface:#fff;--surface2:#f2f2f0;--ink:#111;--ink2:#333;--muted:#666;--line:#e4e4e0;--accent:#FF6700;--accent2:#111;--good:#1a7f4e;--warn:#a85b00;--bad:#c62828;--radius:18px;--radius-sm:10px;--shadow:0 8px 30px rgba(0,0,0,.08);--font-display:system-ui,"Noto Sans TC",sans-serif;--font-body:system-ui,"Noto Sans TC",sans-serif;--font-num:system-ui,sans-serif;--tata-body:#FF6700;--tata-eye:#fff;--blur:0px;--motion-ease:cubic-bezier(.2,.7,.2,1);--motion-dur:240ms}
-:where(html){--on-accent:#111;--on-bad:#fff;--dur:min(var(--motion-dur),400ms)}
+:where(html){--bg:#fff;--bg2:#f6f6f4;--surface:#fff;--surface2:#f2f2f0;--ink:#111;--ink2:#333;--muted:#666;--line:#e4e4e0;--accent:#FF6700;--accent2:#111;--good:#1a7f4e;--warn:#a85b00;--bad:#c62828;--radius:18px;--radius-sm:10px;--shadow:0 8px 30px rgba(0,0,0,.08);--font-display:"Noto Sans TC","Microsoft JhengHei",sans-serif;--font-body:"Noto Sans TC","Microsoft JhengHei",sans-serif;--font-num:"Rubik","Noto Sans TC",sans-serif;--tata-body:#FF6700;--tata-eye:#fff;--blur:0px;--motion-ease:cubic-bezier(.2,.7,.2,1);--motion-dur:240ms}
+:where(html){--on-accent:#111;--on-bad:#fff;--dur:min(var(--motion-dur),300ms)}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased;overflow:hidden;display:flex;flex-direction:column;-webkit-text-size-adjust:100%}
@@ -1958,9 +1958,9 @@ const RMQ=matchMedia('(prefers-reduced-motion: reduce)'); let rm=RMQ.matches;
 const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
 const LSJ=k=>{try{return JSON.parse(LS.get(k)||'null')}catch(e){return null}};
 const DMQ=matchMedia('(prefers-color-scheme: dark)'),TMS=['light','dark','system'],LOOK0=(()=>{const o=LSJ('kkD2_look')||{};return{skin:LS.get('kk_skin')||o.skin,mode:LS.get('kk_mode')||o.mode}})();
-const TM0=TMS.includes(qs.get('theme'))?qs.get('theme'):TMS.includes(LOOK0.mode)?LOOK0.mode:'system';
+const TM0=TMS.includes(qs.get('theme'))?qs.get('theme'):TMS.includes(LOOK0.mode)?LOOK0.mode:'dark';/* kk-v37.2 d08：沒存過＝深色（原值 'system'） */
 const LAY0=(()=>{const q=qs.get('layout'),v=['A','B','C'].includes(q)?q:LS.get('kk_layout');return ['A','B','C'].includes(v)?v:'A'})();
-const S={v:LAY0,skin:qs.get('skin')||(/^[1-6]$/.test(String(LOOK0.skin))?String(LOOK0.skin):'1'),tmode:TM0,theme:TM0==='system'?(DMQ.matches?'dark':'light'):TM0,scn:'normal',tab:qs.get('tab')||'home',
+const S={v:LAY0,skin:qs.get('skin')||(/^[1-6]$/.test(String(LOOK0.skin))?String(LOOK0.skin):'6')/* kk-v37.2 d08：沒存過＝外觀 6（原值 '1'） */,tmode:TM0,theme:TM0==='system'?(DMQ.matches?'dark':'light'):TM0,scn:'normal',tab:qs.get('tab')||'home',
   mask:false,fix:{},ok:new Set(),voided:new Set(),paid:new Set(),cancel:new Set(),added:[],chat:[],bchat:[],ctx:null,
   cIdx:0,bIdx:0,fIdx:0,lf:'all',ff:'all',showPaid:false,hide:{subs:true,acct:true},scroll:{},stack:[],ed:null,add:null,loading:true,seq:0,per:0,showVoid:false,q:'',inv:false,af:'all',asort:'used',aorder:null,bseg:qs.get('seg')==='stats'?'stats':'budget',sIdx:0,exc:new Set(),subsAdded:[],subFix:{},subArch:new Set(),from:'home',ae:null,refAt:0,accts:[],aopen:new Set(),acg:LSJ('kkD2_acg')||{},gig:0,gigDraft:false,pendDone:new Set(),from2:'accounts',
   /* 單 F2 */rcvGot:new Set(),rcvRem:new Set(),rcvX:0,rcvTx:{},draftRcv:null,kim:{},pay:null,payReq:{},billFix:{},subPaid:new Set(),payTx:{},paidAc:{}};
@@ -2192,7 +2192,7 @@ function kkSide(){/* 不擋首頁：訂閱、應收、回報、偏好、上一�
   rpc('kk_subs_list',{}).then(s=>{KD.subs=s;kkCacheSave();re()}).catch(()=>{});
   rpc('opp_receivables',{}).then(r=>{KD.rcv=r;kkCacheSave();re()}).catch(()=>{});
   rpc('kk_reports_list',{p_limit:20}).then(r=>{KD.reps=r;kkCacheSave();re();thIngest(r)}).catch(()=>{});
-  rpc('kk_prefs_get',{}).then(p=>{KD.prefs=p||{};kkCacheSave();re()}).catch(()=>{});
+  rpc('kk_prefs_get',{}).then(p=>{KD.prefs=p||{};kkCacheSave();kkLookCloud();re()}).catch(()=>{});
   if(KD.cur)rpc('list_transactions',{p_period_start:addMonths(KD.cur,-1),p_include_void:false}).then(l=>{KD.prevL=l;re()}).catch(()=>{});
   if(KD.cur)rpc('get_overview',{p_period_start:addMonths(KD.cur,-1)}).then(po=>{const m={};(po.category_share||[]).forEach(r=>{m[r.category]=Number(r.expense)||0});KD.prevCat=m;re()}).catch(()=>{});
 }
@@ -2235,7 +2235,7 @@ function kkAfterFirst(){normalizeUrl();startRealtime();kkSide();quoteGo(false);
 /* ---------- 版面切換：A 塔塔說、B 儀表板、C 一次一張在這頁；E 原版進化在 orig.html ---------- */
 const LAYS=[['A','塔塔說'],['B','儀表板'],['C','一次一張'],['E','原版進化']];
 function origHref(){const dir=location.pathname.replace(/\/k\/[^/]+\/?$/,'/').replace(/[^/]*$/,'');const u=new URL(location.href);u.pathname=dir+'orig.html';if(KEY.length>=20&&!u.searchParams.get('k'))u.searchParams.set('k',KEY);u.searchParams.delete('layout');return u.pathname+u.search+location.hash}
-function setLayout(v){if(!LAYS.some(x=>x[0]===v))return;LS.set('kk_layout',v);closeLay();
+function setLayout(v){if(!LAYS.some(x=>x[0]===v))return;LS.set('kk_layout',v);closeLay();if(v!=='E'){const _v=S.v;S.v=v;kkLookPush();S.v=_v}
   if(v==='E'){location.href=origHref();return}
   if(S.v===v){toast('已經是「'+LAYS.find(x=>x[0]===v)[1]+'」');return}
   S.v=v;prevNum={};S.cIdx=S.bIdx=S.fIdx=0;closeBub();closeSheet();syncSkin();remountHd();render('f');toast('版面換成「'+LAYS.find(x=>x[0]===v)[1]+'」，記住了')}
@@ -2332,7 +2332,7 @@ let prevNum={},rollOn=false;
 function rollNums(){$$('[data-roll]',phone).forEach(el=>{const k=el.dataset.roll,to=+el.dataset.val,from=prevNum[k];prevNum[k]=to;
   if(!rollOn||rm||from==null||from===to)return;const t0=performance.now();(function step(t){const p=Math.min((t-t0)/380,1),e=1-Math.pow(1-p,3);el.textContent=fmt(from+(to-from)*e);if(p<1&&el.isConnected)requestAnimationFrame(step)})(t0)})}
 let toastT=0,undoFn=null;
-function toast(msg,undo){const t=$('#toast');$('#toastT').textContent=msg;undoFn=undo||null;$('#toastU').hidden=!undo;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),undo?8000:3200)}
+function toast(msg,undo){const t=$('#toast');$('#toastT').textContent=msg;undoFn=undo||null;$('#toastU').hidden=!undo;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),undo?10000:3200)}
 $('#toastU').addEventListener('click',()=>{if(undoFn){const f=undoFn;undoFn=null;f();$('#toast').classList.remove('on');rollOn=true;render();toast('已復原')}});
 
 /* ---------- 共用元件 ---------- */
@@ -2459,6 +2459,9 @@ function ledger(d){
     +'<div class="chips" role="group" aria-label="篩選">'+F.map(f=>'<button class="chip" data-act="lf" data-k="'+f[0]+'" aria-pressed="'+(S.lf===f[0])+'">'+f[1]+'</button>').join('')+'<button class="chip" data-act="showVoid" aria-pressed="'+S.showVoid+'">顯示作廢</button>'+odBtn(d)+'</div>'
     +'<div id="ldList" style="display:flex;flex-direction:column;gap:12px">'+ledgerList(d)+'</div>';
 }
+/* kk-v37.2 d09：電腦版帳本＝主欄清單，側欄放確認（kkcf 掛在 .kkd2-cf）與搜尋、篩選 */
+{const L0=ledger;ledger=function(d){const h=L0(d);if(d.err||!(KK_DESKQ.matches&&S.v==='A'))return h;const i=h.indexOf('<div id="ldList"');if(i<0)return h;
+  return '<div class="kkd2 kkd2-led"><div class="kkd2-m">'+h.slice(i)+'</div><aside class="kkd2-s" aria-label="確認與篩選"><div class="kkd2-cf"></div>'+h.slice(0,i)+'</aside></div>'}}
 
 /* ---------- 帳戶頁（第二層的全螢幕頁，從入口列進來） ---------- */
 const sgn=n=>(n<0?'−':'')+fmt(n);
@@ -2884,7 +2887,17 @@ function looksPage(){
    +'<h2 class="h3">明暗</h2><div class="seg" role="group" aria-label="明暗">'+[['light','淺色'],['dark','深色'],['system','跟系統']].map(t=>'<button data-act="lookT" data-c="'+t[0]+'" aria-pressed="'+(S.tmode===t[0])+'">'+t[1]+'</button>').join('')+'</div>'
    +'<h2 class="h3">外觀 <span class="sub">現在是「'+skinName(S.skin)+'」</span></h2><div class="lkgrid" role="group" aria-label="外觀">'+SKINS.map(k=>'<button class="lk" data-act="lookS" data-c="'+k[0]+'" aria-pressed="'+(S.skin===k[0])+'">'+skinThumb(k[0])+'<b>'+k[0]+'　'+k[1]+'</b><small>'+k[2]+'</small>'+(S.skin===k[0]?'<span class="lkon">✓ 使用中</span>':'')+'</button>').join('')+'</div>'
    +'<h2 class="h3">其他</h2><button class="setrow" data-act="sheet" data-k="legend"><b>記號說明</b><span class="v">小圖示與色點是什麼意思</span>'+CHEV+'</button>'}
-function saveLook(){LS.set('kkD2_look',JSON.stringify({skin:S.skin,mode:S.tmode}));LS.set('kk_skin',S.skin);LS.set('kk_mode',S.tmode)}
+function saveLook(){LS.set('kkD2_look',JSON.stringify({skin:S.skin,mode:S.tmode}));LS.set('kk_skin',S.skin);LS.set('kk_mode',S.tmode);kkLookPush()}
+/* kk-v37.2 d07：外觀、明暗、版型上雲（kk_prefs 的 ui_look:{skin,mode,layout}）。老大 11/30 d07 同意；資料庫那半在 sql/kk_prefs_ui_look.sql，還沒執行。
+   降級：kk_prefs_set 還不收 ui_look 時伺服器回錯，這裡吞掉，本機照舊；KK_LOOK_CLOUD 改 false 就整段關掉。
+   讀：本機三個值都沒存過（新裝置、重加主畫面）才用雲端那份；雲端也沒有就是外觀 6 深色、版型 A。 */
+var KK_LOOK_CLOUD=true,kkLookT=0,kkLookUsed=false;
+function kkLookPush(){if(!KK_LOOK_CLOUD||typeof KEY==='undefined'||KEY.length<20)return;clearTimeout(kkLookT);kkLookT=setTimeout(()=>{rpc('kk_prefs_set',{p_name:'ui_look',p_value:{skin:S.skin,mode:S.tmode,layout:S.v}}).then(p=>{if(p&&typeof p==='object')KD.prefs=p}).catch(()=>{})},600)}
+function kkLookCloud(){if(!KK_LOOK_CLOUD||kkLookUsed)return false;const u=KD.prefs&&KD.prefs.ui_look;if(!u||typeof u!=='object')return false;
+  const hasLook=!!(LS.get('kk_skin')||LS.get('kk_mode')||LS.get('kkD2_look')),hasLay=!!LS.get('kk_layout'),q=new URLSearchParams(location.search);let ch=false;
+  if(!hasLook&&!q.get('skin')&&!q.get('theme')){if(/^[1-6]$/.test(String(u.skin))&&String(u.skin)!==S.skin){S.skin=String(u.skin);ch=true}if(TMS.includes(u.mode)&&u.mode!==S.tmode){S.tmode=u.mode;S.theme=u.mode==='system'?(DMQ.matches?'dark':'light'):u.mode;ch=true}}
+  if(!hasLay&&!q.get('layout')&&['A','B','C'].includes(u.layout)&&u.layout!==S.v){S.v=u.layout;ch=true}
+  kkLookUsed=true;if(ch){syncSkin();try{remountHd()}catch(e){}}return ch}
 function setLook(skin,mode){if(skin)S.skin=skin;if(mode){S.tmode=mode;S.theme=mode==='system'?(DMQ.matches?'dark':'light'):mode}saveLook();syncSkin();if(S.tab==='looks')render()}
 const onDM=()=>{if(S.tmode==='system')setLook(null,'system')};DMQ.addEventListener?DMQ.addEventListener('change',onDM):DMQ.addListener&&DMQ.addListener(onDM);
 let lgFaces=[];
@@ -3055,7 +3068,7 @@ const ACT={
  payCopy(el){const x=fxFind(el.dataset.id),t=el.dataset.c||String(x.amt);try{navigator.clipboard&&navigator.clipboard.writeText(t).catch(()=>{})}catch(e){}toast('已複製：'+t)},
  goOd(){const d=D(),x=odList(d)[0];if(!x)return;S.ff='all';if(S.v==='C'){const i=fixedItems(d).filter(y=>!y.paid).findIndex(y=>y.id===x.id);if(i>=0)S.fIdx=i}
   if(S.tab==='fixed')render();else go('fixed');
-  setTimeout(()=>{const r=$('[data-fx="'+x.id+'"]',main);if(!r)return;r.scrollIntoView({block:'center'});anim(r,[{boxShadow:'0 0 0 3px var(--bad)'},{boxShadow:'0 0 0 3px transparent'}],{duration:1600});const f=$('[data-k="pay"]',r)||r;try{f.focus({preventScroll:true})}catch(e){}},60)},
+  setTimeout(()=>{const r=$('[data-fx="'+x.id+'"]',main);if(!r)return;r.scrollIntoView({block:'center'});anim(r,[{boxShadow:'0 0 0 3px var(--bad)'},{boxShadow:'0 0 0 3px transparent'}],{duration:300});const f=$('[data-k="pay"]',r)||r;try{f.focus({preventScroll:true})}catch(e){}},60)},
  edC(el){keepEd();S.ed.c=el.dataset.c;renderSheetBody()},
  edS(el){keepEd();S.ed.stream=el.dataset.c;renderSheetBody()},
  edA(el){keepEd();S.ed.ac=el.dataset.c;renderSheetBody()},
@@ -3808,7 +3821,7 @@ function updText(name, bal, asof, isCard) { return '[面板請塔塔更新帳戶
 /* ---------- v34.7 手機外殼高度＋除錯讀數 ----------
  不讀螢幕尺寸（不用 screen 物件）。A 模式只在「主畫面模式、100lvh 比視窗多出的高度剛好等於上方安全區」時改用 100lvh 量測值；其他模式照 CSS。
  長按標題 3 秒開關除錯浮層，可切 B／C／D（v34.8 起預設 C，存 localStorage kk_hmode2）。 */
-var KK_VER = 'kk-v37.1', KK_SHELL = '.app', KK_TITLE = '.hd-t h1';
+var KK_VER = 'kk-v37.2', KK_SHELL = '.app', KK_TITLE = '.hd-t h1';
 function kkStandalone() { try { return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches; } catch (e) { return false; } }
 function kkProbe() {
   var d = document.createElement('div');
@@ -4193,7 +4206,7 @@ function unbLine(bk) { var h=S.per===0&&window.KKCF?KKCF.pdHtml('all'):''; retur
 /* kk-v35.1 確認清單讀取口（只讀；開編輯走原本的 sheet） */
 window.KKCF_CTX={o:()=>KD.o,txs:()=>(KD.l||[]).concat(KD.prevL||[]),txsCur:()=>KD.l||[],cov:()=>KD.o&&KD.o.period_start?(KD.prevL?addMonths(KD.o.period_start,-1):KD.o.period_start)+'T00:00:00+08:00':null,
   pend:()=>V32.pend||[],per:()=>S.per,unb:()=>unbList(),key:()=>KEY,url:()=>URL_,ak:()=>APIKEY,
-  host:()=>S.tab==='ledger'&&!S.loading&&S.per===0?$('#main .pg'):null,
+  host:()=>S.tab==='ledger'&&!S.loading&&S.per===0?($('#main .kkd2-cf')||$('#main .pg')):null,
   editTx:rid=>openSheet('edit','x'+rid),editAcct:rid=>openSheet('acctEdit','a'+rid),reload:()=>kkLoad({}),toast:m=>{toast(m);return true},
   goLedger:()=>{if(sheet.classList.contains('on'))closeSheet();go('ledger')},toastUndo:(m,fn)=>{toast(m,fn);return true}};/* v35.4：不對＝資料庫作廢，合計照資料庫；復原走 kk_tx_unvoid */
 /* ---- kk-v36 ---- */
@@ -4441,10 +4454,14 @@ function recent37(d){const xs=d.txs.slice(0,5);if(!xs.length)return '';
   return '<section class="k37sec"><div class="k37sh"><h2>最近每一筆</h2>'+B('tab','全部 ›',{cls:'k37lnk',tab:'ledger'})+'</div><div class="card k37lc"><div class="list k37list">'+xs.map(txRow).join('')+'</div></div></section>'}
 
 /* ---------- 4、11：版型 A 的今天 ---------- */
+const KK_DESKQ=matchMedia('(min-width:900px)');const kkDesk=()=>KK_DESKQ.matches&&S.v==='A';/* kk-v37.2 d09 */
+try{KK_DESKQ.addEventListener('change',()=>{try{if(KD.loaded&&!sheet.classList.contains('on'))render()}catch(e){}})}catch(e){}
 function homeA37(d){if(d.err)return errBlock();
   const em=d.empty||(d.per===0&&!d.txs.length);let h=hero37(d,em);
   /* 11：本期還沒有任何一筆（或示範的空狀態）就顯示打盹的塔塔；只在版型 A，不改 D() */
   if(em)return h+'<section class="k37sec"><div class="card k37empty"><span class="k37ef" aria-hidden="true"></span><h3>新的一期，帳本還是空的</h3><p>塔塔在打盹。記下第一筆，它就醒來幫你算。</p>'+B('add','記第一筆',{cls:'pri'})+'</div></section>'+acct37(d);
+  if(kkDesk())/* kk-v37.2 d09：主欄 1～3（每天還能花、待確認、分類預算），側欄 4～6（塔塔說、最近每一筆、即將扣款） */
+    return '<div class="kkd2"><div class="kkd2-m">'+h+rv37(d)+donut37(d)+acct37(d)+debtCard(d)+week37(d)+'</div><aside class="kkd2-s" aria-label="側欄">'+msgs37(d)+recent37(d)+subEnt37(d)+B('tab','看更早的每一筆',{cls:'wide',tab:'ledger'})+'</aside></div>';
   return h+msgs37(d)+acct37(d)+debtCard(d)+week37(d)+donut37(d)+subEnt37(d)+rv37(d)+recent37(d)+B('tab','看更早的每一筆',{cls:'wide',tab:'ledger'})}
 PAGES.home.A=homeA37;
 
@@ -4636,7 +4653,7 @@ function k37Sheet(){if(!A37())return;const b=$('#shB');if(!b)return;pad37($('#ed
 new MutationObserver(k37Sheet).observe($('#shB'),{childList:true});
 
 syncSkin();remountHd();
-if(KEY.length>=20&&kkCacheLoad()){kkApply();KD.loaded=true;S.loading=false}
+if(KEY.length>=20&&kkCacheLoad()){kkApply();KD.loaded=true;S.loading=false;try{kkLookCloud()}catch(e){}}
 render('f');kkLoad({dir:'f'});
 if('serviceWorker' in navigator&&window.isSecureContext){
   {const had=!!navigator.serviceWorker.controller;let done=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!had||done)return;done=true;if(sheet.classList.contains('on'))return;location.reload()})}
@@ -4647,7 +4664,7 @@ window.addEventListener('resize',()=>{if(S.tab==='looks')fitThumbs()});
 </script>
 <style id="kkcf-css">
 /* kk-v35.1 塔塔有 N 件要你確認（老大 2026-11-23：「這些備注或什麼的我覺得這樣很可怕」）。class 一律 kkcf- 開頭。 */
-.kkcf{margin:10px 12px 12px;padding:12px 12px 4px;border-radius:16px;border:2px solid #FF6700;background:var(--x-surface-solid,var(--solid,var(--surface,#fff)));color:var(--ink,#1a1a1a);font:15px/1.45 system-ui,-apple-system,"PingFang TC",sans-serif}
+.kkcf{margin:10px 12px 12px;padding:12px 12px 4px;border-radius:16px;border:2px solid #FF6700;background:var(--x-surface-solid,var(--solid,var(--surface,#fff)));color:var(--ink,#1a1a1a);font:15px/1.45 "Noto Sans TC","Microsoft JhengHei",sans-serif}
 .kkcf-h{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:16px;font-weight:700}
 .kkcf-h b{color:#E65100}
 .kkcf-s{margin:0 0 8px;font-size:13px;color:var(--muted,#666)}
@@ -5097,21 +5114,43 @@ details.kk-more[open]>summary .kk-dots{background:var(--ink2);color:var(--surfac
     });
     return L;
   }
-  var OPEN = false, BUSY = {}, CATX = false, NOSRC = 0;
+  var OPEN = false, BUSY = {}, CATX = false, NOSRC = 0, ANS = {}, ERR = {};
+  /* kk-v37.2 新規則三（手冊 原則 15、硬規則 7）：按完卡留在原位 10 秒，卡頭「已回」，一行「已回：〔鈕〕・復原」，下一行「之後在：…・去看 ›」 */
+  function where(it) {
+    if (/^(pend|oldno|tnote)$/.test(it.kind)) { var p = (C('pend') || []).filter(function (x) { return String(x.id) === String(it.rid); })[0] || (C('txs') || []).filter(function (x) { return String(x.id) === String(it.rid); })[0] || {};
+      var dt = String(p.occurred_at || '').slice(5, 10).replace('-', '/'), nm = String(p.merchant || p.note || '這筆').slice(0, 14); return { t: '帳本 › ' + (dt ? dt + ' ' : '') + nm, go: 'tx' }; }
+    if (it.kind === 'diff' || it.kind === 'unb') return { t: '塔塔對話（回覆會出現在這裡）', go: 'tata' };
+    return { t: '帳本 › 我確認過的事', go: 'facts' };
+  }
+  function ansSet(it, label, undo) { var k = it.key, at = Date.now(); ANS[k] = { at: at, it: it, label: label, undo: undo || null, w: where(it) }; delete ERR[k];
+    setTimeout(function () { if (ANS[k] && ANS[k].at === at) { delete ANS[k]; paint(); } }, 10000); }
+  function goWhere(an) {
+    if (an.w.go === 'facts') { if (window.KKFX) KKFX.open(); return; }
+    if (an.w.go === 'tata') { var tb = document.getElementById('tataBtn'); if (tb) tb.click(); return; }
+    C('goLedger'); var n = 0, iv = setInterval(function () { var r = document.querySelector('#main .row[data-id="x' + an.it.rid + '"]');
+      if (r || ++n > 15) { clearInterval(iv); if (!r) { C('toast', ['這筆在帳本裡找不到，可能已作廢；開「顯示作廢」可以看到']); return; } scrollIn(r); r.classList.add('kk372-hit'); setTimeout(function () { r.classList.remove('kk372-hit'); }, 2400); } }, 120);
+  }
+  function ansHtml(k) { var an = ANS[k], it = an.it;
+    return '<div class="kkcf-i kkcf-ans" data-cfk="' + esc(k) + '" role="status" aria-live="polite"><div class="kkcf-hd"><span class="kkst kkst-ok">已回</span><span class="kkcf-who">塔塔</span></div><div class="kkcf-t"><span>' + (it.chip || '') + esc(it.title) + '</span></div>' +
+      '<p class="kkcf-r"><span>已回：<b>' + esc(an.label) + '</b></span>' + (an.undo ? '<button type="button" class="kkcf-tl" data-cfa="undo">復原</button>' : '') + '</p>' +
+      '<p class="kkcf-goto"><span>之後在：<b>' + esc(an.w.t) + '</b></span><button type="button" class="kkcf-tl" data-cfa="goto">去看 ›</button></p></div>'; }
+  function labs(it) { return { ok: it.kind === 'diff' ? '要對帳' : it.kind === 'unb' ? '請塔塔補' : it.kind === 'cats' ? '都對' : it.kind === 'oldno' ? '作廢' : '對', no: it.kind === 'diff' ? '不用' : it.kind === 'unb' ? '不用補' : it.kind === 'oldno' ? '不用' : '不對', ed: it.kind === 'cats' ? '一筆一筆看' : '我自己改' }; }
   function itemHtml(it) {
     var b = BUSY[it.key];
     var ok = it.kind === 'diff' ? '要對帳' : it.kind === 'unb' ? '請塔塔補' : it.kind === 'cats' ? '都對' : it.kind === 'oldno' ? '作廢' : '對', no = it.kind === 'diff' ? '不用' : it.kind === 'unb' ? '不用補' : it.kind === 'oldno' ? '不用' : '不對', ed = it.kind === 'cats' ? '一筆一筆看' : '我自己改';
     var hit = FOCUS && (it.kind === 'pend' || it.kind === 'oldno') && (FOCUS === 'all' || FOCUS === 'acct:' + it.acct);
-    return '<div class="kkcf-i' + (hit ? ' hit' : '') + '" data-cfk="' + esc(it.key) + '"><div class="kkcf-t"><span>' + (it.chip || '') + esc(it.title) + '</span>' + (/^(pend|oldno|tnote)$/.test(it.kind) ? '<button type="button" class="kkcf-go" data-cfa="detail">看詳情 ›</button>' : '') + '</div>' + (it.detail ? '<div class="kkcf-d">' + esc(it.detail) + '</div>' : '') + '<div class="kkcf-src">' + esc(it.src) + '</div>' +
-      '<div class="kkcf-a"><button type="button" class="ok" data-cfa="ok"' + (b ? ' disabled' : '') + '>' + ok + '</button><button type="button" data-cfa="no"' + (b ? ' disabled' : '') + '>' + no + '</button><button type="button" data-cfa="edit"' + (b ? ' disabled' : '') + '>' + ed + '</button></div></div>';
+    var st = b ? '<span class="kkst kkst-busy">送出中</span>' : ERR[it.key] ? '<span class="kkst kkst-bad">沒送出</span>' : '<span class="kkst">待你</span>';
+    return '<div class="kkcf-i' + (hit ? ' hit' : '') + (b ? ' busy' : '') + '" data-cfk="' + esc(it.key) + '"><div class="kkcf-hd">' + st + '<span class="kkcf-who">塔塔</span></div><div class="kkcf-t"><span>' + (it.chip || '') + esc(it.title) + '</span>' + (/^(pend|oldno|tnote)$/.test(it.kind) ? '<button type="button" class="kkcf-go" data-cfa="detail">看詳情 ›</button>' : '') + '</div>' + (it.detail ? '<div class="kkcf-d">' + esc(it.detail) + '</div>' : '') + '<div class="kkcf-src">' + esc(it.src) + '</div>' +
+      (ERR[it.key] ? '<p class="kkcf-err" role="alert">沒送出，再按一次</p>' : '') + '<div class="kkcf-a"><button type="button" class="ok' + (b === 'ok' ? ' on' : '') + '" data-cfa="ok"' + (b ? ' disabled' : '') + '>' + ok + '</button><button type="button"' + (b === 'no' ? ' class="on"' : '') + ' data-cfa="no"' + (b ? ' disabled' : '') + '>' + no + '</button><button type="button" data-cfa="edit"' + (b ? ' disabled' : '') + '>' + ed + '</button></div></div>';
   }
   function html(all) {
-    var L = items(), n = L.length, show = all || OPEN ? L : L.slice(0, 3);
+    var AK = Object.keys(ANS), L = items().filter(function (x) { return !ANS[x.key]; }), n = L.length, show = all || OPEN ? L : L.slice(0, 3), ah = AK.map(ansHtml).join(''); /* kk-v37.2：已回的 10 秒內只顯示已回那張 */
     var fx = window.KKFX ? '<button type="button" class="kkcf-fx" data-cfa="facts">我確認過的事' + (KKFX.state.st === 'on' ? ' ' + KKFX.state.list.length + ' 件' : KKFX.state.st === 'off' ? '（還沒開）' : '') + ' ›</button>' : '';
     var ns = NOSRC ? '<p class="kkcf-nosrc">塔塔另有 ' + NOSRC + ' 則推定沒附交易編號或帳單，不列出。</p>' : '';
-    if (!n && !all) return '<section class="kkcf kkcf-0" data-flip="kkcf" aria-label="塔塔要你確認：0 件"><p class="kkcf-ok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>帳都確認過了' + (NOSRC ? '<small>另有 ' + NOSRC + ' 則沒附來源，不列</small>' : '') + '</p>' + fx + '</section>'; /* kk-v37.1：0 件收成一行，老大 11/30「已經零件了還站在上面一個大版位」 */
+    if (!n && AK.length) return '<section class="kkcf" data-flip="kkcf" aria-label="塔塔要你確認"><p class="kkcf-h">剛剛回了 <b>' + AK.length + '</b> 件</p>' + ah + fx + '</section>';
+    if (!n && !all) return '<section class="kkcf kkcf-0" data-flip="kkcf" aria-label="塔塔要你確認：0 件"><p class="kkcf-ok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>都確認過了' + (NOSRC ? '<small>另有 ' + NOSRC + ' 則沒附來源，不列</small>' : '') + '</p>' + fx + '</section>'; /* kk-v37.1：0 件收成一行，老大 11/30「已經零件了還站在上面一個大版位」 */
     if (!n) return '<section class="kkcf" data-flip="kkcf" aria-label="塔塔要你確認"><p class="kkcf-h">塔塔有 <b>0</b> 件要你確認</p><p class="kkcf-zero">沒有要你看的推估。主畫面的數字都是銀行實查或交易算出來的。</p>' + ns + fx + '</section>';
-    return '<section class="kkcf" data-flip="kkcf" aria-label="塔塔要你確認"><p class="kkcf-h">塔塔有 <b>' + n + '</b> 件要你確認</p><p class="kkcf-s">這些是塔塔推估的，按「對」才算數；按「不對」會交回塔塔。</p>' + show.map(itemHtml).join('') +
+    return '<section class="kkcf" data-flip="kkcf" aria-label="塔塔要你確認"><p class="kkcf-h">塔塔有 <b>' + n + '</b> 件要你確認</p><p class="kkcf-s">這些是塔塔推估的，按「對」才算數；按「不對」會交回塔塔。</p>' + ah + show.map(itemHtml).join('') +
       (n > show.length ? '<button type="button" class="kkcf-more" data-cfa="more">還有 ' + (n - show.length) + ' 件，全部展開</button>' : '') + ns + fx + '</section>';
   }
 
@@ -5126,7 +5165,7 @@ details.kk-more[open]>summary .kk-dots{background:var(--ink2);color:var(--surfac
       '.kkcf-t{display:flex;gap:8px;align-items:flex-start;justify-content:space-between}.kkcf-t>span{flex:1;min-width:0}.kkcf-go{flex:none;min-height:44px;min-width:44px;padding:0 8px;border:0;background:transparent;color:inherit;font:inherit;font-size:13px;font-weight:700;opacity:.75;cursor:pointer;white-space:nowrap}' +
       '.kkcf-i[data-cfk^="pend:"],.kkcf-i[data-cfk^="oldno:"],.kkcf-i[data-cfk^="tnote:"]{cursor:pointer}' +
       '.kkdt{position:fixed;inset:0;z-index:2147482500;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.45)}' +
-      '.kkdt-p{width:100%;max-width:520px;max-height:88vh;overflow:auto;padding:14px 14px calc(env(safe-area-inset-bottom,0px) + 16px);border-radius:16px 16px 0 0;background:var(--x-surface-solid,var(--solid,var(--surface,#fff)));color:var(--ink,#1a1a1a);font:15px/1.5 system-ui,-apple-system,"PingFang TC",sans-serif;box-shadow:0 -10px 40px rgba(0,0,0,.3)}' +
+      '.kkdt-p{width:100%;max-width:520px;max-height:88vh;overflow:auto;padding:14px 14px calc(env(safe-area-inset-bottom,0px) + 16px);border-radius:16px 16px 0 0;background:var(--x-surface-solid,var(--solid,var(--surface,#fff)));color:var(--ink,#1a1a1a);font:15px/1.5 "Noto Sans TC","Microsoft JhengHei",sans-serif;box-shadow:0 -10px 40px rgba(0,0,0,.3)}' +
       '.kkdt-h{display:flex;align-items:center;gap:8px;margin:0 0 6px}.kkdt-h b{flex:1;font-size:17px;word-break:break-word}' +
       '.kkdt-x{min-height:44px;min-width:44px;border-radius:12px;border:1.5px solid var(--line,#bbb);background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer}' +
       '.kkdt-lead{margin:0 0 10px;font-size:15px}.kkdt h4{margin:12px 0 4px;font-size:13px;color:var(--muted,#666)}.kkdt ul{margin:0;padding-left:18px}.kkdt li{margin:2px 0}' +
@@ -5234,36 +5273,38 @@ details.kk-more[open]>summary .kk-dots{background:var(--ink2);color:var(--surfac
   async function tata(text) { var j = await post('/functions/v1/kk-refresh', { action: 'message', text: text, client_id: uuid() }, { 'Content-Type': 'application/json', 'x-kk-key': C('key') }); if (j && !j.ok && j.reason !== 'duplicate') throw new Error(j.reason || '塔塔沒接到'); return j; }
   function say(m) { if (!C('toast', [m])) { try { console.log('[kkcf] ' + m); } catch (e) {} } }
   async function act(key, a) {
-    var it = items().filter(function (x) { return x.key === key; })[0]; if (!it || BUSY[key]) return;
+    if (a === 'undo' || a === 'goto') { var an = ANS[key]; if (!an) return; if (a === 'goto') { goWhere(an); return; } if (an.undo) { delete ANS[key]; try { await an.undo(); } catch (e) {} paint(); } return; }
+    var it = items().filter(function (x) { return x.key === key; })[0]; if (!it || BUSY[key]) return; var LB = labs(it), okv = true;
     if (a === 'detail') { if (/^(pend|oldno|tnote)$/.test(it.kind)) openDetail(it); return; }
     if (a === 'edit' && it.kind === 'cats') { CATX = true; OPEN = true; paint(); return; }
     if (a === 'edit') { if (it.kind === 'pend' || it.kind === 'tnote' || it.kind === 'oldno') C('editTx', [it.rid]); else C('editAcct', [it.rid]); return; }
-    BUSY[key] = 1; paint();
+    BUSY[key] = a; delete ERR[key]; paint();
     try {
       if (a === 'ok') {
-        if (it.kind === 'pend') { await rpc('kk_tx_confirm', { p_ids: [it.rid] }); say('確認了，算進正式數字'); await hook('ok', it); C('reload'); }
-        else if (it.kind === 'oldno') { await voidIt(it); }
-        else if (it.kind === 'diff') { await tata('［面板：塔塔要你確認］老大要對帳：' + it.text + '。請查網銀後更新實查餘額，處理完回報。'); mark(key, 'tata'); say('交給塔塔對帳了'); }
-        else if (it.kind === 'unb') { await tata('［面板：塔塔要你確認］老大要補記：' + it.text + '。請補記漏的交易，處理完回報。'); mark(key, 'tata'); say('交給塔塔補記了'); }
-        else if (it.kind === 'cats') { await tata('［面板：塔塔要你確認］老大確認這 ' + it.text + '都對。'); it.keys.forEach(function (k) { mark(k, 'yes'); }); mark(key, 'yes'); say(it.keys.length + ' 筆分類都確認了'); await hook('ok', it); }
-        else { await tata('［面板：塔塔要你確認］老大確認這段推定是對的：' + it.text); mark(key, 'yes'); say('記下了：老大確認是對的'); await hook('ok', it); }
+        if (it.kind === 'pend') { await rpc('kk_tx_confirm', { p_ids: [it.rid] }); ansSet(it, LB.ok); await hook('ok', it); C('reload'); }
+        else if (it.kind === 'oldno') { okv = await voidIt(it, true); if (okv) ansSet(it, LB.ok, function () { return unvoid(it.rid); }); }
+        else if (it.kind === 'diff') { await tata('［面板：塔塔要你確認］老大要對帳：' + it.text + '。請查網銀後更新實查餘額，處理完回報。'); mark(key, 'tata'); ansSet(it, LB.ok); }
+        else if (it.kind === 'unb') { await tata('［面板：塔塔要你確認］老大要補記：' + it.text + '。請補記漏的交易，處理完回報。'); mark(key, 'tata'); ansSet(it, LB.ok); }
+        else if (it.kind === 'cats') { await tata('［面板：塔塔要你確認］老大確認這 ' + it.text + '都對。'); it.keys.forEach(function (k) { mark(k, 'yes'); }); mark(key, 'yes'); ansSet(it, LB.ok); await hook('ok', it); }
+        else { await tata('［面板：塔塔要你確認］老大確認這段推定是對的：' + it.text); mark(key, 'yes'); ansSet(it, LB.ok); await hook('ok', it); }
       } else if (a === 'no') {
-        if (it.kind === 'diff' || it.kind === 'unb') { mark(key, 'skip'); say('好，這件先不處理'); }
+        if (it.kind === 'diff' || it.kind === 'unb') { mark(key, 'skip'); ansSet(it, LB.no, function () { unmark(key); }); }
         else if (it.kind === 'cats') { CATX = true; OPEN = true; say('哪幾筆不對？下面一筆一筆列出來了'); }
-        else if (it.kind === 'pend') { await voidIt(it); }
-        else if (it.kind === 'oldno') { exRemove(it.rid); unmark('pend:' + it.rid); say('好，不作廢；這筆回到待確認'); }
-        else { await tata('［面板：塔塔要你確認］老大說這段不對，請重看並改正：' + (it.text || it.title + '（' + it.src + '）')); mark(key, 'no'); say('交回塔塔重看了'); }
+        else if (it.kind === 'pend') { okv = await voidIt(it, true); if (okv) ansSet(it, LB.no, function () { return unvoid(it.rid); }); }
+        else if (it.kind === 'oldno') { exRemove(it.rid); unmark('pend:' + it.rid); ansSet(it, LB.no); }
+        else { await tata('［面板：塔塔要你確認］老大說這段不對，請重看並改正：' + (it.text || it.title + '（' + it.src + '）')); mark(key, 'no'); ansSet(it, LB.no); }
       }
-    } catch (e) { say('沒送出：' + (e.message || e) + '。這件還留著，可以再按一次'); }
+      if (!okv) ERR[key] = 1;
+    } catch (e) { ERR[key] = 1; say('沒送出：' + (e.message || e) + '。這件還留著，可以再按一次'); }
     delete BUSY[key]; paint();
   }
   function voidWhy(e) { var m = String((e && e.message) || e || ''); return /cannot write|permission|only Borry|forbidden/i.test(m) ? '這支鑰匙不能作廢交易（要老大的鑰匙）' : /not found|already void/i.test(m) ? '這筆找不到，或已經作廢了，重新整理看看' : /連不上|Failed to fetch|timeout|逾時/i.test(m) ? '連不上伺服器' : m.slice(0, 60); }
-  async function voidIt(it) {
+  async function voidIt(it, inCard) {
     try { await rpc('void_transaction', { p_id: it.rid, p_reason: VR }); }
     catch (e) { say('沒作廢：' + voidWhy(e) + '。數字都沒動，這件還留著'); return false; }
     exRemove(it.rid); mark('pend:' + it.rid, 'void');
     var undo = function () { unvoid(it.rid); };
-    if (!C('toastUndo', ['已作廢，等塔塔重看；所有合計照資料庫重算', undo])) say('已作廢，等塔塔重看；所有合計照資料庫重算');
+    if (!inCard && !C('toastUndo', ['已作廢，等塔塔重看；所有合計照資料庫重算', undo])) say('已作廢，等塔塔重看；所有合計照資料庫重算'); /* kk-v37.2：卡內已有「已回：不對・復原」，不另跳提示 */
     C('reload');
     try { await tata('［面板：塔塔要你確認］老大說這筆不對，已先作廢（可復原），請重看：' + (it.text || it.title + '（' + it.src + '）')); } catch (e) { say('已作廢，但沒傳到塔塔：' + (e.message || e)); }
     try { if (window.KKCF && KKCF.onNo) await KKCF.onNo(it); } catch (e) {}
@@ -5358,7 +5399,7 @@ details.kk-more[open]>summary .kk-dots{background:var(--ink2);color:var(--surfac
 /* kk-v35.2 我確認過的事（老大 2026-11-23：「是可以放，但是重點是你們記憶不可靠啊，有沒有穩妥一點的」） */
 .kkcf-fx{display:block;width:100%;min-height:44px;margin:0 0 8px;border-radius:12px;border:1.5px dashed var(--line,#bbb);background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer}
 .kkcf-nosrc{margin:4px 0 8px;font-size:12px;color:var(--muted,#666)}
-.kkfx{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top,0px) + 16px);bottom:calc(env(safe-area-inset-bottom,0px) + 16px);z-index:2147482000;max-width:520px;margin:0 auto;overflow:auto;padding:14px;border-radius:16px;background:var(--x-surface-solid,var(--solid,var(--surface,#fff)));color:var(--ink,#1a1a1a);border:2px solid #FF6700;box-shadow:0 14px 40px rgba(0,0,0,.35);font:15px/1.45 system-ui,-apple-system,"PingFang TC",sans-serif}
+.kkfx{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top,0px) + 16px);bottom:calc(env(safe-area-inset-bottom,0px) + 16px);z-index:2147482000;max-width:520px;margin:0 auto;overflow:auto;padding:14px;border-radius:16px;background:var(--x-surface-solid,var(--solid,var(--surface,#fff)));color:var(--ink,#1a1a1a);border:2px solid #FF6700;box-shadow:0 14px 40px rgba(0,0,0,.35);font:15px/1.45 "Noto Sans TC","Microsoft JhengHei",sans-serif}
 .kkfx-h{display:flex;align-items:center;gap:8px;margin:0 0 4px}
 .kkfx-h h3{flex:1;margin:0;font-size:17px}
 .kkfx-s{margin:0 0 8px;font-size:13px;color:var(--muted,#666)}
@@ -5486,7 +5527,7 @@ details.kk-more[open]>summary .kk-dots{background:var(--ink2);color:var(--surfac
 html.kkfb-on,html.kkfb-on *{-webkit-touch-callout:none!important;-webkit-user-select:none!important;user-select:none!important}
 html.kkfb-on .kkfb-ui,html.kkfb-on .kkfb-ui *{-webkit-user-select:text!important;user-select:text!important}
 html.kkfb-on body{cursor:crosshair}
-.kkfb-bar{position:relative;flex:none;z-index:40;padding:4px 8px 4px 12px;background:#FF6700;color:#1F0E00;display:flex;align-items:center;gap:6px;font:600 14px/1.25 system-ui,-apple-system,"PingFang TC",sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+.kkfb-bar{position:relative;flex:none;z-index:40;padding:4px 8px 4px 12px;background:#FF6700;color:#1F0E00;display:flex;align-items:center;gap:6px;font:600 14px/1.25 "Noto Sans TC","Microsoft JhengHei",sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.25)}
 .kkfb-bar .kkfb-t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kkfb-btn{min-height:44px;min-width:44px;padding:0 12px;border-radius:12px;border:1.5px solid currentColor;background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .kkfb-btn.pri{background:#1F0E00;color:#FF6700;border-color:#1F0E00}
@@ -5497,7 +5538,7 @@ html.kkfb-on body{cursor:crosshair}
 .kkfb-pin{position:fixed;width:28px;height:28px;margin:-14px 0 0 -14px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#FF6700;color:#1F0E00;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);pointer-events:auto;cursor:pointer;padding:0;font:800 13px/1 system-ui,sans-serif}
 .kkfb-pin span{display:block;transform:rotate(45deg)}
 .kkfb-pin::after{content:"";position:absolute;inset:-8px}
-.kkfb-dlg{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top,0px) + 60px);z-index:2147483001;max-width:520px;margin:0 auto;max-height:calc(100% - env(safe-area-inset-top,0px) - 76px);overflow:auto;padding:14px;border-radius:16px;background:var(--surface,var(--solid,#fff));background:var(--x-surface-solid,var(--solid,var(--surface,#fff)));color:var(--ink,#1a1a1a);border:2px solid #FF6700;box-shadow:0 14px 40px rgba(0,0,0,.35);font:15px/1.45 system-ui,-apple-system,"PingFang TC",sans-serif}
+.kkfb-dlg{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top,0px) + 60px);z-index:2147483001;max-width:520px;margin:0 auto;max-height:calc(100% - env(safe-area-inset-top,0px) - 76px);overflow:auto;padding:14px;border-radius:16px;background:var(--surface,var(--solid,#fff));background:var(--x-surface-solid,var(--solid,var(--surface,#fff)));color:var(--ink,#1a1a1a);border:2px solid #FF6700;box-shadow:0 14px 40px rgba(0,0,0,.35);font:15px/1.45 "Noto Sans TC","Microsoft JhengHei",sans-serif}
 .kkfb-dlg h3{margin:0 0 4px;font-size:16px}
 .kkfb-dlg .kkfb-w{margin:0 0 8px;font-size:13px;color:var(--muted,#666);word-break:break-all}
 .kkfb-dlg textarea{display:block;box-sizing:border-box;width:100%;min-height:96px;font:inherit;font-size:16px;padding:10px;border-radius:10px;border:1px solid var(--line,#ccc);background:transparent;color:inherit;resize:vertical}
@@ -5872,5 +5913,71 @@ html.kkfb-on body{cursor:crosshair}
 })();
 </script>
 
+<style id="kk372-css">
+/* ===== kk-v37.2 統一規格手冊 v1.1（老大 11/30 d01、d08、d09、d11、d12、d13，新規則一～三）。整段拿掉就回 v37.1 的長相 ===== */
+/* d11：帳目金額 Rubik 等寬；大金額 Noto Serif TC。六套外觀都換；外觀 6 的展示字拿掉 Sora */
+[data-skin]{--font-num:"Rubik","Noto Sans TC","Microsoft JhengHei",sans-serif !important;--font-big:"Noto Serif TC","Noto Sans TC",serif !important}
+[data-skin="6"]{--font-display:"Noto Sans TC","Microsoft JhengHei",sans-serif !important}
+.amt,.num,.tk-num{font-family:var(--font-num);font-variant-numeric:tabular-nums}
+.strip .big,.tile .big,.dcard .huge,.cmp36-big .amt,.sum36 .sum36-n .amt,[data-variant="A"] .k37big,[data-variant="A"] .k37big .amt,[data-variant="A"] .k37kvh b,[data-variant="A"] .k37kvh b .amt{font-family:var(--font-big);font-variant-numeric:tabular-nums lining-nums}
+/* d13：區塊標 18/700 */
+h2.h3,[data-variant="A"] .k37sh h2,.kkcf-h{font-size:18px;font-weight:700;line-height:1.35}
+@media (min-width:900px){h2.h3,[data-variant="A"] .k37sh h2,.kkcf-h{font-size:20px}}
+/* 狀態章、徽章不准斷行 */
+.tag,.cred,.bdg,.kkty,.k37st,.kkst,.kkcf-who{white-space:nowrap;flex:none}
+/* 確認卡：去掉 2px 橘框；回覆列三顆同寬 44px、間距 8；主鈕橘底深字 */
+.kkcf{border:1px solid var(--line,#ddd);border-radius:20px;font:15px/1.5 "Noto Sans TC","Microsoft JhengHei",sans-serif}
+.kkcf-hd{display:flex;align-items:center;gap:8px;min-height:28px;font-size:13px;color:var(--muted,#666)}
+.kkst{display:inline-flex;align-items:center;gap:4px;padding:0 10px;min-height:24px;border-radius:999px;font-size:13px;font-weight:700;border:1.5px solid var(--accent,#FF6700);color:var(--ink,#1a1a1a)}
+.kkst::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--accent,#FF6700)}
+.kkst-busy{border-color:var(--line,#bbb)}.kkst-busy::before{background:transparent;border:1.5px solid currentColor}
+.kkst-bad{border-color:var(--bad,#c62828);color:var(--bad,#c62828)}.kkst-bad::before{border-radius:2px;background:var(--bad,#c62828)}
+.kkst-ok{border-color:var(--good,#1a7f4e);color:var(--good,#1a7f4e)}.kkst-ok::before{content:"✓";width:auto;height:auto;background:none}
+.kkcf-a{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.kkcf-a button{min-height:44px;border-radius:999px;padding:0 8px;transition:transform 140ms cubic-bezier(.23,1,.32,1)}
+.kkcf-a button:active{transform:scale(.97)}
+.kkcf-a button.ok{background:#FF6700;border-color:#FF6700;color:#1A0F08}
+.kkcf-a button.on{outline:2px solid var(--ink,#111);outline-offset:2px}
+.kkcf-i.busy .kkcf-a button[disabled]{opacity:.4}
+.kkcf-err{margin:8px 0 0;font-size:15px;font-weight:700;color:var(--bad,#c62828)}
+.kkcf-ans{animation:kk372in 200ms cubic-bezier(.23,1,.32,1)}
+.kkcf-r,.kkcf-goto{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0 0;min-height:44px;font-size:15px;font-weight:500;color:var(--ink2,#444)}
+.kkcf-goto{border-top:1px solid var(--line,#ddd);margin-top:4px}
+.kkcf-r b,.kkcf-goto b{color:var(--ink,#111);font-weight:700}
+.kkcf-tl{flex:none;min-height:44px;min-width:44px;padding:0 12px;border:0;border-radius:999px;background:transparent;color:var(--ink,#111);font:inherit;font-weight:700;cursor:pointer}
+.row.kk372-hit{box-shadow:inset 0 0 0 2px var(--accent,#FF6700);border-radius:12px}
+@keyframes kk372in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+/* 帳本頂 0 件一行版：46px，左 16、右 8，兩端置中（老大 p09 說錯位） */
+.kkcf.kkcf-0{min-height:46px;padding:0 8px 0 16px;border-radius:20px;align-items:center;margin:8px 12px}
+.kkcf-0 .kkcf-ok{font-size:15px;font-weight:500;line-height:1}
+.kkcf-0 .kkcf-fx{min-height:44px;display:inline-flex;align-items:center;font-size:15px;border-radius:999px}
+@media (prefers-reduced-motion: reduce){.kkcf-ans{animation:none}.kkcf-a button{transition:none}}
+/* d09：電腦版（≥ 900px，1440 為準）左側欄 240px＋內容區最寬 1120px，主欄 2/3、側欄 1/3、間距 32 */
+@media (min-width:900px){
+  .stage{padding:0;gap:0;align-items:stretch}
+  .stage>.aside{display:none}
+  .phone{width:100%;max-width:none;height:100%;border-radius:0;border:0;box-shadow:none}
+  .app{display:grid;grid-template-columns:240px minmax(0,1fr);grid-auto-rows:auto;grid-template-rows:auto auto minmax(0,1fr) auto;height:100%}
+  .app>*{grid-column:2;min-width:0}
+  .app>.tabbar{grid-column:1;grid-row:1 / -1;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:4px;padding:24px 12px;border-top:0;border-right:1px solid var(--line);height:100%}
+  .app>.hd{grid-row:1}.app>#banner{grid-row:2}.app>main{grid-row:3}.app>.composer{grid-row:4}
+  .tabbar .tab{flex-direction:row;justify-content:flex-start;gap:12px;min-height:48px;padding:0 16px;font-size:15px;font-weight:500;border-radius:12px}
+  .tabbar .tab svg{width:22px;height:22px;flex:none}
+  .tabbar .tab[aria-current="page"]{background:var(--surface2);color:var(--ink);font-weight:700}
+  .tabbar .tab[aria-current="page"]::after{display:none}
+  .tabbar .tab .bdg{position:static;margin-left:auto}
+  .tabbar .fab,[data-variant] .tabbar .fab{order:-1;width:100%;height:auto;min-height:48px;margin:0 0 16px;transform:none;border:0;border-radius:999px;display:flex;flex-direction:row;align-items:center;justify-content:center;gap:8px;box-shadow:none;background:var(--x-accent-fill,var(--accent)) !important;color:var(--x-on-accent-fill,var(--on-accent))}
+  .tabbar .fab svg,[data-variant="A"] .tabbar .fab svg{width:22px;height:22px;padding:0;background:none;box-shadow:none;color:inherit}
+  .tabbar .fab .k37l,[data-variant="A"] .tabbar .fab .k37l{display:block;font-size:15px;font-weight:700;line-height:1}
+  #main>.pg{max-width:600px;margin:0 auto;padding-left:24px;padding-right:24px}
+  [data-variant="A"] #main>.pg{max-width:1120px;padding-left:32px;padding-right:32px}
+  .kkd2{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:32px;align-items:start}
+  .kkd2-m,.kkd2-s{display:flex;flex-direction:column;gap:12px;min-width:0}
+  .kkd2-s{position:sticky;top:0}
+  .kkd2-s .kkcf{margin:0}
+  .toast{left:calc(240px + 32px);right:auto;width:min(560px,calc(100% - 304px))}
+  .strip .amt b,.strip .big .amt{font-family:var(--font-big)}
+}
+</style>
 </body>
 </html>
