@@ -163,7 +163,7 @@ function saySum(){const n=decs().length,p=urgentProj(),l=late().length;
  return [n?`有 <b>${n} 件</b>等你<i class="sx">拍板</i>`:'沒有要拍板的',p?`<b>${esc(p.short||p.title)}</b>${p.due}`:'',l?`<b>${l} 支</b>程式沒報到`:''].filter(Boolean).join('，')+'。'}
 function statRow(){const n=decs().length,p=urgentProj(),l=late().length;
  return `<div class="stats"><button class="stat${n?' urg':''}" data-act="jump" data-id="secDec"><b class="tick">${n}</b><span>件等你拍板</span></button><button class="stat" data-act="tab" data-id="proj"><b>${p?'3 天':'0'}</b><span>${p?'最急的交件':'沒有急件'}</span></button><button class="stat${l?' urg':''}" data-act="sheet" data-id="beats"><b>${l?'▲ '+l:'●'}</b><span>${l?'支沒報到':'程式都正常'}</span></button></div>`}
-const hero=()=>`<div class="hero"><div class="date">11 月 22 日　週日</div><h1>午安，老大。</h1><p class="say">${saySum()}</p>${statRow()}</div>`;
+const hero=()=>`<div class="hero"><div class="date">11 月 22 日　週日</div><h1>午安，老大</h1><p class="say">${saySum()}</p>${statRow()}</div>`;
 
 /* ---------- 各區摘要（長流、房間牆、河共用） ---------- */
 function zsum(z){
@@ -195,7 +195,7 @@ function homeL2(){const d=decs(),f=d[0],l=late().length;let band;
  else band=`<section class="card" style="margin-top:14px"><h3>都拍完了</h3><p>沒有等你決定的事。有新的會出現在這裡，也會推 LINE。</p></section>`;
  const rooms=['proj','opp','money','life'].map(z=>{const s=zsum(z),b=ZONE[z].b;
   return `<button class="room" data-act="room" data-id="${z}" data-z="${z}" data-hot="${s.hot&&!s.none?1:0}"><span class="rh">${bm(b,'z')}${ZONE[z].n}<small>${BOTS[b].name}</small></span><span class="rn${s.sm?' sm':''}">${s.none?'0':s.n}</span><span class="rs"><b>${s.hot&&!s.none?'▲ ':''}${s.u}</b><br>${s.none?'還沒有資料，進去看怎麼開始':esc(s.s)}</span><small class="rb">${s.none?'':esc(s.b)}</small></button>`}).join('');
- return `<div class="zh" data-z="today" style="background:none;padding:14px 2px 0;color:var(--ink)"><p class="lbl">11 月 22 日　週日</p><h1 style="margin-top:4px">午安，老大。</h1></div>${band}${todayStrip()}
+ return `<div class="zh" data-z="today" style="background:none;padding:14px 2px 0;color:var(--ink)"><p class="lbl">11 月 22 日　週日</p><h1 style="margin-top:4px">午安，老大</h1></div>${band}${todayStrip()}
  <div class="btns" style="margin-top:8px"><button class="btn${l?' warn':' ghost'} wide" data-act="sheet" data-id="beats" style="justify-content:space-between"><span>${l?`▲ <b>${l} 支</b>程式沒報到`:'● 程式都正常報到'}</span><span>看燈號 ›</span></button></div>
  <div class="wall stg">${rooms}</div>
  <div class="cols"><section class="sec">${sh('','正在跑',jobs().length+' 件')}${jobList()}</section><section class="sec">${sh('','最近做完','',moreB('看全部','page','events'))}${evtList(2)}</section></div>`}
@@ -385,7 +385,9 @@ addEventListener('popstate',pop);
 function closeThen(fn){if(S.sheet){after=fn;back()}else fn()}
 
 /* ---------- 回饋 ---------- */
-function toast(msg,fn){undoFn=fn||null;$('#toastMsg').textContent=msg;$('#toastUndo').hidden=!fn;const t=$('#toast');t.classList.add('in');clearTimeout(toastT);toastT=setTimeout(()=>{t.classList.remove('in');undoFn=null},fn?5000:3200)}
+function toast(msg,fn){undoFn=fn||null;$('#toastMsg').textContent=msg;$('#toastUndo').hidden=!fn;const t=$('#toast');t.classList.add('in');clearTimeout(toastT);t.classList.toggle('u',!!fn);t.classList.remove('u10');if(fn&&!UNDO_KEEP5.test(lastAct||'')){void t.offsetWidth;t.classList.add('u10')}toastT=setTimeout(()=>{t.classList.remove('in','u','u10');undoFn=null},fn?(UNDO_KEEP5.test(lastAct||'')?5000:10000):3200)}
+/* v245（2026-11-30）作品冊「按住手感與復原提示」：會改資料、可以復原的動作，復原提示留 10 秒（底下有一條倒數線）。付款、繳費、收款這些錢的流程不動，照舊 5 秒。 */
+const UNDO_KEEP5=/^(pay|payfix|payundo|duepaid|dueundo|ppaid|cartbuy|wishbuy|kkadd)$/;let lastAct='';
 function leave(id,fn){const els=id?document.querySelectorAll(`#view [data-card="${id}"],#page [data-card="${id}"]`):[];
  if(RM||!els.length){fn();return}els.forEach(e=>e.classList.add('leaving'));setTimeout(fn,180)}
 const WRITE=['pick','pickalt','snooze','unsnooze','del','restore','done','buy','bought','cmd','send','bindok','unbind','take','saverout','add'];
@@ -430,6 +432,7 @@ const ACT={
  undo(){if(undoFn){const f=undoFn;undoFn=null;$('#toast').classList.remove('in');f()}}
 };
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el||el.disabled)return;const a=el.dataset.act;
+ if(a!=='undo')lastAct=a;
  if(S.st==='offline'&&WRITE.indexOf(a)>-1){if(navigator.onLine!==false){reload()}else{toast('離線中，這個動作連上線再做');return}}   /* v178：瀏覽器說有網路就放行並重讀，不被舊的離線旗標卡死 */
  if(ACT[a])ACT[a](el.dataset.id,el)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&(S.chat||S.sheet||S.page))back()});
@@ -1057,7 +1060,7 @@ homeL2=function(){const d=decs(),f=d[0],l=late().length;let band;
  else band=`<section class="card" style="margin-top:14px"><h3>都拍完了</h3></section>`;
  const rooms=['proj','opp','money','life'].map(z=>{const s=zsum(z),b=ZONE[z].b,hot=s.hot&&!s.none;
   return `<div class="room" data-z="${z}" data-hot="${hot?1:0}"><button class="rgo" data-act="room" data-id="${z}"><span class="rh">${ZONE[z].n}</span><span class="rn${s.sm?' sm':''}">${s.none?'0':s.n}</span><span class="rs"><b>${hot?'▲ ':''}${s.u}</b>${s.none?'':'<br>'+esc(s.s)}</span></button>${bigF(b,z)}</div>`}).join('');
- return `<div class="zh" data-z="today" style="background:none;padding:14px 2px 0;color:var(--ink)"><p class="lbl">11 月 22 日　週日</p><h1 style="margin-top:4px">午安，老大。</h1></div>${band}${todayStrip()}
+ return `<div class="zh" data-z="today" style="background:none;padding:14px 2px 0;color:var(--ink)"><p class="lbl">11 月 22 日　週日</p><h1 style="margin-top:4px">午安，老大</h1></div>${band}${todayStrip()}
  <div class="wall stg">${rooms}</div>
  <div class="btns" style="margin-top:12px"><button class="btn${l?' warn':' ghost'} wide" data-act="sheet" data-id="beats" style="justify-content:space-between"><span>${l?`▲ <b>${l} 支</b>程式沒報到`:'● 程式都正常報到'}</span><span aria-hidden="true">›</span></button></div>
  <div class="cols"><section class="sec">${sh('','正在跑',jobs().length+' 件')}${jobList()}</section><section class="sec">${sh('','最近做完','',moreB('看全部','page','events'))}${evtList(2)}</section></div>`};
@@ -1548,8 +1551,12 @@ const cvRO=window.ResizeObserver?new ResizeObserver(es=>es.forEach(e=>{const v=e
 function cvWatch(){const vs=[...document.querySelectorAll('.mzv[data-cv]')],act=vs.map(cvAct).filter(Boolean);
  if(cvRO&&(act.length!==cvSeen.length||act.some((s,k)=>s!==cvSeen[k]))){cvRO.disconnect();act.forEach(s=>cvRO.observe(s));cvSeen=act}
  vs.forEach(cvFit)}
-function cvGo(z,i,focusDot){const m=CV[z];if(!m)return;const n=m.ids.length;i=Math.max(0,Math.min(n-1,i));const prev=S.cv[z]||0,ch=i!==prev;S.cv[z]=i;cvSet(z,m.ids[i]);
- const v=cvView(z);if(!v)return;const h=v.parentNode;v.classList.remove('drag');v.querySelector(':scope>.mztr').style.transform=`translateX(${-i*100}%)`;
+function cvGo(z,i,focusDot){const m=CV[z];if(!m)return;const n=m.ids.length;const prev=S.cv[z]||0;
+ /* v245 循環滑卡（老大 11/30 05:31「只要是左右滑卡片的話都是循環的」）：最後一張再往下一張回到第一張，第一張往前到最後一張。繞回時不橫掃整排，原地淡入。 */
+ const wrap=n>1&&(i>=n||i<0);i=n>1?((i%n)+n)%n:0;const ch=i!==prev;S.cv[z]=i;cvSet(z,m.ids[i]);
+ const v=cvView(z);if(!v)return;const h=v.parentNode;v.classList.remove('drag');const tr=v.querySelector(':scope>.mztr');
+ if(wrap){tr.style.transition='none';tr.style.transform=`translateX(${-i*100}%)`;void tr.offsetWidth;requestAnimationFrame(()=>{tr.style.transition=''});if(!RM&&tr.animate)tr.animate([{opacity:.2,transform:`translateX(calc(${-i*100}% + ${i===0?24:-24}px))`},{opacity:1,transform:`translateX(${-i*100}%)`}],{duration:240,easing:'cubic-bezier(.23,1,.32,1)'})}
+ else tr.style.transform=`translateX(${-i*100}%)`;
  v.querySelectorAll(':scope>.mztr>.mzs').forEach((s,k)=>{const on=k===i;s.inert=!on;s.setAttribute('aria-hidden',String(!on))});
  h.querySelectorAll(`.mzdots[data-cv="${z}"] .mzdot`).forEach((d,k)=>{if(k===i)d.setAttribute('aria-current','true');else d.removeAttribute('aria-current')});
  const k=h.querySelector('.mzk');if(k)k.textContent=m.names[i];cvWatch();
@@ -1561,7 +1568,7 @@ let CVD=null,cvNoClick=0;
 document.addEventListener('pointerdown',e=>{const v=e.target.closest&&e.target.closest('.mzv[data-cv]');if(!v||e.button>0)return;CVD={v,z:v.dataset.cv,x:e.clientX,y:e.clientY,t:performance.now(),dx:0,on:0,id:e.pointerId}},{passive:true});
 document.addEventListener('pointermove',e=>{if(!CVD||e.pointerId!==CVD.id)return;const dx=e.clientX-CVD.x,dy=e.clientY-CVD.y;
  if(!CVD.on){if(Math.abs(dx)>10&&Math.abs(dx)>Math.abs(dy)*1.2){CVD.on=1;CVD.v.classList.add('drag');try{CVD.v.setPointerCapture(e.pointerId)}catch(_){}}else{if(Math.abs(dy)>10)CVD=null;return}}
- const i=S.cv[CVD.z]||0,n=CV[CVD.z]?CV[CVD.z].ids.length:1;let d=dx;if((i===0&&d>0)||(i===n-1&&d<0))d*=.3;CVD.dx=d;
+ const i=S.cv[CVD.z]||0,n=CV[CVD.z]?CV[CVD.z].ids.length:1;let d=dx;if(n<2)d*=.3;else if((i===0&&d>0)||(i===n-1&&d<0))d*=.6;CVD.dx=d;   /* v245 循環：邊上也能拉，放手就繞回 */
  CVD.v.querySelector(':scope>.mztr').style.transform=`translateX(calc(${-i*100}% + ${d}px))`},{passive:true});
 function cvEnd(e){if(!CVD||e.pointerId!==CVD.id)return;const m=CVD;CVD=null;if(!m.on)return;cvNoClick=performance.now();
  const w=m.v.clientWidth||1,vel=m.dx/Math.max(1,performance.now()-m.t),cur=S.cv[m.z]||0;let i=cur;
@@ -1591,6 +1598,15 @@ let cvSh=null;
  if(!document.querySelector('.mzv[data-cv]')&&cvSeen.length){cvRO&&cvRO.disconnect();cvSeen=[]}
  const sh=S.sheet&&/^(mz|mine):/.test(S.sheet)?S.sheet.replace(/^mine:/,''):null;
  if(cvSh&&!S.sheet){const w=S.page?'#page':'#view',o=document.querySelector(`${w} .mzs:not([inert]) [data-act=mine][data-id="${cvSh}"],${w} .mzbigc [data-act=mine][data-id="${cvSh}"]`);if(o)o.focus({preventScroll:true})}cvSh=sh}}
+
+/* v245 循環（老大 11/30 05:31）：手指滑的小卡排（首頁目標排 .gmrow、做法卡排 .wc-row）也循環：已經在最後一張還往左滑，捲回第一張；在第一張還往右滑，捲到最後一張。 */
+{let RW=null;const SEL='.gmrow,.wc-row';
+ const atS=r=>r.scrollLeft<=2,atE=r=>r.scrollLeft+r.clientWidth>=r.scrollWidth-2;
+ document.addEventListener('pointerdown',e=>{const r=e.target.closest&&e.target.closest(SEL);if(!r||r.scrollWidth<=r.clientWidth+4){RW=null;return}RW={r,x:e.clientX,y:e.clientY,s:atS(r),e:atE(r),id:e.pointerId}},{passive:true});
+ const end=e=>{if(!RW||(e.pointerId!==RW.id&&e.type!=='touchend'))return;const m=RW;RW=null;const x=e.changedTouches?e.changedTouches[0].clientX:e.clientX,y=e.changedTouches?e.changedTouches[0].clientY:e.clientY,dx=x-m.x,dy=y-m.y;
+  if(Math.abs(dx)<40||Math.abs(dx)<Math.abs(dy)*1.2)return;
+  if(dx<0&&m.e&&atE(m.r))m.r.scrollTo({left:0,behavior:RM?'auto':'smooth'});else if(dx>0&&m.s&&atS(m.r))m.r.scrollTo({left:m.r.scrollWidth,behavior:RM?'auto':'smooth'})};
+ document.addEventListener('pointerup',end,{passive:true});document.addEventListener('pointercancel',()=>{},{passive:true});document.addEventListener('touchend',end,{passive:true})}
 
 /* ---------- 目標頁（色卡裡的） ---------- */
 const gtag=g=>g.short.split(' ')[0];
@@ -1680,10 +1696,10 @@ window.__hand=()=>GL.list.reduce((o,g)=>(g.hand&&(o[g.id]=g.hand),o),{});
 // 超過 4 頁：圓點換成「第幾／共幾」與左右鍵
 const CVN={};
 function cvWrap(z,sl,label,on){const n=sl.length;let h=cvHTML(z,sl,label,n>4?(i,p)=>{cvCnt(z);on&&on(i,p)}:on);
- if(n>4){const i=S.cv[z]||0;h=h.replace(/<div class="mzdots" data-cv="[^"]*">[\s\S]*?<\/div>$/,`<div class="cvcnt" data-cv="${z}"><button class="cvar" data-act="cvstep" data-id="${z}:-1" aria-label="上一個"${i?'':' disabled'}><span aria-hidden="true">‹</span></button><span class="cvn" aria-live="polite"><span class="num">${i+1}</span>／${n}</span><button class="cvar" data-act="cvstep" data-id="${z}:1" aria-label="下一個"${i<n-1?'':' disabled'}><span aria-hidden="true">›</span></button></div>`)}
+ if(n>4){const i=S.cv[z]||0;h=h.replace(/<div class="mzdots" data-cv="[^"]*">[\s\S]*?<\/div>$/,`<div class="cvcnt" data-cv="${z}"><button class="cvar" data-act="cvstep" data-id="${z}:-1" aria-label="上一個"><span aria-hidden="true">‹</span></button><span class="cvn" aria-live="polite"><span class="num">${i+1}</span>／${n}</span><button class="cvar" data-act="cvstep" data-id="${z}:1" aria-label="下一個"><span aria-hidden="true">›</span></button></div>`)}
  return h}
 function cvCnt(z){const m=CV[z],c=document.querySelector(`${S.page?'#page':'#view'} .cvcnt[data-cv="${z}"]`);if(!m||!c)return;const i=S.cv[z]||0,n=m.ids.length,b=c.querySelectorAll('.cvar');
- c.querySelector('.cvn .num').textContent=i+1;b[0].disabled=!i;b[1].disabled=i>=n-1}
+ c.querySelector('.cvn .num').textContent=i+1;b[0].disabled=n<2;b[1].disabled=n<2}
 ACT.cvstep=id=>{const j=id.lastIndexOf(':'),z=id.slice(0,j);cvGo(z,(S.cv[z]||0)+(+id.slice(j+1)));cvCnt(z)};
 
 /* 拍板：一件一頁 */
@@ -1872,10 +1888,10 @@ const LAGO=t=>{if(!t)return '';const m=Math.round((Date.now()-t)/60000);if(m<1)r
 const LDAYS=t=>t?Math.ceil((t-Date.now())/864e5):null;
 const LWEB=u=>/^https?:\/\//i.test(String(u||''))?String(u):'';
 const LBOT=s=>/集集|Gig/i.test(s||'')?'jiji':/金金|Kim/i.test(s||'')?'kim':/塔塔|Tal/i.test(s||'')?'tata':/朋朋|Pom/i.test(s||'')?'peng':'daqi';   // v50：金金有自己的臉，不再併到塔塔
-const LERR=e=>{const k=e&&e.kind;return {timeout:'連線逾時',network:'連不上伺服器',offline:'目前沒有網路',auth:'金鑰失效，請重新開專屬網址',forbidden:'這把金鑰不能做這件事，只有老大本人的網址可以',state:'狀態不對，重新整理再試'}[k]||(e&&e.message)||'發生錯誤'};
+const LERR=e=>{const k=e&&e.kind;return {timeout:'連線逾時',network:'連不上伺服器',offline:'目前沒有網路',auth:'金鑰失效，請貼一次新金鑰',forbidden:'這把金鑰不能做這件事，只有老大本人的網址可以',state:'狀態不對，重新整理再試'}[k]||(e&&e.message)||'發生錯誤'};
 const LNONE=t=>`<p class="note lnone">${esc(t)}</p>`;
 const dateTxt=()=>{const d=new Date();return `${d.getMonth()+1} 月 ${d.getDate()} 日　週${WK[d.getDay()]}`};
-const greet=()=>{const h=new Date().getHours();return (h<5?'晚安':h<11?'早安':h<18?'午安':'晚安')+'，老大。'};
+const greet=()=>{const h=new Date().getHours();return (h<5?'晚安':h<11?'早安':h<18?'午安':'晚安')+'，老大'};
 
 /* ---------- 真資料 → 設計稿的資料形狀 ---------- */
 const BK={personal:'personal',funding:'fund',achievement:'honor',other:'other'};
@@ -2000,14 +2016,14 @@ const reload=()=>{LIVE.at=Date.now();LIVE.stale=0;return loadAll().then(()=>{if(
 
 /* 金鑰提示列：沒金鑰（示範）或金鑰失效時才出現，放在離線條的位置 */
 function keybar(){const o=$('#offline');if(!o)return;
- if(LV.net==='auth'){o.hidden=false;o.innerHTML='<b aria-hidden="true">▲</b><span>金鑰失效，請重新開老大專屬網址。</span><button class="kbtn" data-act="pastekey">貼上金鑰</button>';return}
+ if(LV.net==='auth'){o.hidden=false;o.innerHTML='<b aria-hidden="true">▲</b><span>金鑰失效，請在這台裝置貼一次新金鑰。</span><button class="kbtn" data-act="pastekey">貼上金鑰</button>';return}
  if(LV.nokey){o.hidden=false;o.innerHTML='<b aria-hidden="true">●</b><span>沒有金鑰，現在看到的是示範資料。</span><button class="kbtn" data-act="pastekey">貼上金鑰</button>';return}
  o.innerHTML=`<b aria-hidden="true">▲</b><span>離線中，畫面是 ${LV.at?LHM(LV.at):'上次'} 的資料。會寫回去的動作先擋住，連上線再做。</span>`}
 ACT.pastekey=()=>{let v='';try{v=prompt('貼上金鑰或老大專屬網址')||''}catch(e){}const k=LV.A.tokenFrom(v);if(!k){if(v)toast('看不出金鑰，請貼完整網址');return}LV.A.saveKey(k);location.reload()};
 {const _r=render;render=function(dir){_r(dir);const o=$('#offline');if(o&&(LV.net==='auth'||LV.nokey))o.hidden=false}}
 
 /* ---------- 首頁 ---------- */
-{const _h=homeL2;homeL2=function(){return _h().replace(/11 月 22 日　週日/g,esc(dateTxt())).replace(/午安，老大。/g,esc(greet()))}}
+{const _h=homeL2;homeL2=function(){return _h().replace(/11 月 22 日　週日/g,esc(dateTxt())).replace(/午安，老大/g,esc(greet()))}}
 // v42：行事曆接上 hub_cal_events（見檔尾「行事曆（v42）」），設計稿的 todayStrip、calPage 照原樣用
 gcNote=()=>'';projSync=()=>'';   // v41：目標接上 hub_goals（見檔尾「目標（v41）」），設計稿的 goalCard、goalSlides、roomGoals 照原樣用
 monthSelf=()=>subs().filter(s=>s.payer==='自付').reduce((a,s)=>a+(s.mo||0),0);
@@ -2018,7 +2034,7 @@ monthSelf=()=>subs().filter(s=>s.payer==='自付').reduce((a,s)=>a+(s.mo||0),0);
  if(z==='proj'){const u=urgentProj();s.s=u?`${u.short}${u.due}`:(projs().length?`進行中 ${projs('doing').length} 件`:'沒有急件')}
  return s}}
 errorBox=function(z){const n=ZONE[z]?ZONE[z].n:'逐流';
- if(LV.net==='auth')return `<div class="zh" data-z="${z}"><h1>${n}</h1></div><div class="card empty" role="alert" style="margin-top:16px"><div class="big">▲ 金鑰失效</div><p>請重新開老大專屬網址，或貼上新的金鑰。</p><div class="btns">${B('貼上金鑰','pastekey',null,'pri')}</div></div>`;
+ if(LV.net==='auth')return `<div class="zh" data-z="${z}"><h1>${n}</h1></div><div class="card empty" role="alert" style="margin-top:16px"><div class="big">▲ 金鑰失效</div><p>這台裝置要再貼一次金鑰。</p><div class="btns">${B('貼上金鑰','pastekey',null,'pri')}</div></div>`;
  return `<div class="zh" data-z="${z}"><h1>${n}</h1></div><div class="card empty" role="alert" style="margin-top:16px"><div class="big">▲ ${n}讀不到</div><p>${esc(LV.err||'連不上資料庫，可能是網路或資料庫睡著了。')}${LV.at?'上次成功是 '+LHM(LV.at)+'。':''}</p><div class="btns">${B('再讀一次','retry',null,'pri')}</div></div>`};
 ACT.retry=()=>{S.st='loading';render();loadAll(true)};
 
@@ -2644,7 +2660,7 @@ const calUpd=()=>{const a=calAgo();return a?`<div class="mrow calupd"><small>行
 
 /* ---------- 開機 ---------- */
 (async()=>{try{
- const A=await import('./adapter.js?v244');LV.A=A;const q=new URLSearchParams(location.search),mf=q.get('mock');
+ const A=await import('./adapter.js?v246');LV.A=A;const q=new URLSearchParams(location.search),mf=q.get('mock');
  LV.forced=mf!==null&&mf!=='0';LV.nokey=!A.hasKey()&&!A.hasSession()&&!LV.forced;
  if(LV.nokey){loginShow();return}   // v60：沒金鑰也沒登入＝登入頁（示範資料改用 ?mock=1 或登入頁的「先看示範」）
  LV.api=await A.createAdapter();LV.mode=LV.api.mode;
@@ -3707,7 +3723,90 @@ WRITE.push('pst','bidsteps','ydhand','beatfix');
 /* ---------- v81（2026-11-23）：霸霸用霸霸的臉；首頁「要你做」列也能直接交大器或霸霸 ----------
    老大原話：「霸霸要用霸霸的頭像啊 跟動態」「啥鬼，只有我做好了的按鈕，沒有大器處理嗎 或者霸霸處裡」 */
 {const _y=ydSec;ydSec=function(){const h=_y();if(!h)return h;
- return h.replace(/(<div class="rowi" data-card="([^"]*)"><div class="rowb">[\s\S]*?<span class="rt">)/g,(m,a,id)=>a+`<button class="ydface" data-act="ydhand" data-id="daqi|${id}" aria-label="請大器代辦">${bm('daqi')}</button><button class="ydface" data-act="ydhand" data-id="baba|${id}" aria-label="請霸霸設置">${bm('baba')}</button>`)}}
+ /* v245（2026-11-30）老大：「一個主按鈕，可是如果出現的是他們的小臉那選項就會怪怪的」→ 列上不再放兩顆可按的臉（大器／霸霸）。
+    改成小字區前面一張不能按的小臉＋「誰在等你」，只當來源；右邊只留一顆動詞主按鈕。交給大器、請霸霸設置收在點開後的卡裡（ydhand 照舊）。 */
+ return h.replace(/(<button class="tx" data-act="sheet" data-id="youdo:([^"]*)"[^>]*>[\s\S]*?)<small>([^<]*<\/small><\/button>)/g,(m,a,id,rest)=>{
+  const j=((LV.hub&&LV.hub.jobs)||[]).find(x=>esc(x.id)===id),k=LBOT(j&&j.agent),n=(BOTS[k]&&BOTS[k].name)||'大器';
+  return a+`<small class="ydsrc">${bm(k)}<i>${esc(n)}在等你・</i>`+rest.replace(/<\/button>$/,'<span class="chev ydchev" aria-hidden="true">›</span></button>')})}}
+ /* v245 06:48 老大問「點卡片會怎樣」：整個文字區本來就會開 youdo 詳情卡，但沒提示 → 文字區尾端加淡色 ›（沿用 .chev），點擊範圍撐滿整列左半，按下去有底色回饋。 */
+/* ---------- v245（2026-11-30 06:51）老大 t129u：主按鈕跟著下一個動作，兩段式 ----------
+   「看試看帶第二版／回一句可不可以」要先看片 → 第一段寫「去看片」，點了直接開連結；從連結回來後，這一列換成兩顆回覆鈕（可以／不可以、要報／不報）。
+   不可以那顆打開跟大器的對話並帶好「註記：不可以，原因：」（沿用加註記）；可以那顆走原本「我做好了」（mac act done）。回覆值後端還沒有欄位，先記在這台裝置 zl_yd_reply，等通通接 hub_ask_reply。
+   「我做好了」只留給沒有連結、也不用回覆的事。第二段記在這台裝置 zl_yd_step。 */
+const YDS={get(){try{return JSON.parse(localStorage.getItem('zl_yd_step')||'{}')}catch(e){return {}}},set(o){try{localStorage.setItem('zl_yd_step',JSON.stringify(o))}catch(e){}}};
+function ydPlan(j){const p=ydParse(j),txt=[j.ask,j.title,j.note].join('\n'),ask=String(j.ask||j.title||'');
+ const url=p.link||((String(j.note||'').match(/https:\/\/[^\s「」<>"']+/i)||[])[0]||'').replace(/[，。、）)」]+$/,'');
+ const tel=(txt.match(/(?:\+?886[-\s]?|0)\d{1,2}[-\s]?\d{3,4}[-\s]?\d{3,4}/)||[])[0]||'';
+ const reply=/可不可以|可以嗎|行不行|OK 嗎/i.test(ask)?['可以','不可以']:/要不要報名|要不要報/.test(ask)?['要報','不報']:/要不要/.test(ask)?['要','不要']:null;
+ let verb='',href='',kind='done';
+ if(p.act){verb=/登入/.test(txt)?'開始登入':p.actLabel;kind='run'}
+ else if(/打給|打電話|電話/.test(ask)){verb='打電話';href=tel?'tel:'+tel.replace(/[\s-]/g,''):'';kind='call'}
+ else if(url){href=url;kind='link';verb=/試看|看片|影片|成片|粗剪|剪接|render|\.mp4|\.mov|youtu|vimeo|preview/i.test(ask+' '+url+' '+(j.title||''))?'去看片':/徵件|征件|徵選|甄選/.test(txt)?'看徵件':'打開連結'}
+ return {verb,href,kind,reply,step:!!YDS.get()[j.id]}}
+ydMain=function(j){const P=ydPlan(j),id=esc(j.id),bz=YD.busy?' disabled':'';
+ if(P.step&&P.reply)return `<span class="ydrep">${B(P.reply[0],'ydyes',j.id+'|'+P.reply[0],'pri',bz)}${B(P.reply[1],'ydno',j.id+'|'+P.reply[1],'',bz)}</span>`;
+ if(P.step&&(P.kind==='call'||P.kind==='link'))return B('我做好了','yddone',j.id,'pri',bz);
+ if(P.kind==='run')return B(esc(P.verb),'ydrun',j.id,'pri',bz);
+ if(P.kind==='link'||(P.kind==='call'&&P.href))return `<a class="btn pri" style="text-decoration:none" href="${esc(P.href)}"${P.kind==='link'?' target="_blank" rel="noopener noreferrer"':''} data-act="ydgo" data-id="${id}">${esc(P.verb)}</a>`;
+ if(P.kind==='call')return B('打電話','ydgo',j.id,'pri');
+ if(P.reply)return `<span class="ydrep">${B(P.reply[0],'ydyes',j.id+'|'+P.reply[0],'pri',bz)}${B(P.reply[1],'ydno',j.id+'|'+P.reply[1],'',bz)}</span>`;
+ return B('我做好了','yddone',j.id,'pri',bz)};
+ACT.ydgo=(id,el)=>{const o=YDS.get();o[id]=Date.now();YDS.set(o);
+ if(!el||el.tagName!=='A'){ACT.sheet('youdo:'+id);return}   // 打電話但卡上沒有號碼：打開詳情卡看步驟（號碼通常在那裡）
+ const back=()=>{if(document.hidden)return;document.removeEventListener('visibilitychange',back);render('keep')};
+ document.addEventListener('visibilitychange',back);setTimeout(()=>{if(!document.hidden)render('keep')},1500)};
+function ydRec(id,v){try{const o=JSON.parse(localStorage.getItem('zl_yd_reply')||'{}');o[id]={v,at:Date.now()};localStorage.setItem('zl_yd_reply',JSON.stringify(o))}catch(e){}}
+ACT.ydyes=v=>{const i=v.lastIndexOf('|'),id=v.slice(0,i),lab=v.slice(i+1);ydRec(id,lab);ydCall(id,{act:'done'},`記下了：${lab}，卡收掉`)};
+/* 不可以／不報：打開這張的詳情卡，最上面一格寫原因（可空白）再送。送法同加註記：用總聊天跟大器說一句（LV.api.say），卡留著等大器接手。
+   不用 ydAsk 預填聊天框：bot_voice.js 會把按鈕後 4 秒內帶進聊天框的字自動送出，原因來不及寫。 */
+let YDNO=null;
+ACT.ydno=v=>{const i=v.lastIndexOf('|'),id=v.slice(0,i),lab=v.slice(i+1);YDNO={id,lab,at:Date.now()};ACT.sheet('youdo:'+id);setTimeout(()=>{const t=$('#ydWhy');if(t)t.focus()},350)};
+ACT.ydnosend=async v=>{const i=v.lastIndexOf('|'),id=v.slice(0,i),lab=v.slice(i+1),t=$('#ydWhy'),why=t?t.value.trim():'';const j=((LV.hub&&LV.hub.jobs)||[]).find(x=>x.id===id);
+ if(!LV.api||!LV.api.say)return toast('離線中，連上再送');ydRec(id,lab+(why?'：'+why:''));
+ try{await LV.api.say(null,`【註記】關於「${j?ydFace(j):'這件'}」：${lab}${why?'，原因：'+why:'（沒寫原因）'}`,'daqi');YDNO=null;closeThen(()=>toast(`記下了：${lab}，已告訴大器`))}catch(e){toast('沒送出：'+LERR(e))}};
+WRITE.push('ydnosend');
+WRITE.push('ydyes');
+/* ---------- v245（2026-11-30 06:52）老大 t130u～t133u：刪掉的東西去哪裡救回 ----------
+   1 入口：點右上頭像（跟大器的總聊天）頂端多一行小字「封存與刪掉的 ›」，不加顏色、不加數字。首頁最下面原本的入口保留。
+   2 刪掉後的提示：72 小時救得回來的，提示統一寫「72 小時內可救回」並多一顆「去救回」直接開封存頁；只有 10 秒復原的寫「過了就找不回來」。
+   3 步驟刪掉也能救：刪的那一步與原位置先存在這台裝置 72 小時（zl_step_gone），封存頁列出來，一鍵放回原本的案子與位置（寫回走 LV.api.act steps）。
+     跨裝置要通通在後端補（保留舊 steps 並列進 hub_shelf），見交接說明。
+   4 封存頁同時列出刪掉的機會、待辦（原本在「最近刪掉的」），一頁找得到。 */
+{const _c=chatShell;chatShell=function(on){const h=_c(on);if(on.b!=='daqi'||on.ctx)return h;
+ return h.replace(/(<div class="cctx">[\s\S]*?<\/div>)/,m=>m+`<p class="cmenu"><button type="button" class="mb cshelf" data-act="chgo" data-id="page|shelf">封存與刪掉的 ›</button></p>`)}}
+const GO72=/^(del|tdel|ltdel|ldel|wishdel|routdel|hshelf|pst)$/;
+const SG={key:'zl_step_gone',ttl:72*3600e3,all(){let a=[];try{a=JSON.parse(localStorage.getItem(this.key)||'[]')}catch(e){}const t=Date.now();return a.filter(x=>t-x.at<this.ttl)},put(a){try{localStorage.setItem(this.key,JSON.stringify(a.slice(-60)))}catch(e){}}};
+function stepAlive(x){const it=todoOf(x.pid),c=it&&it.raw;if(!c)return false;return (c.progressSteps||[]).some(s=>s&&s.name===x.step.name&&s.status===x.step.status)}
+{const _t=toast;toast=function(msg,fn){let m=String(msg==null?'':msg);const del=/刪掉|拿掉了|放掉了/.test(m)&&!/沒有|沒刪|沒還原|不對/.test(m);let go=false;
+ if(del&&fn&&GO72.test(lastAct||'')&&!(lastAct==='hshelf'&&!/刪掉/.test(m))){m=m.replace(/，?72 小時內可(在「最近刪掉的」)?救回/,'');m+='，72 小時內可救回';go=true;toastGoTo=/^(ltdel|ldel|wishdel|routdel)$/.test(lastAct)?'life':'shelf'}
+ else if(del&&fn&&!UNDO_KEEP5.test(lastAct||'')&&!/72 小時/.test(m)){m+='，10 秒內按復原，過了就找不回來'}
+ const r=_t(m,fn);const t=$('#toast');let g=$('#toastGo');
+ if(!g&&t){g=document.createElement('button');g.id='toastGo';g.type='button';g.dataset.act='toastgo';g.textContent='去救回';t.insertBefore(g,$('#toastUndo'))}
+ if(g)g.hidden=!go;return r}}
+let toastGoTo='shelf';
+ACT.toastgo=()=>{$('#toast').classList.remove('in');undoFn=null;if(S.chat&&ACT.chatclose)ACT.chatclose();
+ const go=toastGoTo==='life'?()=>{ACT.tab('life');setTimeout(()=>{const g=[...document.querySelectorAll('#view .rowb')].find(e=>/最近刪掉的/.test(e.textContent));if(g){g.scrollIntoView({block:'center'});if(g.getAttribute('aria-expanded')==='false')g.click()}},400)}:()=>ACT.page('shelf');   // 生活、購物清單、例行刪掉的在生活房間底下「最近刪掉的」
+ if(S.sheet)closeThen(go);else go()};
+{const _p=ACT.pst;ACT.pst=async(v,el)=>{const [id,si,op]=v.split('|'),i=+si;
+ if(op==='del'){const it=todoOf(id),c=it&&it.raw,st=c&&(c.progressSteps||[])[i];
+  if(st){const a=SG.all();a.push({gid:'g'+Date.now(),pid:id,ptitle:(c.shortTitle||c.title||''),i,step:{...st},at:Date.now()});SG.put(a)}}
+ return _p(v,el)}}
+ACT.stepback=async gid=>{const a=SG.all(),x=a.find(q=>q.gid===gid);if(!x)return toast('這一步已經過了 72 小時，找不回來了');
+ const it=todoOf(x.pid),c=it&&it.raw;if(!c)return toast('原本的案子不在了，沒辦法放回');if(!LV.api||!LV.api.act)return toast('離線中，連上再放回');
+ const old=(c.progressSteps||[]).map(s=>({...s})),nw=old.map(s=>({...s}));nw.splice(Math.min(x.i,nw.length),0,{...x.step});
+ try{await LV.api.act(x.pid,'steps',{steps:nw});SG.put(SG.all().filter(q=>q.gid!==gid));await reload();paint('keep');render('keep');toast(`放回「${clip(x.step.name||'',14)}」，在「${clip(x.ptitle,12)}」第 ${Math.min(x.i,old.length)+1} 步`)}
+ catch(e){toast('沒放回：'+LERR(e))}};
+WRITE.push('stepback');
+{const _p=pageHTML;pageHTML=function(){const h=_p();if(S.page!=='shelf')return h;
+ const steps=SG.all().filter(x=>!stepAlive(x)).sort((a,b)=>b.at-a.at),cards=(DB.deleted||[]);
+ const left=t=>{const hr=Math.max(1,Math.ceil((72*3600e3-(Date.now()-t))/3600e3));return `還剩 ${hr} 小時`};
+ let add='';
+ if(cards.length)add+=`<p class="h4" style="margin-top:20px">刪掉的機會、待辦</p><div class="rows">${cards.map(o=>`<div class="rowi"><div class="rowb"><span class="tx"><b>${esc(o.title)}</b><small>${esc(o.amt||'')}${o.amt?'・':''}72 小時內可救回</small></span><span class="rt">${B('救回','restore',o.id)}</span></div></div>`).join('')}</div>`;
+ if(steps.length)add+=`<p class="h4" style="margin-top:20px">刪掉的步驟</p><div class="rows">${steps.map(x=>`<div class="rowi"><div class="rowb"><span class="tx"><b>${esc(x.step.name||'（沒有名字的步驟）')}</b><small>${esc(clip(x.ptitle,16))}・原本第 ${x.i+1} 步・${left(x.at)}</small></span><span class="rt">${B('放回','stepback',x.gid)}</span></div></div>`).join('')}</div><p class="note">步驟刪掉的紀錄先存在這台裝置，換手機或電腦看不到。</p>`;
+ if(!add)return h;
+ return h.replace(/<\/div>$/,add+'</div>')}}
+{const _r=ACT.restore;ACT.restore=async id=>{const r=await _r(id);if(S.page==='shelf')render('keep');return r}}
+
 /* ---------- v82（2026-11-23）：老大面板意見 msg 203、207、210 ----------
    「封存放最後面」→ 案子房間分類順序：案子、交辦、公司、劇本、封存。
    「我新增案子還沒更新完頁面好像就更新導致我打的內容消失」「新增案子卻沒有出現」→ 背景更新重畫時，彈出卡與詳情頁裡打到一半的字、勾選、游標都保留（原因：重畫把表單清空，送出時案名是空的，所以沒建出來）。
@@ -4296,6 +4395,22 @@ WRITE.push('reroute');
    msg 410「這個描述我整個無法更動也無法進行處理這樣在這裡這樣很不舒服」 */
 // 1 首頁：都拍完了縮成一行小字；今天行程一行一件、最多 3 件
 {const _h=homeL2;homeL2=function(){return _h().replace(/<section class="card" style="margin-top:14px"><h3>都拍完了<\/h3>(?:<p>[^<]*<\/p>)?<\/section>/,`<p class="dnone">✓ 都拍完了，沒有等你決定的事</p>`)}}
+/* v245 空狀態小巧思（老大 11/30 05:34「感覺可以設計個什麼？小巧思」）：沒有要你拍板時，招呼語下面那行換成小卡。
+   兩個方向，?empty=a｜b 預覽；預設 A，老大選定後改 EMPTYV 預設。退回：刪掉這一段，回到一行小字。
+   A「大家在跑」：四張小臉打盹或在想，告訴你誰還在跑幾件，你可以去做自己的事。
+   B「清空章」：蓋一顆「清空」印章，寫今天日期與這週第幾天清空（只記在這台裝置）。一天只蓋一次動畫。 */
+{const EMPTYV=(()=>{const q=new URLSearchParams(location.search).get('empty');return q==='b'||q==='a'?q:'a'})();
+ const runN=()=>{try{return ((LV.hub&&LV.hub.jobs)||[]).filter(j=>/^(running|doing|queued|waiting_mac)$/.test(j.status)).length}catch(e){return 0}};
+ const tpDay=()=>new Date(Date.now()+8*3600e3).toISOString().slice(0,10);
+ function weekTally(){const d=tpDay();let o={};try{o=JSON.parse(localStorage.getItem('zl_clear_days')||'{}')}catch(e){}const first=!o[d];if(first){o[d]=1;const keep=Object.keys(o).sort().slice(-14);o=Object.fromEntries(keep.map(k=>[k,1]));try{localStorage.setItem('zl_clear_days',JSON.stringify(o))}catch(e){}}
+  const now=new Date(Date.now()+8*3600e3),wd=(now.getUTCDay()+6)%7,mon=new Date(now.getTime()-wd*864e5).toISOString().slice(0,10);return {n:Object.keys(o).filter(k=>k>=mon&&k<=d).length,first}}
+ function emptyA(){const n=runN();const who=[['daqi',n?'thinking':'sleepy'],['jiji','sleepy'],['peng','sleepy'],['tata','sleepy']];
+  return `<div class="zempty zea" role="status"><span class="zeaf" aria-hidden="true">${who.map(([b,m])=>bm(b,m)).join('')}</span><span class="zeat"><b>都拍完了</b><small>${n?`大器他們還在跑 ${n} 件，有事會叫你。`:'大家也收工了，今天就到這。'}</small></span></div>`}
+ function emptyB(){const t=weekTally(),d=new Date(Date.now()+8*3600e3);const md=`${d.getUTCMonth()+1}.${String(d.getUTCDate()).padStart(2,'0')}`;
+  let fresh=false;try{const k='zl_clear_anim';fresh=localStorage.getItem(k)!==tpDay();if(fresh)localStorage.setItem(k,tpDay())}catch(e){}
+  return `<div class="zempty zeb" role="status"><span class="zebs${fresh&&!RM?' press':''}" aria-hidden="true"><svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="35" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="40" cy="40" r="29" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2 3"/><text x="40" y="42" text-anchor="middle" font-size="19" font-weight="900" fill="currentColor">清空</text><text x="40" y="58" text-anchor="middle" font-size="9.5" font-weight="700" fill="currentColor" letter-spacing=".5">${md}</text></svg></span><span class="zeat"><b>都拍完了</b><small>這週第 ${t.n} 天清空。有新的會出現在這裡，也會推 LINE。</small></span></div>`}
+ const _h2=homeL2;homeL2=function(){return _h2().replace('<p class="dnone">✓ 都拍完了，沒有等你決定的事</p>',()=>EMPTYV==='b'?emptyB():emptyA())}}
+
 todayStrip=function(){if(S.st==='loading'||S.st==='error')return '';if(S.tab==='today')calKick();
  const a=calAll().filter(e=>e.d===0&&!e.cancel),ago=calAgo();
  const row=e=>`<button class="tdi" data-act="sheet" data-id="cal:${esc(e.id)}"><span class="tm">${e.all?'全天':esc(e.t)}</span><b>${esc(e.n)}</b>${e.place?`<small>${esc(e.place)}</small>`:''}<i class="tdd" style="--cc:${e.src==='co'?'var(--ink2)':(e.cat&&CAT[e.cat]?CAT[e.cat][1]:'var(--ink2)')}" aria-label="${e.src==='co'?'公司':'個人'}"></i></button>`;
@@ -5287,7 +5402,7 @@ ACT.ckrelset=async(wid,val)=>{const w=(TL||[]).find(x=>String(x.id)===String(wid
  ACT.ckdone=async wid=>{await doneSet(wid,'done');toast('做完了，記下了')};
  ACT.ckundone=async wid=>{await doneSet(wid,'undo')};
  /* v239（msg 1666、1670）：節奏時長膠囊（含 4h）、專注模式（可設休息）、專注紀錄。節奏由定定主管：安排、提醒、追蹤習慣。 */
- const DPRE=[5,10,15,30,60,90,120,240];
+ const DPRE=[15,25,30,45,60,90,120];
  const tLab=m=>{m=Math.round(+m||0);return m<60?m+' 分':Math.floor(m/60)+' 小時'+(m%60?' '+m%60+' 分':'')};
  const dLab=m=>m>=60?(m%60?String(+(m/60).toFixed(1))+'h':(m/60)+'h'):m+' 分';
  function durRec(wid){const r=(TL||[]).find(x=>x.note&&x.note.type==='dur'&&x.note.ref==='want:'+wid);return r?+r.note.min:null}
@@ -5300,10 +5415,11 @@ ACT.ckrelset=async(wid,val)=>{const w=(TL||[]).find(x=>String(x.id)===String(wid
  /* 時長膠囊：點了跳出 5 分～4h */
  ACT.ckdur=wid=>{document.querySelectorAll('.ckdurp').forEach(p=>p.remove());document.querySelectorAll('.durop').forEach(x=>x.classList.remove('durop'));const li=document.querySelector(`.ckbox .ck.want[data-wid="${CSS.escape(wid)}"]`),w=(TL||[]).find(x=>String(x.id)===String(wid)&&x.note&&x.note.type==='want');if(!li||!w)return;
   const cur=durMin(w),hb=habitOf(cleanTitle(splitTm(w.note.text).text||w.note.text));const p=document.createElement('div');p.className='ckdurp';p.setAttribute('role','group');p.setAttribute('aria-label','這件要多久');
-  p.innerHTML=`<p>要多久${cur.est?'（現在是估的）':''}</p><div class="ckdc">${DPRE.map(m=>`<button type="button" data-dm="${m}" aria-pressed="${!cur.est&&cur.m===m}">${dLab(m)}</button>`).join('')}</div>${hb?`<p class="ckdd2">定定：你最近 ${hb.n} 次平均 ${hb.avg} 分 <button type="button" data-dm="${hb.avg}">用 ${hb.avg} 分</button></p>`:''}`;
-  document.body.appendChild(p);{const r=(li.querySelector('.ckdur')||li).getBoundingClientRect(),W=Math.min(320,innerWidth*.88),H=p.offsetHeight;p.style.left=Math.max(8,Math.min(innerWidth-W-8,r.right-W))+'px';p.style.top=(r.bottom+6+H>innerHeight-70?Math.max(8,r.top-6-H):r.bottom+6)+'px'}li.classList.add('durop');const f=p.querySelector('button');if(f)f.focus();   /* 列表列會裁掉溢出，選單掛在 body 上 */
+  p.innerHTML=`<p>要多久${cur.est?'（現在是估的）':''}</p><div class="ckdc">${DPRE.map(m=>`<button type="button" data-dm="${m}" aria-pressed="${!cur.est&&cur.m===m}">${dLab(m)}</button>`).join('')}</div><div class="ckdcustom"><label for="ckdIn">自己打</label><input id="ckdIn" type="number" min="1" max="480" inputmode="numeric" placeholder="分鐘" aria-label="自己打分鐘數" value="${cur.est?'':cur.m}"><span>分</span><button type="button" data-dmc="1">用這個</button></div>${hb?`<p class="ckdd2">定定：你最近 ${hb.n} 次平均 ${hb.avg} 分 <button type="button" data-dm="${hb.avg}">用 ${hb.avg} 分</button></p>`:''}`;
+  document.body.appendChild(p);{const r=(li.querySelector('.ckdur')||li).getBoundingClientRect(),W=Math.min(320,innerWidth*.88),H=p.offsetHeight;p.style.left=Math.max(8,Math.min(innerWidth-W-8,r.right-W))+'px';p.style.top=(r.bottom+6+H>innerHeight-70?Math.max(8,r.top-6-H):r.bottom+6)+'px'}li.classList.add('durop');const f=p.querySelector('button[aria-pressed="true"]')||p.querySelector('button');if(f)f.focus();   /* 列表列會裁掉溢出，選單掛在 body 上 */
   const off=()=>{p.remove();li.classList.remove('durop');removeEventListener('scroll',off,true)};addEventListener('scroll',off,true);
-  p.addEventListener('click',async e=>{e.stopPropagation();const b=e.target.closest('[data-dm]');if(!b)return;const m=+b.dataset.dm;p.remove();li.classList.remove('durop');await durSet(w,m)});
+  p.addEventListener('click',async e=>{e.stopPropagation();const c=e.target.closest('[data-dmc]');if(c){const inp=p.querySelector('#ckdIn');const m=Math.round(+((inp&&inp.value)||0));if(!(m>=1&&m<=480)){if(inp)inp.focus();return}p.remove();li.classList.remove('durop');await durSet(w,m);return}const b=e.target.closest('[data-dm]');if(!b)return;const m=+b.dataset.dm;p.remove();li.classList.remove('durop');await durSet(w,m)});
+  p.querySelector('#ckdIn')&&p.querySelector('#ckdIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const b=p.querySelector('[data-dmc]');if(b)b.click()}});
   setTimeout(()=>document.addEventListener('click',function c(ev){if(!p.contains(ev.target)){p.remove();li.classList.remove('durop');document.removeEventListener('click',c,true)}},true),0)};
  async function durSet(w,m,silent){const wid=String(w.id),old=durRec(wid),note={type:'dur',ref:'want:'+wid,min:m,day:w.note.day};
   (TL=TL||[]).unshift({id:'tmpu'+Date.now(),kind:'note',note,at:new Date().toISOString()});ckRefresh();
@@ -5319,7 +5435,12 @@ ACT.ckrelset=async(wid,val)=>{const w=(TL||[]).find(x=>String(x.id)===String(wid
  function openWants(n){const day=ymdT(n);return wantsOf(day).filter(w=>wstOf(String(w.id))==='open'&&String(w.id).indexOf('tmp')!==0)}
  function domOrder(){return [...document.querySelectorAll('.ckbox .ck.want:not(.done)')].map(li=>li.dataset.wid).filter(Boolean)}
  ACT.ckfocus=v=>{const n=+v||0,op=openWants(n);if(!op.length){toast('今天的都做完了，先加一件再專注');return}
-  const ord=domOrder();FS.on=true;FS.day=n;FS.ids=ord.filter(id=>op.some(w=>String(w.id)===id)).slice(0,3);fselPaint();toast('先選了接下來 3 件，點列表可以加減')};
+  const picked=(window.__tfIds||[]).filter(id=>op.some(w=>String(w.id)===id));
+  if(picked.length){FS.on=false;fselPaint();fStart(picked);return}
+  const ord=domOrder();FS.on=true;FS.day=n;FS.ids=ord.filter(id=>op.some(w=>String(w.id)===id)).slice(0,3);window.__tfIds=FS.ids.slice();fselPaint();toast('先選了接下來 3 件，點列表可以加減')};
+  window.__tfToggle=function(id){id=String(id||'');if(!id)return;const i=FS.ids.indexOf(id);if(i>=0)FS.ids.splice(i,1);else FS.ids.push(id);window.__tfIds=FS.ids.slice();if(FS.on)fselPaint()};
+  window.__tfDurMin=function(w){try{if(w&&typeof w==='object'&&w.note)return durMin(w);const id=String((w&&w.id)||w||'');const it=(TL||[]).find(x=>String(x.id)===id);return it?durMin(it):{m:0,est:true}}catch(e){return {m:0,est:true}}};
+  window.__tfDLab=dLab;window.__tfTLab=tLab;
  function fselPaint(){document.body.classList.toggle('fselmode',FS.on);document.querySelectorAll('.ckbox .ck.want').forEach(li=>{const on=FS.on&&FS.ids.includes(li.dataset.wid);li.classList.toggle('fpick',on);if(FS.on)li.setAttribute('aria-selected',on);else li.removeAttribute('aria-selected')});
   let bar=document.getElementById('fbar');if(!FS.on){if(bar)bar.remove();return}
   const ws=FS.ids.map(id=>(TL||[]).find(x=>String(x.id)===id)).filter(Boolean),tot=ws.reduce((s,w)=>s+durMin(w).m,0),r=restM();
@@ -5327,7 +5448,7 @@ ACT.ckrelset=async(wid,val)=>{const w=(TL||[]).find(x=>String(x.id)===String(wid
    bar.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.rest!=null){lsS('zl_rest',+b.dataset.rest);fselPaint()}else if(b.dataset.f==='cancel'){FS.on=false;fselPaint()}else if(b.dataset.f==='go'){const q=FS.ids.slice();FS.on=false;fselPaint();fStart(q)}})}
   bar.innerHTML=`<div class="fbi"><div class="fbr" role="group" aria-label="每件之間休息"><span>每件之間休息</span>${[0,5,10,15].map(m=>`<button type="button" data-rest="${m}" aria-pressed="${r===m}">${m?m+' 分':'不休息'}</button>`).join('')}</div><div class="fbb"><button type="button" class="btn" data-f="cancel">取消</button><button type="button" class="btn pri" data-f="go"${ws.length?'':' disabled'}>${ws.length?`開始專注・${ws.length} 件 ${tLab(tot)}`:'先點要做的事'}</button></div></div>`}
  document.addEventListener('click',e=>{if(!FS.on)return;const li=e.target.closest&&e.target.closest('.ckbox .ck.want:not(.done)');if(!li||!li.dataset.wid)return;e.preventDefault();e.stopPropagation();
-  const id=li.dataset.wid,i=FS.ids.indexOf(id);if(i>=0)FS.ids.splice(i,1);else{const ord=domOrder();FS.ids.push(id);FS.ids.sort((a,b)=>ord.indexOf(a)-ord.indexOf(b))}fselPaint()},true);
+  const id=li.dataset.wid,i=FS.ids.indexOf(id);if(i>=0)FS.ids.splice(i,1);else FS.ids.push(id);window.__tfIds=FS.ids.slice();fselPaint()},true);
  /* 專注畫面 */
  let F=null,FR=0,AC=null,WL=null,LS=-1;
  const fbeep=(f,d,v)=>{try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=f;g.gain.value=v||.05;o.connect(g);g.connect(AC.destination);o.start();g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+d);o.stop(AC.currentTime+d)}catch(e){}};
@@ -6160,7 +6281,7 @@ function decFace(d){const q=clip(cleanTxt(d.ask||d.q).replace(/^神將皇后[:�
  const rec=opts.find(o=>o.rec)||opts[0],rest=opts.filter(o=>o!==rec),show=rest.slice(0,2),more=rest.slice(2);
  const btns=rec?`<div class="btns dcb"><button class="btn pri big" data-act="pick" data-id="${esc(d.id)}" data-k="${esc(rec.k)}"><span>${esc(rec.label)}</span><small>建議</small></button>${show.map(o=>`<button class="btn big" data-act="pick" data-id="${esc(d.id)}" data-k="${esc(o.k)}"><span>${esc(o.label)}</span></button>`).join('')}</div>`:'';
  return {q,why:decWhy(d),rec,btns,more:more.length?`<div class="btns">${more.map(o=>`<button class="btn" data-act="pick" data-id="${esc(d.id)}" data-k="${esc(o.k)}">${esc(o.label)}</button>`).join('')}</div>`:'',alt:true}}
-function decCardX(d,slide){const f=decFace(d),det=decFmt(d.detail),open=!!S.open['dcd:'+d.id],alt=f.alt&&(S.more[d.id]?`<label class="f">寫別的做法<textarea rows="2" placeholder="例：先給我聽兩版再說"></textarea></label>${S.err===d.id?'<p class="err" role="alert">▲ 先寫一句你要的做法，再交給大器。</p>':''}<div class="btns">${B('照我寫的做','pickalt',d.id)}</div>`:`<div class="btns">${B('其他做法，或自己寫','more',d.id,'ghost',' aria-expanded="false"')}</div>`);
+function decCardX(d,slide){const f=decFace(d),det=decFmt(d.detail),open=!!S.open['dcd:'+d.id],alt=f.alt&&(S.more[d.id]?`<label class="f">寫別的做法<textarea rows="2" placeholder="例：先給我聽兩版再說"></textarea></label>${S.err===d.id?'<p class="err" role="alert">▲ 先寫一句你要的做法，再交給大器。</p>':''}<div class="btns">${B('照我寫的做','pickalt',d.id)}</div>`:`<div class="btns dcab">${B('其他做法・自己寫','more',d.id,'dcalt',' aria-expanded="false"')}</div>`);
  return `${slide?`<div class="dslide dcx" data-card="${esc(d.id)}">${mineB('dec:'+d.id,'這件拍板')}<div class="bandtop"><span class="lbl who">${aiF('daqi','dec:'+d.id)}<span class="dproj">${esc(d.proj)}</span></span><span class="lbl">${esc(d.ago||'')}</span></div>`:`<article class="card dcx" data-card="${esc(d.id)}"><div class="meta">${bm('daqi','thinking','sm')}${chip(d.proj)}<span class="lbl">${esc(d.by||'大器')}問・${esc(d.ago||'')}</span></div>`}<h3 class="dcq">${esc(f.q)}</h3><p class="dcw">${esc(f.why)}</p>${f.rec&&f.rec.label?`<p class="dcr"><b>建議</b>：${esc(clip(cleanTxt(f.rec.label),40))}${f.rec.note?'（'+esc(clip(cleanTxt(f.rec.note),30))+'）':''}</p>`:''}${(()=>{try{const L=typeof pcBtns==='function'?pcBtns([d.detail,d.link].join('\n'),'',null).filter(a=>/href="https?:/.test(a)).slice(0,5):[];return L.length?`<div class="pc-tools dsl" aria-label="可以直接打開">${L.join('')}</div>`:''}catch(e){return ''}})()}${f.btns}`   /* v229（msg 1580）：要聽要看的連結直接放卡面，在按鈕上面 */
   +(det||f.more||alt?`<button type="button" class="dcdb" data-act="open" data-id="${esc('dcd:'+d.id)}" aria-expanded="${open}">${open?'收起細節':'看細節'} ${open?'⌃':'⌄'}</button>${open?`<div class="dcd">${det||''}${f.more||''}${alt||''}</div>`:''}`:'')
   +(slide?`${aifs([dinB('dec:'+d.id)])}</div>`:`</article>`)}
@@ -6220,5 +6341,10 @@ const CO_CAL_RE=/客戶|交件|會議|開會|出班|進組|拍攝|外拍|評選|
 document.addEventListener('input',e=>{if(!e.target||e.target.id!=='ceT')return;const c=document.getElementById('ceCco');if(!c||c.dataset.man)return;c.checked=CO_CAL_RE.test(e.target.value)});
 document.addEventListener('change',e=>{if(e.target&&(e.target.id==='ceCco'||e.target.id==='ceCme')){e.target.dataset.man='1';const m=document.getElementById('ceCme'),c=document.getElementById('ceCco');if(m&&c&&!m.checked&&!c.checked){m.checked=true;toast('至少要放一個行事曆')}}});
 
+
+/* v245：不可以／不報的原因格（ACT.ydno 定義在要你做兩段鈕那段），要包在所有詳情卡覆寫之後 */
+{const _s=sheetHTML;sheetHTML=function(){const h=_s();const a=(S.sheet||'').split(':');if(a[0]!=='youdo'||!YDNO||YDNO.id!==a.slice(1).join(':')||Date.now()-YDNO.at>3e5)return h;
+ const box=`<div class="card ydwhy"><p class="h4" style="margin-top:0">你選「${esc(YDNO.lab)}」</p><label class="f">原因（一句就好，可以空白）<textarea id="ydWhy" rows="2" maxlength="200" placeholder="例：節奏太慢，第二段再剪短"></textarea></label><div class="btns">${B('送出','ydnosend',YDNO.id+'|'+YDNO.lab,'pri wide')}</div><p class="note">會用總聊天告訴大器，這張卡先留著。</p></div>`;
+ const k=h.indexOf('</h2>');const e=k>-1?h.indexOf('</div>',k):-1;return e>-1?h.slice(0,e+6)+box+h.slice(e+6):box+h}}
 
 })();
