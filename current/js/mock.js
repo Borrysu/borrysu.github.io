@@ -17,7 +17,7 @@
 //   longname     第一張卡改成很長的案名（驗右上角不跑版）
 //   xss          第一張卡的文字欄都塞惡意 HTML、連結改成 javascript:（驗跳脫用，window.__xss 應一直是 undefined）
 //   以上資料一律轉成後端（opp_list）的欄位格式再交給 normalize，所以示範與真後端走同一條路。
-import { AdapterError, normalize, normScan, normHistory, normMsgs, normInbox, normHub, normMoney } from './adapter.js?v246';
+import { AdapterError, normalize, normScan, normHistory, normMsgs, normInbox, normHub, normMoney } from './adapter.js?v247';
 
 const H = 3600e3, D = 24 * H;
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -298,6 +298,8 @@ export function mockAdapter(modeStr) {
     async cardEdit(id, patch) { await wait(200); sorry(); const r = find(id); ['ask', 'title', 'short_title', 'why', 'first_step'].forEach(k => { if (k in patch) r[k] = patch[k] || (k === 'title' ? r.title : null); }); return normalize(view(r)); },
     async macAct(p) { await wait(400); sorry(); const j = hub.jobs.find(x => x.id === p.job);
       if (p.act === 'done' && j) j.status = 'done';
+      if (p.act === 'skip' && j) j.status = 'done';
+      if (p.act === 'unskip' && j) j.status = 'waiting_you';
       if (p.act === 'run' && j) { j.note = String(j.note).split('\n').filter(l => !/^(連結|貼回|進度)：/.test(l)).join('\n') + '\n進度：第 1 組（示範帳號）\n連結：https://example.com/login\n貼回：登入完把 localhost 開頭的網址整串貼在這裡'; j.ask = '點連結登入第 1 組'; }
       if (p.act === 'paste' && j) { j.note = String(j.note).split('\n').filter(l => !/^(連結|貼回|進度)：/.test(l)).join('\n') + '\n進度：三組都登入好了'; j.status = 'done'; }
       return { ok: true }; },

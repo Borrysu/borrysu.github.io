@@ -2660,7 +2660,7 @@ const calUpd=()=>{const a=calAgo();return a?`<div class="mrow calupd"><small>行
 
 /* ---------- 開機 ---------- */
 (async()=>{try{
- const A=await import('./adapter.js?v246');LV.A=A;const q=new URLSearchParams(location.search),mf=q.get('mock');
+ const A=await import('./adapter.js?v247');LV.A=A;const q=new URLSearchParams(location.search),mf=q.get('mock');
  LV.forced=mf!==null&&mf!=='0';LV.nokey=!A.hasKey()&&!A.hasSession()&&!LV.forced;
  if(LV.nokey){loginShow();return}   // v60：沒金鑰也沒登入＝登入頁（示範資料改用 ?mock=1 或登入頁的「先看示範」）
  LV.api=await A.createAdapter();LV.mode=LV.api.mode;
@@ -3348,7 +3348,10 @@ function ydAsk(id,pre){const j=((LV.hub&&LV.hub.jobs)||[]).find(x=>x.id===id);co
 ACT.ydnot=id=>ydAsk(id,'我還沒做好，因為');
 ACT.ydnote=id=>ydAsk(id,'註記：');
 ACT.ydq=id=>ydAsk(id,'');
-ACT.ydskip=id=>ydAsk(id,'這件我不想做，原因：');
+// v247（2026-11-30）：不做了直接收卡、可復原，不再跳聊天。老大 msg 1788：「按不做了為什麼跳轉聊天啦？」
+ACT.ydskip=async id=>{if(YD.busy)return;YD.busy=1;ACT.close&&ACT.close();render('keep');
+ try{await LV.api.macAct({job:id,act:'skip'});toast('收掉了，這件不做',()=>{LV.api.macAct({job:id,act:'unskip'}).then(()=>{toast('復原了，放回要你做');hubAfter()}).catch(e=>toast('沒復原：'+LERR(e)))})}
+ catch(e){toast('沒送到：'+LERR(e))}finally{YD.busy=0;await hubAfter()}};
 {const _s=sheetHTML;sheetHTML=function(){const h=_s();const a=(S.sheet||'').split(':');if(a[0]!=='youdo')return h;const id=a.slice(1).join(':');
  const j=((LV.hub&&LV.hub.jobs)||[]).find(x=>x.id===id);if(!j||j.status!=='waiting_you')return h;
  const more=`<p class="h4">還沒辦法做好？</p><div class="ydmore">${B('還沒好','ydnot',id)}${B('加註記','ydnote',id)}${B('問大器','ydq',id)}${B('不做了','ydskip',id)}</div>`;
