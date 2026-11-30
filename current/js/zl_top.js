@@ -36,6 +36,21 @@
       cs.setAttribute('content', lum(ink)>0.5?'dark':'light');
     }
   }
+  /* v249.2：編修工具列（#mkBar，固定在標題列下面）開著時，量它比標題列多出多少，讓頁面頂端讓出那段，不蓋住「晚安，老大」 */
+  var mq=0;
+  function mkpad(){
+    mq=0;var root=document.documentElement,b=document.getElementById('mkBar');
+    if(!t) t=document.getElementById('top');
+    if(!b||!t){root.style.removeProperty('--mkpad');return}
+    var p=Math.max(0,Math.round(b.getBoundingClientRect().bottom-t.getBoundingClientRect().height+8));
+    root.style.setProperty('--mkpad',p+'px');
+  }
+  function mkq(){if(!mq)mq=requestAnimationFrame(mkpad)}
+  if(window.MutationObserver){
+    new MutationObserver(mkq).observe(document.body||document.documentElement,{childList:true,subtree:false});
+    new MutationObserver(mkq).observe(document.documentElement,{attributes:true,attributeFilter:['class']});
+  }
+  addEventListener('resize',mkq);
   function onScroll(){if(!q)q=requestAnimationFrame(function(){q=0;stuck()})}
   addEventListener('scroll',onScroll,{passive:true});
   if(window.MutationObserver){

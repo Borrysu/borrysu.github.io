@@ -2660,7 +2660,7 @@ const calUpd=()=>{const a=calAgo();return a?`<div class="mrow calupd"><small>行
 
 /* ---------- 開機 ---------- */
 (async()=>{try{
- const A=await import('./adapter.js?v249.1');LV.A=A;const q=new URLSearchParams(location.search),mf=q.get('mock');
+ const A=await import('./adapter.js?v249.2');LV.A=A;const q=new URLSearchParams(location.search),mf=q.get('mock');
  LV.forced=mf!==null&&mf!=='0';LV.nokey=!A.hasKey()&&!A.hasSession()&&!LV.forced;
  if(LV.nokey){loginShow();return}   // v60：沒金鑰也沒登入＝登入頁（示範資料改用 ?mock=1 或登入頁的「先看示範」）
  LV.api=await A.createAdapter();LV.mode=LV.api.mode;
@@ -3962,7 +3962,9 @@ let PREFILL=0;
 /* ---------- v88（2026-11-23）：卡片打開時，上面那顆「編修」也按得到 ----------
    老大：「編修扭 卡片裡面按不到！」原因：彈出卡打開時上面那排被半透明遮罩蓋住，點「編修」其實點到遮罩，卡片就關了。
    改成：遮罩蓋著時，點在「編修」那顆的位置，一樣切換編修模式，卡片不關。 */
-{const hit=e=>{if(!(S.sheet||S.page))return false;const k=$('#mkBtn');if(!k)return false;const r=k.getBoundingClientRect();if(!r.width)return false;
+{const hit=e=>{if(!(S.sheet||S.page))return false;const k=$('#mkBtn');if(!k)return false;const b=k.getBoundingClientRect();if(!b.width)return false;
+  /* v249.2（皮皮 PR#12 審 2）：「編修」視覺只有 32 高，判定框以鈕中心撐到至少 44×44，跟 ::before 的點擊區一樣大 */
+  const w=Math.max(b.width,44),h=Math.max(b.height,44),cx=b.left+b.width/2,cy=b.top+b.height/2,r={left:cx-w/2,right:cx+w/2,top:cy-h/2,bottom:cy+h/2};
   const x=e.clientX,y=e.clientY;if(x==null)return false;if(x<r.left||x>r.right||y<r.top||y>r.bottom)return false;
   const t=document.elementFromPoint(x,y);return !(t&&(t===k||k.contains(t)))};
  ['pointerdown','mousedown','touchstart','pointerup','mouseup'].forEach(ev=>window.addEventListener(ev,e=>{const q=e.touches&&e.touches[0]||e;if(hit(q)){e.preventDefault&&ev!=='touchstart'&&e.preventDefault();e.stopPropagation();e.stopImmediatePropagation()}},{capture:true,passive:false}));

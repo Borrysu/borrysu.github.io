@@ -38,7 +38,20 @@ html[data-skin="6"] .top.is-stuck{
 .top .mkbtn:active{transform:scale(.97)}
 html[data-skin="1"] .top .mkbtn,html[data-skin="6"] .top .mkbtn{color:rgba(255,255,255,.72);border-color:rgba(255,255,255,.18)}
 @media (prefers-color-scheme:dark){html[data-skin="2"] .top .mkbtn,html[data-skin="3"] .top .mkbtn,html[data-skin="4"] .top .mkbtn,html[data-skin="5"] .top .mkbtn{color:rgba(255,255,255,.72);border-color:rgba(255,255,255,.18)}}
-/* 編修模式開著（字變「完成」）：不再用黃色，改淡底＋實字，看得出是開著的 */
-.top .mkbtn[aria-pressed="true"]{background:color-mix(in srgb,var(--ink) 10%,transparent);color:var(--ink);border-color:color-mix(in srgb,var(--ink) 40%,transparent);box-shadow:none}
+/* 編修模式開著（字變「完成」）：不再用黃色，改淡底＋實字，看得出是開著的。
+   v249.2（皮皮 PR#12 審 1）：上面兩行暗色外觀規則是 (0,3,1)，舊的 (0,3,0) 蓋不過，skin 6 的「完成」狀態一直沒生效；改成 html[data-skin] 開頭 (0,4,1)，淡底 15%。 */
+html[data-skin] .top .mkbtn[aria-pressed="true"]{background:color-mix(in srgb,var(--ink) 15%,transparent);color:var(--ink);border-color:color-mix(in srgb,var(--ink) 40%,transparent);box-shadow:none}
 @media (hover:hover){.top .mkbtn:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}}
 @media (prefers-reduced-motion:reduce){.top .mkbtn{transition:none}.top .mkbtn:active{transform:none}}
+
+/* v249.2（皮皮 PR#12 審 3）：往下捲時「離線中」那條不再滑進標題列底下，改成貼在標題列下緣跟著走。 */
+.offline{position:sticky;top:calc(56px + env(safe-area-inset-top, 0px) + 8px);z-index:19}
+/* v249.2（皮皮 PR#12 審 4）：編修工具列在 390 寬折成四行、蓋住「晚安，老大」。
+   窄螢幕改兩排：上排一行字（太長用…收），下排五顆鈕平分；頁面頂端讓出工具列的高度（--mkpad 由 zl_top.js 量）。 */
+@media (max-width:560px){
+  .mkbar{flex-wrap:wrap;row-gap:4px;padding:6px}
+  .mkbar .mkt{flex:1 0 100%;display:flex;align-items:baseline;gap:8px;padding:2px 6px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mkbar .mkt b{display:inline;flex:none}
+  .mkbar .btn{flex:1 1 0;min-width:0;padding:0 4px}
+}
+html.marking #view{padding-top:var(--mkpad,0px)}
