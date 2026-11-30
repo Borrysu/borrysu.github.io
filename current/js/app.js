@@ -2660,7 +2660,7 @@ const calUpd=()=>{const a=calAgo();return a?`<div class="mrow calupd"><small>行
 
 /* ---------- 開機 ---------- */
 (async()=>{try{
- const A=await import('./adapter.js?v255');LV.A=A;const q=new URLSearchParams(location.search),mf=q.get('mock');
+ const A=await import('./adapter.js?v257');LV.A=A;const q=new URLSearchParams(location.search),mf=q.get('mock');
  LV.forced=mf!==null&&mf!=='0';LV.nokey=!A.hasKey()&&!A.hasSession()&&!LV.forced;
  if(LV.nokey){loginShow();return}   // v60：沒金鑰也沒登入＝登入頁（示範資料改用 ?mock=1 或登入頁的「先看示範」）
  LV.api=await A.createAdapter();LV.mode=LV.api.mode;
@@ -3287,8 +3287,8 @@ ACT.jfilt=id=>{S.jf=id;render('keep')};
    x.innerHTML=`<p class="mkw">這一輪的修改意見 ${MK.list.length} 則</p><ol class="mkl">${MK.list.map((m,i)=>`<li><b>${esc(m.note)}</b><small>${esc(m.where)}${m.txt?'｜「'+esc(cut(m.txt,24))+'」':''}</small><button class="btn ghost" data-mk="del" data-i="${i}" aria-label="刪掉第 ${i+1} 則">✕</button></li>`).join('')}</ol><div class="btns"><button class="btn pri" data-mk="send"${MK.list.length?'':' disabled'}>全部送出</button><button class="btn ghost" data-mk="cancel">繼續點</button></div>`}}
  function clearSel(){document.querySelectorAll('.mk-sel').forEach(e=>e.classList.remove('mk-sel'))}
  function setOn(v){MK.on=v;clearSel();box('');bar();const k=$('#mkBtn');if(k){k.setAttribute('aria-pressed',v?'true':'false');const t=k.querySelector('b');if(t)t.textContent=v?'完成':'編修'}
-  if(v)toast(MK.list.length?`編修模式：接著上次的 ${MK.list.length} 則`:'編修模式：點要改的地方，寫一句意見')}
- async function send(){if(!MK.list.length)return;const ver=(document.querySelector('link[href*="app.css?v"]')||{}).href||'';const v=(ver.match(/\?v(\d+)/)||[])[1]||'';
+  /* v249.4（皮皮 PR#12 第三輪 b）：進編修不再跳 toast（會蓋住右上「完成」約 3 秒、按不到）；#mkBar 已經寫了同一句 */}
+ async function send(){if(!MK.list.length)return;const ver=(document.querySelector('link[href*="app.css?v"]')||{}).href||'';const v=(ver.match(/\?v(\d+(?:\.\d+)*)/)||[])[1]||'';
   const dark=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'';
   const body=`【面板修改意見】逐流 v${v}，${MK.list.length} 則（螢幕 ${innerWidth}×${innerHeight}${/dark/.test(dark)?'，深色':''}）\n`+MK.list.map((m,i)=>`${i+1}. ${m.note}\n   位置：${m.where||'（沒判斷出來）'}${m.txt?'；點的是「'+m.txt+'」':''}\n   元件：${m.code}`).join('\n');
   const bs=document.querySelectorAll('#mkBar [data-mk="send"],#mkBox [data-mk="send"]');bs.forEach(b=>{b.disabled=true;b.textContent='送出中…'});{const _v=$('#view'),_p=$('#page');if(_v)_v.__h=null;if(_p)_p.__h=null}
@@ -3962,7 +3962,9 @@ let PREFILL=0;
 /* ---------- v88（2026-11-23）：卡片打開時，上面那顆「編修」也按得到 ----------
    老大：「編修扭 卡片裡面按不到！」原因：彈出卡打開時上面那排被半透明遮罩蓋住，點「編修」其實點到遮罩，卡片就關了。
    改成：遮罩蓋著時，點在「編修」那顆的位置，一樣切換編修模式，卡片不關。 */
-{const hit=e=>{if(!(S.sheet||S.page))return false;const k=$('#mkBtn');if(!k)return false;const r=k.getBoundingClientRect();if(!r.width)return false;
+{const hit=e=>{if(!(S.sheet||S.page))return false;const k=$('#mkBtn');if(!k)return false;const b=k.getBoundingClientRect();if(!b.width)return false;
+  /* v249.2（皮皮 PR#12 審 2）：「編修」視覺只有 32 高，判定框以鈕中心撐到至少 44×44，跟 ::before 的點擊區一樣大 */
+  const w=Math.max(b.width,44),h=Math.max(b.height,44),cx=b.left+b.width/2,cy=b.top+b.height/2,r={left:cx-w/2,right:cx+w/2,top:cy-h/2,bottom:cy+h/2};
   const x=e.clientX,y=e.clientY;if(x==null)return false;if(x<r.left||x>r.right||y<r.top||y>r.bottom)return false;
   const t=document.elementFromPoint(x,y);return !(t&&(t===k||k.contains(t)))};
  ['pointerdown','mousedown','touchstart','pointerup','mouseup'].forEach(ev=>window.addEventListener(ev,e=>{const q=e.touches&&e.touches[0]||e;if(hit(q)){e.preventDefault&&ev!=='touchstart'&&e.preventDefault();e.stopPropagation();e.stopImmediatePropagation()}},{capture:true,passive:false}));
@@ -6062,10 +6064,12 @@ function brandTap(){if(brandDraft()&&Date.now()-BRT>4000){BRT=Date.now();toast('
  br.addEventListener('click',brandTap);br.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();brandTap()}})}}
 
 // v194（msg 1178）：開著的舊畫面不會自己換新程式，舊版的「自動拆」會繼續拆。回到畫面時查一次有沒有新版，沒有在輸入、沒開抽屜或對話才自動換新；有輸入就先不動，只提示。
-{let VT=0;const run=()=>{try{const m=/app\.js\?v(\d+)/.exec((document.querySelector('script[src*="app.js?v"]')||{}).src||'');return m?+m[1]:0}catch(e){return 0}};
+{let VT=0;const run=()=>{try{const m=/app\.js\?v(\d+(?:\.\d+)*)/.exec((document.querySelector('script[src*="app.js?v"]')||{}).src||'');return m?m[1]:''}catch(e){return ''}};
+ /* v249.3（皮皮 PR#12 第二輪 3）：版號可以帶小數（v249.3），標題旁顯示完整版號；比新舊改成一段一段比 */
+ const newer=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<Math.max(x.length,y.length);i++){const p=x[i]||0,q=y[i]||0;if(p!==q)return p>q}return false};
  const draft=()=>[...document.querySelectorAll('input[type=text],textarea')].some(e=>e.offsetParent!==null&&String(e.value||'').trim());
  const chk=async()=>{if(document.hidden||Date.now()-VT<30000)return;VT=Date.now();const me=run();if(!me)return;
-  try{const t=await fetch('sw.js',{cache:'no-store'}).then(r=>r.text()),m=/opp-shell-v(\d+)/.exec(t);if(!m||+m[1]<=me)return;
+  try{const t=await fetch('sw.js',{cache:'no-store'}).then(r=>r.text()),m=/opp-shell-v(\d+(?:\.\d+)*)/.exec(t);if(!m||!newer(m[1],me))return;
    if(draft()||S.sheet||S.chat||document.documentElement.classList.contains('marking')){mark(1);if(!window.__newVerToast){window.__newVerToast=1;toast('有新版了，寫完或關掉視窗後重新整理就會換')}return}
    location.reload()}catch(e){}};
  const br=document.querySelector('.brand');if(br&&!document.getElementById('ver')){const v=document.createElement('small');v.id='ver';v.textContent='v'+run();v.style.cssText='opacity:.55;font-size:11px';v.title='你現在跑的版本';br.appendChild(v)}
