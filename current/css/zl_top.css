@@ -72,3 +72,10 @@ html[data-skin] .mkfab[aria-pressed="true"]{background:color-mix(in srgb,var(--i
 @media (hover:hover){.mkfab:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}}
 @media (prefers-reduced-motion:reduce){.mkfab{transition:none}.mkfab:active{transform:none}}
 body:has(#mkFab) .top .mkbtn{visibility:hidden}
+
+/* v249.4（皮皮 PR#12 第三輪 a）：1280 寬的側邊卡片（.sheet）也跟 .page、.scrim 一樣讓出標題列，「關閉」不再跟右上的編修鈕疊在一起。390 寬的底部卡片不動。 */
+@media (min-width:1000px){.sheet{top:calc(var(--ph,0px) + var(--toph,57px))}}
+/* v249.4（皮皮 PR#12 第三輪 b）：卡片或整頁開著時，toast 原本貼在頂端 12px，會蓋到右上的鈕；改放在標題列下緣以下 8px。 */
+.app.over .toast{top:calc(var(--ph,0px) + var(--toph,57px) + 8px)}
+/* 編修模式開著時，標題列下面多了一條編修工具列（#mkBar）：toast 再往下讓到工具列下緣以下 8px（--mkpad 由 zl_top.js 量，已含 8px），免得被工具列蓋住 */
+html.marking .app.over .toast,html.marking .app.over .toast:has(#toastGo:not([hidden])){top:calc(var(--ph,0px) + var(--toph,57px) + var(--mkpad,0px))}
