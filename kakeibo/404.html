@@ -2236,7 +2236,7 @@ function kkAfterFirst(){normalizeUrl();startRealtime();kkSide();quoteGo(false);
 const LAYS=[['A','塔塔說'],['B','儀表板'],['C','一次一張'],['E','原版進化']];
 function origHref(){const dir=location.pathname.replace(/\/k\/[^/]+\/?$/,'/').replace(/[^/]*$/,'');const u=new URL(location.href);u.pathname=dir+'orig.html';if(KEY.length>=20&&!u.searchParams.get('k'))u.searchParams.set('k',KEY);u.searchParams.delete('layout');return u.pathname+u.search+location.hash}
 function setLayout(v){if(!LAYS.some(x=>x[0]===v))return;LS.set('kk_layout',v);closeLay();if(v!=='E'){const _v=S.v;S.v=v;kkLookPush();S.v=_v}
-  if(v==='E'){location.href=origHref();return}
+  if(v==='E'){/* kk-v37.3 版型 E 改法二：雲端只收 A／B／C；選 E 時送「上一次的 A／B／C」，等最多 0.8 秒再跳頁 */let gone=false;const go=()=>{if(gone)return;gone=true;location.href=origHref()};setTimeout(go,800);kkLookPushNow().then(go,go);return}
   if(S.v===v){toast('已經是「'+LAYS.find(x=>x[0]===v)[1]+'」');return}
   S.v=v;prevNum={};S.cIdx=S.bIdx=S.fIdx=0;closeBub();closeSheet();syncSkin();remountHd();render('f');toast('版面換成「'+LAYS.find(x=>x[0]===v)[1]+'」，記住了')}
 function layBtns(){return LAYS.map(x=>'<button data-act="layGo" data-c="'+x[0]+'" aria-pressed="'+(S.v===x[0])+'">'+x[1]+'</button>').join('')}
@@ -2892,7 +2892,11 @@ function saveLook(){LS.set('kkD2_look',JSON.stringify({skin:S.skin,mode:S.tmode}
    降級：kk_prefs_set 還不收 ui_look 時伺服器回錯，這裡吞掉，本機照舊；KK_LOOK_CLOUD 改 false 就整段關掉。
    讀：本機三個值都沒存過（新裝置、重加主畫面）才用雲端那份；雲端也沒有就是外觀 6 深色、版型 A。 */
 var KK_LOOK_CLOUD=true,kkLookT=0,kkLookUsed=false;
-function kkLookPush(){if(!KK_LOOK_CLOUD||typeof KEY==='undefined'||KEY.length<20)return;clearTimeout(kkLookT);kkLookT=setTimeout(()=>{rpc('kk_prefs_set',{p_name:'ui_look',p_value:{skin:S.skin,mode:S.tmode,layout:S.v}}).then(p=>{if(p&&typeof p==='object')KD.prefs=p}).catch(()=>{})},600)}
+/* kk-v37.3 版型 E 改法二：雲端版型只放 A／B／C。現在是 A／B／C 就記成「上一次的」(kk_lay_abc)；不是（E）就送上一次的，沒有就不帶 layout 這格 */
+function kkLayCloud(){if(['A','B','C'].includes(S.v)){LS.set('kk_lay_abc',S.v);return S.v}const l=LS.get('kk_lay_abc');return ['A','B','C'].includes(l)?l:null}
+function kkLookVal(){const o={skin:S.skin,mode:S.tmode},l=kkLayCloud();if(l)o.layout=l;return o}
+function kkLookPushNow(){if(!KK_LOOK_CLOUD||typeof KEY==='undefined'||KEY.length<20)return Promise.resolve();clearTimeout(kkLookT);return rpc('kk_prefs_set',{p_name:'ui_look',p_value:kkLookVal()}).then(p=>{if(p&&typeof p==='object')KD.prefs=p}).catch(()=>{})}
+function kkLookPush(){if(!KK_LOOK_CLOUD||typeof KEY==='undefined'||KEY.length<20)return;clearTimeout(kkLookT);kkLookT=setTimeout(kkLookPushNow,600)}
 function kkLookCloud(){if(!KK_LOOK_CLOUD||kkLookUsed)return false;const u=KD.prefs&&KD.prefs.ui_look;if(!u||typeof u!=='object')return false;
   const hasLook=!!(LS.get('kk_skin')||LS.get('kk_mode')||LS.get('kkD2_look')),hasLay=!!LS.get('kk_layout'),q=new URLSearchParams(location.search);let ch=false;
   if(!hasLook&&!q.get('skin')&&!q.get('theme')){if(/^[1-6]$/.test(String(u.skin))&&String(u.skin)!==S.skin){S.skin=String(u.skin);ch=true}if(TMS.includes(u.mode)&&u.mode!==S.tmode){S.tmode=u.mode;S.theme=u.mode==='system'?(DMQ.matches?'dark':'light'):u.mode;ch=true}}
@@ -3821,7 +3825,7 @@ function updText(name, bal, asof, isCard) { return '[面板請塔塔更新帳戶
 /* ---------- v34.7 手機外殼高度＋除錯讀數 ----------
  不讀螢幕尺寸（不用 screen 物件）。A 模式只在「主畫面模式、100lvh 比視窗多出的高度剛好等於上方安全區」時改用 100lvh 量測值；其他模式照 CSS。
  長按標題 3 秒開關除錯浮層，可切 B／C／D（v34.8 起預設 C，存 localStorage kk_hmode2）。 */
-var KK_VER = 'kk-v37.2', KK_SHELL = '.app', KK_TITLE = '.hd-t h1';
+var KK_VER = 'kk-v37.3', KK_SHELL = '.app', KK_TITLE = '.hd-t h1';
 function kkStandalone() { try { return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches; } catch (e) { return false; } }
 function kkProbe() {
   var d = document.createElement('div');
@@ -4998,7 +5002,7 @@ details.kk-more[open]>summary .kk-dots{background:var(--ink2);color:var(--surfac
   var XK = 'kk_cf_excl', VR = '老大判定不對，待塔塔重看（面板 kk-v35.4）';
   function exLocal() { try { return JSON.parse(localStorage.getItem(XK) || '{}') || {}; } catch (e) { return {}; } }
   function exRemove(id) { var x = exLocal(); delete x[id]; try { localStorage.setItem(XK, JSON.stringify(x)); } catch (e) {} }
-  function unmark(key) { var d = done(); delete d[key]; try { localStorage.setItem(DK, JSON.stringify(d)); } catch (e) {} }
+  function unmark(key) { var d = done(); delete d[key]; try { localStorage.setItem(DK, JSON.stringify(d)); } catch (e) {} cfCloud(key, { v: null, off: 1, at: new Date().toISOString() }); }
   function excl() { return []; }
   function isExcl() { return false; }
   function pendSum() {
@@ -5013,7 +5017,24 @@ details.kk-more[open]>summary .kk-dots{background:var(--ink2);color:var(--surfac
     var s = pendSum(), a = scope === 'all' ? s.all : s.acct[name], sc = scope === 'all' ? 'all' : 'acct:' + name;
     return a && a.n ? '<span class="kkpd" role="button" tabindex="0" data-kkpend="' + esc(sc) + '">含待確認 ' + a.n + ' 筆 ' + fmt(a.amt) + '</span>' : '';
   }
-  function mark(key, v) { var d = done(); d[key] = { v: v, at: new Date().toISOString() }; try { localStorage.setItem(DK, JSON.stringify(d)); } catch (e) {} }
+  function mark(key, v) { var d = done(); d[key] = { v: v, at: new Date().toISOString() }; try { localStorage.setItem(DK, JSON.stringify(d)); } catch (e) {} cfCloud(key, d[key]); }
+  /* kk-v37.3 d06（老大 11/30 22:16 同意）：處理過的記號上雲（ui_marks app=kk scope=cf_done），換手機也記得。
+     寫：本機先記，再送雲端；送不出去就留本機（照舊），下次開會把雲端沒有的補上去。取消不刪列，寫 {off:1,at}。
+     讀：開頁拿到金鑰後拉一次，用 at 比新舊合併；雲端壞了就只用本機。KK_CF_CLOUD 改 false 整段關掉。 */
+  var KK_CF_CLOUD = true, cfPulled = false;
+  function cfKey() { var k = C('key'); return KK_CF_CLOUD && typeof k === 'string' && k.length >= 20 ? k : ''; }
+  function cfCloud(key, val) { if (!cfKey()) return; try { rpc('ui_marks_set', { p_app: 'kk', p_scope: 'cf_done', p_mark: String(key).slice(0, 300), p_value: val }).catch(function () {}); } catch (e) {} }
+  function cfPull() {
+    if (cfPulled || !cfKey()) return; cfPulled = true;
+    rpc('ui_marks_get', { p_app: 'kk' }).then(function (all) {
+      var c = (all && all.cf_done) || {}, d = done(), ch = false, up = 0;
+      Object.keys(c).forEach(function (k) { var cv = c[k], lv = d[k]; if (!cv || typeof cv !== 'object') return; var ca = String(cv.at || ''), la = String((lv && lv.at) || '');
+        if (cv.off) { if (lv && la <= ca) { delete d[k]; ch = true; } }
+        else if (!lv || la < ca) { d[k] = { v: cv.v, at: cv.at }; ch = true; } });
+      Object.keys(d).forEach(function (k) { if (!c[k] && up < 60) { up++; cfCloud(k, d[k]); } });
+      if (ch) { try { localStorage.setItem(DK, JSON.stringify(d)); } catch (e) {} try { paint(); } catch (e) {} }
+    }).catch(function () { cfPulled = false; });
+  }
   function h32(s) { var h = 0; s = String(s || ''); for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
   function md(iso) { var d = new Date(iso); if (isNaN(d)) return ''; var t = new Date(d.getTime() + 8 * 3600000); return (t.getUTCMonth() + 1) + '/' + t.getUTCDate() + ' ' + String(t.getUTCHours()).padStart(2, '0') + ':' + String(t.getUTCMinutes()).padStart(2, '0'); }
   var LIAB = ['credit_card', 'loan_in'], INVK = ['stock', 'investment'];
@@ -5390,7 +5411,8 @@ details.kk-more[open]>summary .kk-dots{background:var(--ink2);color:var(--surfac
   }, { capture: true, passive: false });
   var raf = 0;
   try { new MutationObserver(function () { if (painting || raf) return; raf = requestAnimationFrame(function () { raf = 0; paint(); }); }).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
-  window.KKCF = { items: items, html: html, count: function () { return items().length; }, paint: paint, acctDiff: acctDiff, mark: mark, done: done, excl: excl, isExcl: isExcl, pendSum: pendSum, pdHtml: pdHtml, focus: focus };
+  window.KKCF = { items: items, html: html, count: function () { return items().length; }, paint: paint, acctDiff: acctDiff, mark: mark, done: done, excl: excl, isExcl: isExcl, pendSum: pendSum, pdHtml: pdHtml, focus: focus, cfPull: cfPull };
+  (function () { var n = 0, t = setInterval(function () { if (cfPulled || ++n > 40) { clearInterval(t); return; } cfPull(); }, 1500); })();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', paint); else paint();
 })();
 </script>

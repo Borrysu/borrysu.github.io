@@ -17,7 +17,7 @@
 //   longname     第一張卡改成很長的案名（驗右上角不跑版）
 //   xss          第一張卡的文字欄都塞惡意 HTML、連結改成 javascript:（驗跳脫用，window.__xss 應一直是 undefined）
 //   以上資料一律轉成後端（opp_list）的欄位格式再交給 normalize，所以示範與真後端走同一條路。
-import { AdapterError, normalize, normScan, normHistory, normMsgs, normInbox, normHub, normMoney } from './adapter.js?v248';
+import { AdapterError, normalize, normScan, normHistory, normMsgs, normInbox, normHub, normMoney } from './adapter.js?v249';
 
 const H = 3600e3, D = 24 * H;
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -266,6 +266,8 @@ export function mockAdapter(modeStr) {
       return { items: rows.filter(r => r.status !== 'closed').map(r => normalize(view(r))), serverTime: Date.now() };
     },
     async hubToday() { await wait(120); return normHub(JSON.parse(JSON.stringify(hub))); },
+    async marksGet() { await wait(80); if (flags.has('marksfail')) throw new AdapterError('server', '雲端記號壞了（示意）'); try { return JSON.parse(localStorage.getItem('zl_mock_marks') || '{}'); } catch (e) { return {}; } },
+    async marksSet(scope, mark, value) { await wait(60); if (flags.has('marksfail')) throw new AdapterError('server', '雲端記號壞了（示意）'); let o = {}; try { o = JSON.parse(localStorage.getItem('zl_mock_marks') || '{}'); } catch (e) {} (o[scope] = o[scope] || {})[mark] = value === undefined ? true : value; try { localStorage.setItem('zl_mock_marks', JSON.stringify(o)); } catch (e) {} return { ok: true }; },
     async moneySubs() { await wait(150); const d = new Date(), iso = n => { const x = new Date(d.getTime() + n * 864e5); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
       return normMoney({ total_active: 4280, total_company_monthly: 600, items: [
         { id: '1', name: '示意訂閱 A', amount: 390, billing_cycle: 'monthly', monthly_equiv: 390, status: 'active', payer: 'self', account_name: '示意信用卡', next_charge_date: iso(2), days_until: 2 },
