@@ -20,7 +20,7 @@
   if(window.__ZL_ASK10!==false&&!/[?&]ask10=0(&|$)/.test(location.search))return;
   if(!window.__ZL_ASKBAR&&!/[?&]askbar=1(&|$)/.test(location.search))return;
   var BOTS={daqi:'大器',baba:'霸霸',din:'定定',jiji:'集集',tata:'塔塔',peng:'朋朋'};
-  var RHY=/節奏|專注|番茄|休息|時段/;
+  function rhy(){return window.__ZL_RHY||/(?!)/}   // v251：跟 app.js 共用同一個節奏關鍵字（含張弛）
   // 哪些是「要你做事或拍板」：依類型列，kind 寫進交接單
   var RULES=[
     {k:'dec', sel:'.dslide.dcx,.dcard'},
@@ -31,7 +31,7 @@
   function store(){try{return JSON.parse(localStorage.getItem('zl_asks')||'{}')}catch(e){return {}}}
   function save(o){try{localStorage.setItem('zl_asks',JSON.stringify(o))}catch(e){}}
   function keyOf(e,k){return k+':'+(e.dataset.card||e.dataset.id||(e.textContent||'').trim().slice(0,24))}
-  function defaults(e,t,k){return (k==='tide'||e.closest('.ckbox,#fov')||RHY.test(t))?['din']:['daqi','baba']}
+  function defaults(e,t,k){return (k==='tide'||e.closest('.ckbox,#fov')||rhy().test(t))?['din']:['daqi','baba']}
   function bar(e,k){
     var t=(e.textContent||'').replace(/\s+/g,' '),key=keyOf(e,k),done=store()[key];
     var d=document.createElement('div');d.className='nact';d.dataset.ask=key;d.dataset.kind=k;

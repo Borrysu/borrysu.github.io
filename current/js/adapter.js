@@ -140,7 +140,7 @@ export async function createAdapter() {
   const mockFlag = qs.get('mock');
   const forceMock = mockFlag !== null && mockFlag !== '0';
   if ((hasKey() || hasSession()) && !forceMock && CONFIG.SUPABASE_URL.startsWith('http')) return liveAdapter();
-  const { mockAdapter } = await import('./mock.js?v250');
+  const { mockAdapter } = await import('./mock.js?v251');
   return countWrap(mockAdapter(forceMock ? mockFlag : ''));
 }
 
@@ -170,7 +170,8 @@ export function normMoney(d) {
 export function normHub(d) {
   d = d && typeof d === 'object' ? d : {};
   const arr = v => (Array.isArray(v) ? v : []);
-  const dec = r => ({ id: str(r.id), project: str(r.project), question: str(r.question), detail: str(r.detail), ask: str(r.ask), kind: r.kind === 'talk' ? 'talk' : 'choice',
+  const dec = r => ({ id: str(r.id), project: str(r.project), question: str(r.question), detail: str(r.detail), ask: str(r.ask), kind: r.kind === 'talk' ? 'talk' : r.kind === 'agree' ? 'agree' : 'choice',   // v251：同意題 agree 帶過來
+   
     options: arr(r.options).slice(0, 8).map(o => ({ key: str(o && o.key), label: str(o && o.label), note: str(o && o.note), recommended: !!(o && o.recommended) })).filter(o => o.key && o.label),
     link: /^https:\/\//i.test(str(r.link)) ? str(r.link) : '', askedBy: str(r.asked_by), origin: str(r.origin), createdAt: ts(r.created_at),
     answerKey: str(r.answer_key), answerLabel: str(r.answer_label), answerNote: str(r.answer_note), answerVia: str(r.answer_via), answerQuote: str(r.answer_quote), answeredAt: ts(r.answered_at), pickedUp: !!r.picked_up_at });
@@ -318,6 +319,8 @@ function liveAdapter() {
     // v250 d10（皮皮 11/30 22:44）：回覆列。target＝job｜dec；reply＝done／later／give（job）、ok／back／give（dec）。W：403 不清金鑰
     async askReply(target, id, reply, to, note) { const r = await rpc('hub_ask_reply', { p_target: target, p_id: id, p_reply: reply, p_to: to || null, p_note: note || null }, 0, W); if (reply !== 'later') wake({ act: 'botsend' }); return r; },
     async askUndo(rid) { return rpc('hub_ask_undo', { p_reply_id: rid }, 0, W); },
+    // v251：晚點再看抽屜「現在拿回來」。後端 hub_snooze_wake 在 sql/apply/04_snooze_wake.sql（草稿，未套用）
+    async askWake(id) { return rpc('hub_snooze_wake', { p_id: id }, 0, W); },
     async marksSet(scope, mark, value) { return rpc('ui_marks_set', { p_app: 'zl', p_scope: scope, p_mark: String(mark).slice(0, 300), p_value: value === undefined ? true : value }, 8000, W); },
     async moneySubs() { return normMoney(await rpc(R.moneySubs, {}, 0, W)); },   // v35：403＝這把金鑰不能看錢（AI協作金鑰），不是金鑰失效，不清金鑰
     // v41：目標、行事曆、生活、錢總覽。回傳原樣，app.js 檔尾轉成設計稿的形狀；寫入與錢的 403 不清金鑰

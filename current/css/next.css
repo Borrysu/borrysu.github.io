@@ -61,7 +61,7 @@
 .nab:active{transform:scale(.97)}
 .nab:focus-visible,.nwho:focus-visible{outline:2px solid #f3efe0;outline-offset:2px}
 @media (hover:hover){.nab:hover{background:rgba(255,255,255,.08)}.nab-ok:hover{background:#fff}}
-.nab-sm{flex:0 0 auto;min-height:36px;padding:0 14px;font-size:var(--fs-sm)}
+.nab-sm{flex:0 0 auto;min-height:44px;padding:0 14px;font-size:var(--fs-sm)}
 .nact-form{display:grid;gap:8px}
 .nlab{font-size:var(--fs-sm);opacity:.75}
 .nact-form input{min-height:44px;border-radius:12px;border:1px solid rgba(255,255,255,.22);background:rgba(0,0,0,.25);color:inherit;font:inherit;font-size:var(--fs-0);padding:0 12px}
@@ -93,16 +93,26 @@
 .rowi.nask .rt .ydface{display:none}
 @media (min-width:900px){.nact-row,.nact-form{margin-left:0}.nact-form .nact-row{max-width:none;width:100%}}
 
-/* v250 d10：回覆列接 hub_ask_reply */
+/* v251 d10：回覆列接 hub_ask_reply（皮皮 23:46 驗收後改） */
 .rowi.akrowi>.nact{margin:0 12px 12px}
 .dcx .nact.akbar{border-top:0;padding-top:4px}
 .nact.akbar .nact-row .nab{white-space:nowrap}
+.akdone{display:grid;gap:6px}
+.akl{display:flex;align-items:center;gap:8px;min-height:44px}
+.akt{flex:1;min-width:0;font-size:var(--fs-sm)}
+.akwhere{opacity:.8}
+.akdone .nab-sm i{font-style:normal;opacity:.7;margin-left:4px;font-variant-numeric:tabular-nums}
 .akfail{margin:8px 0 0;font-size:var(--fs-sm)}
 .akbusy{margin:6px 0 0;font-size:var(--fs-sm)}
-.akwhere{display:block;opacity:.75;margin-top:2px}
-.akdone .nab-sm i{font-style:normal;opacity:.7;margin-left:4px;font-variant-numeric:tabular-nums}
-.akzz{display:block;margin:6px 12px 0}
+.akhd{font-style:normal;font-weight:700}
+.akback{color:var(--n-pend,#ffd166)}
+.akzz,.akline{display:flex;align-items:center;min-height:44px;margin:8px 12px 0;padding:0 16px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:transparent;color:inherit;font:inherit;font-size:var(--fs-sm);font-weight:700;cursor:pointer;width:auto}
+.akline{border-color:transparent;padding:0 4px;max-height:46px;opacity:.85}
 .akgone .rowb{min-height:0;padding-bottom:0}
 .aklist{list-style:none;margin:0;padding:0;display:grid;gap:10px}
-.aklist li{display:grid;gap:2px;padding:12px;border-radius:12px;background:rgba(255,255,255,.05)}
-.aklist small{opacity:.75}
+.akzrow{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.05)}
+.akzt{flex:1;min-width:0;display:grid;gap:2px}
+.akzt small{opacity:.75}
+.akflash{animation:akfl 1.6s ease-out 1;outline:2px solid #f3efe0;outline-offset:3px;border-radius:14px}
+@keyframes akfl{0%{box-shadow:0 0 0 0 rgba(243,239,224,.7)}100%{box-shadow:0 0 0 14px rgba(243,239,224,0)}}
+@media (prefers-reduced-motion:reduce){.akflash{animation:none}}

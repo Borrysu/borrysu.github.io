@@ -17,7 +17,7 @@
 //   longname     第一張卡改成很長的案名（驗右上角不跑版）
 //   xss          第一張卡的文字欄都塞惡意 HTML、連結改成 javascript:（驗跳脫用，window.__xss 應一直是 undefined）
 //   以上資料一律轉成後端（opp_list）的欄位格式再交給 normalize，所以示範與真後端走同一條路。
-import { AdapterError, normalize, normScan, normHistory, normMsgs, normInbox, normHub, normMoney } from './adapter.js?v250';
+import { AdapterError, normalize, normScan, normHistory, normMsgs, normInbox, normHub, normMoney } from './adapter.js?v251';
 
 const H = 3600e3, D = 24 * H;
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -197,7 +197,8 @@ export function mockAdapter(modeStr) {
   // 2026-11-24 v94 示範：網址預覽與「讀不到」換路（虛構網址與內容）
   hub.jobs.push({ id: 'j7', agent: '大器（Claude）', machine: 'Mac', project: '示範工作坊（示意）', title: '看活動頁決定要不要報名', status: 'waiting_you', ask: '看示範工作坊活動頁，決定要不要報名', note: '活動頁：https://example.org/events/demo-workshop\n群組裡的報名表 PDF 大器讀不到（附件打不開）\n想去的話回「我做好了」，大器接著幫你報名', updated_at: new Date(Date.now() - 15 * 60e3).toISOString() });
   // v250 d10 示範：同意題（只有一個做法）、晚點再看抽屜（虛構）
-  hub.open.push({ id: 'h3', project: '某咖啡品牌開幕短片（示意）', question: '片尾 Logo 用第二版', detail: '第二版動態比較短，3 秒內收完，客戶上次說喜歡乾淨一點。', kind: 'choice', asked_by: '大器', origin: '大器', created_at: new Date(Date.now() - 50 * 60e3).toISOString(), options: [{ key: 'ok', label: '照第二版做', recommended: true }] });
+  hub.open.push({ id: 'h3', project: '某咖啡品牌開幕短片（示意）', question: '片尾 Logo 用第二版', detail: '第二版動態比較短，3 秒內收完，客戶上次說喜歡乾淨一點。', kind: 'agree', asked_by: '大器', origin: '大器', created_at: new Date(Date.now() - 50 * 60e3).toISOString(), options: [{ key: 'ok', label: '照第二版做', recommended: true }] });
+  hub.jobs.push({ id: 'j13', agent: '大器（Claude）', machine: 'Mac', project: '某咖啡品牌開幕短片（示意）', title: '片尾字卡校對', status: 'snoozed', snooze_until: new Date(Date.now() - 5 * 60e3).toISOString(), ask: '校對片尾字卡', note: '字卡：https://example.com/drive/endcard', updated_at: new Date(Date.now() - 4 * H).toISOString() });
   hub.jobs.push({ id: 'j12', agent: '定定', machine: 'Mac', project: '今日節奏（示意）', title: '下午專注時段要不要往後挪', status: 'snoozed', snooze_until: askUntil(Date.now() - H), ask: '看下午專注時段排得順不順', note: '連結：https://example.com/tide', updated_at: new Date(Date.now() - 60 * 60e3).toISOString() });
   // 大器引擎燈：?mock=codex（Codex 代班）、?mock=quota（兩邊額度用完）、其餘＝Claude 正常
   hub.beats.push({ name: '大器引擎', machine: 'MacBook', expect_every_s: 3600, last_at: new Date(Date.now() - 60e3).toISOString(), late: false,
@@ -275,7 +276,7 @@ export function mockAdapter(modeStr) {
     async hubToday() { await wait(120); const c = JSON.parse(JSON.stringify(hub)); c.jobs.forEach(j => { if (j.status === 'snoozed' && j.snooze_until && Date.parse(j.snooze_until) <= Date.now()) { j.status = 'waiting_you'; j.snooze_back = true; } }); return normHub(c); },
     async marksGet() { await wait(80); if (flags.has('marksfail')) throw new AdapterError('server', '雲端記號壞了（示意）'); try { return JSON.parse(localStorage.getItem('zl_mock_marks') || '{}'); } catch (e) { return {}; } },
     // v250 d10：回覆列（假資料）。?mock=askfail＝送不出去
-    async askReply(target, id, reply, to, note) { await wait(300); if (flags.has('askfail')) throw new AdapterError('server', '伺服器沒有回應'); sorry();
+    async askReply(target, id, reply, to, note) { await wait(300); if (flags.has('askfail') || (flags.has('replyfail') && reply !== 'later')) throw new AdapterError('server', '伺服器沒有回應'); sorry();
       const rid = 'r' + (++askSeq), now = Date.now();
       if (target === 'job') { const j = hub.jobs.find(x => x.id === id); if (!j || j.status !== 'waiting_you') throw new AdapterError('state', '這件已經不在等你');
         const prev = { status: j.status, snooze_until: j.snooze_until || null, reassigned_to: j.reassigned_to || null }; let where = '完成', until = null;
@@ -289,6 +290,10 @@ export function mockAdapter(modeStr) {
       else if (reply === 'give') { where = to || '大器'; Object.assign(d, { status: 'reassigned', reassigned_to: where, answer_label: '交派給' + where, answer_note: note || '' }); (hub.replied = hub.replied || []).unshift(d); }
       else throw new AdapterError('server', 'bad reply');
       askLog[rid] = { target, id, prev, at: now }; askLast = { target, id, reply, to, note }; return { ok: true, reply_id: rid, where, snooze_until: null, undo_s: 10 }; },
+    async askWake(id) { await wait(250); if (flags.has('askfail') || flags.has('nowake')) throw new AdapterError('server', flags.has('nowake') ? 'Could not find the function public.hub_snooze_wake' : '伺服器沒有回應'); sorry();
+      const j = hub.jobs.find(x => x.id === id); if (!j || j.status !== 'snoozed') throw new AdapterError('state', '這件不在晚點再看');
+      const rid = 'r' + (++askSeq); askLog[rid] = { target: 'job', id, prev: { status: j.status, snooze_until: j.snooze_until, reassigned_to: j.reassigned_to || null }, at: Date.now() };
+      j.status = 'waiting_you'; j.snooze_until = null; askLast = { target: 'job', id, reply: 'wake' }; return { ok: true, reply_id: rid, undo_s: 10 }; },
     async askUndo(rid) { await wait(200); sorry(); const L = askLog[rid]; if (!L || Date.now() - L.at > 15e3) throw new AdapterError('state', '超過時間，收不回來了'); delete askLog[rid];
       if (L.target === 'job') { const j = hub.jobs.find(x => x.id === L.id); Object.assign(j, L.prev); }
       else { hub.answered = hub.answered.filter(x => x.id !== L.id); hub.replied = (hub.replied || []).filter(x => x.id !== L.id); hub.open.unshift(L.prev); }
