@@ -1,0 +1,44 @@
+/* 逐流頂部（皮皮 12/01，對正式版 v249 重寫 11/30 修法）：
+   狀態列改 black-translucent，標題列先透明，漸層延伸到最上面；
+   往下捲超過 8px 才浮出霧面。亮色外觀用 --bg 80%，暗色外觀用設計書寫的 rgba(7,6,13,.72)。 */
+.top{
+  padding-top:calc(6px + env(safe-area-inset-top, 0px));
+  min-height:calc(56px + env(safe-area-inset-top, 0px));
+  background:transparent;
+  border-bottom-color:transparent;
+  -webkit-backdrop-filter:none;backdrop-filter:none;
+  transition:background-color .24s cubic-bezier(.23,1,.32,1),box-shadow .24s cubic-bezier(.23,1,.32,1),-webkit-backdrop-filter .24s cubic-bezier(.23,1,.32,1),backdrop-filter .24s cubic-bezier(.23,1,.32,1);
+}
+html[data-skin] .top{background:transparent;border-bottom-color:transparent}
+html[data-skin] .top.is-stuck{
+  background:color-mix(in srgb, var(--bg) 80%, transparent);
+  -webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%);
+  box-shadow:0 1px 0 color-mix(in srgb, var(--ink) 8%, transparent);
+}
+html[data-skin="1"] .top.is-stuck,
+html[data-skin="6"] .top.is-stuck{
+  background:rgba(7,6,13,.72);
+  box-shadow:0 1px 0 rgba(255,255,255,.06);
+}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  html[data-skin] .top.is-stuck{background:color-mix(in srgb, var(--bg) 90%, transparent)}
+  html[data-skin="1"] .top.is-stuck,
+  html[data-skin="6"] .top.is-stuck{background:rgba(7,6,13,.9)}
+}
+@media (prefers-reduced-motion:reduce){.top{transition:none}}
+
+/* 右上「編修」鈕改低調（皮皮 12/01 03:38）：黃色留給主要動作。
+   透明底＋1px 邊；字與圖示 72%、邊 18%（暗色外觀用白，亮色用 --ink）；圖示 16px；視覺高 32px，點擊區用透明外框撐到 44×44；按下 scale .97。 */
+.top .mkbtn{position:relative;height:32px;min-height:32px;border-radius:16px;padding:0 12px 0 10px;gap:6px;
+  background:transparent;color:color-mix(in srgb,var(--ink) 72%,transparent);border:1px solid color-mix(in srgb,var(--ink) 18%,transparent);box-shadow:none;
+  font-size:var(--fs-sm);font-weight:600;transition:transform 140ms cubic-bezier(.23,1,.32,1),background-color 140ms cubic-bezier(.23,1,.32,1)}
+.top .mkbtn::before{content:'';position:absolute;left:50%;top:50%;width:max(100%,44px);height:44px;transform:translate(-50%,-50%)}
+.top .mkbtn span{font-size:16px;line-height:0;display:inline-flex}
+.top .mkbtn .ic,.top .mkbtn svg{width:16px;height:16px}
+.top .mkbtn:active{transform:scale(.97)}
+html[data-skin="1"] .top .mkbtn,html[data-skin="6"] .top .mkbtn{color:rgba(255,255,255,.72);border-color:rgba(255,255,255,.18)}
+@media (prefers-color-scheme:dark){html[data-skin="2"] .top .mkbtn,html[data-skin="3"] .top .mkbtn,html[data-skin="4"] .top .mkbtn,html[data-skin="5"] .top .mkbtn{color:rgba(255,255,255,.72);border-color:rgba(255,255,255,.18)}}
+/* 編修模式開著（字變「完成」）：不再用黃色，改淡底＋實字，看得出是開著的 */
+.top .mkbtn[aria-pressed="true"]{background:color-mix(in srgb,var(--ink) 10%,transparent);color:var(--ink);border-color:color-mix(in srgb,var(--ink) 40%,transparent);box-shadow:none}
+@media (hover:hover){.top .mkbtn:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}}
+@media (prefers-reduced-motion:reduce){.top .mkbtn{transition:none}.top .mkbtn:active{transform:none}}
