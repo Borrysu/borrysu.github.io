@@ -6545,12 +6545,15 @@ repaint();
  const akLaterLive=()=>Object.keys(AK).filter(k=>{const s=AK[k];if(!akLive(s)||s.r!=='later'||s.t!=='job'||!s.job)return false;const j=akJob(s.job.id);return !(j&&j.status==='snoozed')});
  // v255（皮皮第五輪）：去重。事件 e.raw 是 adapter normHub 正規化過的，at 已經是毫秒數字（是數字直接用，是文字才解析）。
  // 條件：事件時間不早於按下時間減 15 秒（hub_ask_reply 沒回傳伺服器時間，只能用這台的按下時間，留 15 秒時鐘差），
- // 而且兩邊案名一樣（都有就要相同、都沒有才算），內容含那件的標題或卡上那句。事件目前沒有 job id；之後後端加了 job_id 或 done 時自己寫事件，再改用 id 或整段拿掉。
+ // 而且兩邊案名一樣（都有就要相同、都沒有才算），內容含那件的標題或卡上那句。v257：事件有 job_id 就用 id 比（見下）；沒有才用這段文字比對當備援。
  const akN=t=>String(t||'').replace(/（示意）/g,'').replace(/\s+/g,'');
  const akAt=v=>typeof v==='number'?v:typeof v==='string'&&v?Date.parse(v):NaN;
  const AKSLACK=15e3;
  const akHasEvt=s=>{const j=s.job||{},ttl=akN(j.title),face=akN(s.face),prj=akN(j.project);
-  return (evts()||[]).some(e=>{const r=e.raw||{},at=akAt(r.at);if(!(at>=s.at-AKSLACK))return false;
+  const jid=String(j.id||'');
+  return (evts()||[]).some(e=>{const r=e.raw||{},at=akAt(r.at);
+   if(r.jobId)return !!jid&&r.jobId===jid;   // v257：事件帶 job_id（05 套用後伺服器在「我做好了」自己寫）就只認 id，不看時間與文字
+   if(!(at>=s.at-AKSLACK))return false;   // 沒有 job_id 的舊事件：照 v255 的時間＋案名＋文字當備援
    if(akN(r.project)!==prj)return false;
    const txt=akN(r.summary)+'｜'+akN(r.ask);return (!!ttl&&txt.indexOf(ttl)>-1)||(!!face&&txt.indexOf(face)>-1)})};
  const akRecentDone=()=>Object.keys(AK).filter(k=>{const s=AK[k];return s&&s.st==='sent'&&s.r==='done'&&s.t==='job'&&s.job&&Date.now()-s.at<KEEP&&!akHasEvt(s)}).sort((a,b)=>AK[b].at-AK[a].at);

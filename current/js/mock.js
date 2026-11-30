@@ -280,7 +280,7 @@ export function mockAdapter(modeStr) {
       const rid = 'r' + (++askSeq), now = Date.now();
       if (target === 'job') { const j = hub.jobs.find(x => x.id === id); if (!j || j.status !== 'waiting_you') throw new AdapterError('state', '這件已經不在等你');
         const prev = { status: j.status, snooze_until: j.snooze_until || null, reassigned_to: j.reassigned_to || null }; let where = '完成', until = null;
-        if (reply === 'done') j.status = 'done'; else if (reply === 'later') { until = askUntil(now); j.status = 'snoozed'; j.snooze_until = until; where = '晚點再看'; }
+        if (reply === 'done') { j.status = 'done'; if (flags.has('evjob')) hub.events.unshift({ id: 9000 + askSeq, at: new Date(now).toISOString(), actor: '老大', project: j.project || null, summary: '老大：「' + (j.title || '') + '」我做好了', origin: '逐流回覆列', job_id: id, _rid: rid }); /* v257 mock=evjob：模擬 05 伺服器寫事件 */ } else if (reply === 'later') { until = askUntil(now); j.status = 'snoozed'; j.snooze_until = until; where = '晚點再看'; }
         else if (reply === 'give') { j.status = 'reassigned'; j.reassigned_to = to || '大器'; where = j.reassigned_to; } else throw new AdapterError('server', 'bad reply');
         askLog[rid] = { target, id, prev, at: now }; askLast = { target, id, reply, to, note }; return { ok: true, reply_id: rid, where, snooze_until: until, undo_s: 10 }; }
       const d = hub.open.find(x => x.id === id); if (!d) throw new AdapterError('state', '這件已經不在等你');
@@ -295,7 +295,7 @@ export function mockAdapter(modeStr) {
       const rid = 'r' + (++askSeq); askLog[rid] = { target: 'job', id, prev: { status: j.status, snooze_until: j.snooze_until, reassigned_to: j.reassigned_to || null }, at: Date.now() };
       j.status = 'waiting_you'; j.snooze_until = null; askLast = { target: 'job', id, reply: 'wake' }; return { ok: true, reply_id: rid, undo_s: 10 }; },
     async askUndo(rid) { await wait(200); sorry(); const L = askLog[rid]; if (!L || Date.now() - L.at > 15e3) throw new AdapterError('state', '超過時間，收不回來了'); delete askLog[rid];
-      if (L.target === 'job') { const j = hub.jobs.find(x => x.id === L.id); Object.assign(j, L.prev); }
+      if (L.target === 'job') { const j = hub.jobs.find(x => x.id === L.id); Object.assign(j, L.prev); hub.events = hub.events.filter(e => e._rid !== rid); }   // v257：收回時那筆事件也收掉（正式庫是 archived_at，不刪）
       else { hub.answered = hub.answered.filter(x => x.id !== L.id); hub.replied = (hub.replied || []).filter(x => x.id !== L.id); hub.open.unshift(L.prev); }
       return { ok: true }; },
     async marksSet(scope, mark, value) { await wait(60); if (flags.has('marksfail')) throw new AdapterError('server', '雲端記號壞了（示意）'); let o = {}; try { o = JSON.parse(localStorage.getItem('zl_mock_marks') || '{}'); } catch (e) {} (o[scope] = o[scope] || {})[mark] = value === undefined ? true : value; try { localStorage.setItem('zl_mock_marks', JSON.stringify(o)); } catch (e) {} return { ok: true }; },
