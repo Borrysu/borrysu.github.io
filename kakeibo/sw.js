@@ -1,5 +1,5 @@
-const V='kk-v36.13';
-const SHELL=['./','orig.html','manifest.json','apple-touch-icon.png?v=20261130','icon-192.png?v=20261130','icon-512.png?v=20261130','icon-maskable-512.png?v=20261130','favicon-32.png?v=20261130','icon.svg?v=20261130'];
+const V='kk-v36.14';
+const SHELL=['./','orig.html','manifest.json','apple-touch-icon.png?v=20261130b','icon-192.png?v=20261130b','icon-512.png?v=20261130b','icon-maskable-512.png?v=20261130b','favicon-32.png?v=20261130b','icon.svg?v=20261130b'];
 const LAZY=['chart.min.js','supabase.js'];
 // install never blocks or fails because of one slow file; the big libraries are fetched lazily by the page itself
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>Promise.all(SHELL.map(u=>c.add(u).catch(()=>{})))).then(()=>self.skipWaiting()));});
