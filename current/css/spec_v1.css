@@ -1,0 +1,25 @@
+/* spec v1（2026-11-30 老大定案）：d13 區塊標 18/700（1440 為 20）、待你類章不斷行、決定卡已回狀態、拍板後續在案子卡上 */
+#view .sh h2,#page .sh h2{font-size:18px;font-weight:700;line-height:1.35}
+@media (min-width:1000px){#view .sh h2,#page .sh h2{font-size:20px}}
+.chip,.lbl.who,.cwt,.zlst,.tag,.badge,.who,:is(#view,#page,#sheet) :is(.chip,.lbl.who,.cwt,.zlst,.tag,.badge,.who){white-space:nowrap}
+.zlst{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 10px;border-radius:999px;font-size:13px;font-weight:700;line-height:1;background:var(--surface2,rgba(127,127,127,.16));color:var(--ink)}
+.zlst.zlok{background:color-mix(in srgb,#00B351 18%,transparent);color:inherit}
+.zlst.zlbad{background:color-mix(in srgb,#E5484D 22%,transparent)}
+.zlans .bandtop{display:flex;align-items:center;gap:8px}
+.zlans .dcq{margin:12px 0 8px}
+.zlrow{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;font-size:15px;border-top:1px solid var(--line,rgba(127,127,127,.22))}
+.zlrow b{font-weight:700}
+.zlbtn{min-height:44px;padding:0 4px 0 12px;background:none;border:0;color:inherit;font:inherit;font-weight:700;cursor:pointer;white-space:nowrap}
+.zlbtn:disabled{opacity:.5}
+.zlbtn:focus-visible,.zlfu:focus-visible{outline:2px solid currentColor;outline-offset:2px;border-radius:8px}
+.zlans{transition:opacity 300ms,max-height 300ms;max-height:600px;overflow:hidden}
+.zlans.zlgo{opacity:0;max-height:0}
+.zlnote,.zlerr{display:flex;align-items:center;gap:8px;margin:4px 0 8px;font-size:15px}
+.zlbusy [data-act="pick"][disabled]{opacity:.55}
+.zlbusy [data-act="pick"][aria-pressed="true"]{opacity:1}
+.zlfus{display:flex;flex-direction:column;gap:4px;margin-top:8px}
+.zlfu{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0 8px;border:0;border-top:1px solid var(--line,rgba(127,127,127,.22));background:none;color:inherit;font:inherit;font-size:15px;text-align:left;cursor:pointer}
+.zlfu .zlfut{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.zlfu.wide{border-top:0}
+.zlhit{outline:2px solid var(--acc,#A37AFF);outline-offset:2px;transition:outline-color 300ms}
+@media (prefers-reduced-motion:reduce){.zlans,.zlhit{transition:none}}
