@@ -1277,7 +1277,7 @@ html.kk-clamp:not([data-kkh="B"]):not([data-kkh="D"]) body{bottom:auto;height:va
         <div class="hd-t"><h1><span id="pgTitle">今天</span><button class="livebtn" id="liveBtn" data-act="sheet" data-k="legend" aria-label="即時連線中。點一下看記號說明" title="即時連線中"><i class="live" id="live" aria-hidden="true"></i></button></h1><p id="tataLine" aria-live="polite"></p></div>
         <button class="ib" id="refBtn" data-act="refresh" aria-label="重新整理並叫醒塔塔" title="重新整理並叫醒塔塔"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3"/><path d="M20 4v7h-7"/></svg><span class="k37l" aria-hidden="true">更新</span></button>
         <button class="ib" id="lookBtn" data-act="looks" aria-label="外觀設定" title="外觀設定" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
-        <button class="ib" id="layBtn" data-act="layMenu" aria-label="換版面" title="換版面" aria-haspopup="true" aria-expanded="false" aria-controls="layMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><svg class="k37dots" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg><span class="k37l" aria-hidden="true">更多</span></button>
+        <button class="ib" id="layBtn" data-act="layMenu" aria-label="換版面" title="換版面" aria-haspopup="true" aria-expanded="false" aria-controls="layMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><svg class="k37dots" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg><span class="k37l" aria-hidden="true">換版面</span></button>
         <button class="ib" id="maskBtn" data-act="mask" aria-pressed="false" aria-label="隱藏金額" title="隱藏或顯示金額"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span class="k37l" aria-hidden="true">隱藏金額</span></button>
       </header>
       <nav class="pnav" id="pnav" aria-label="期別"><button id="pPrev" data-act="per" data-c="-1" aria-label="上一期">‹</button><div class="pl" aria-live="polite"><span id="pLab"></span><em id="pTag"></em></div><button id="pNext" data-act="per" data-c="1" aria-label="下一期">›</button></nav>
@@ -3808,7 +3808,7 @@ function updText(name, bal, asof, isCard) { return '[面板請塔塔更新帳戶
 /* ---------- v34.7 手機外殼高度＋除錯讀數 ----------
  不讀螢幕尺寸（不用 screen 物件）。A 模式只在「主畫面模式、100lvh 比視窗多出的高度剛好等於上方安全區」時改用 100lvh 量測值；其他模式照 CSS。
  長按標題 3 秒開關除錯浮層，可切 B／C／D（v34.8 起預設 C，存 localStorage kk_hmode2）。 */
-var KK_VER = 'kk-v37', KK_SHELL = '.app', KK_TITLE = '.hd-t h1';
+var KK_VER = 'kk-v37.1', KK_SHELL = '.app', KK_TITLE = '.hd-t h1';
 function kkStandalone() { try { return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches; } catch (e) { return false; } }
 function kkProbe() {
   var d = document.createElement('div');
@@ -4433,7 +4433,7 @@ function subEnt37(){const L=subs37();if(!L.length)return '';const t=subStat37(L)
 
 /* ---------- 8：待確認小卡（只放件數） ---------- */
 function rv37(d){let n=d.inbox.length;try{if(window.KKCF&&typeof KKCF.count==='function')n=KKCF.count()}catch(e){}
-  if(!n)return '<section class="k37sec"><div class="card k37rv ok"><span class="k37ric" aria-hidden="true"><svg class="k37i" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></svg></span><p>塔塔記的帳都確認過了</p></div></section>';
+  if(!n)return '';/* kk-v37.1：0 件不佔版位 */
   return '<section class="k37sec"><button class="card k37rv" data-act="sheet" data-k="review"><span class="k37ric"><b>'+n+'</b></span><span class="t"><b>塔塔記了 '+n+' 筆要你確認</b><small>按對才算進正式數字</small></span><span class="btn pri" aria-hidden="true">去確認</span></button></section>'}
 
 /* ---------- 14：最近每一筆（沿用既有 txRow，點了開既有明細） ---------- */
@@ -4664,6 +4664,12 @@ window.addEventListener('resize',()=>{if(S.tab==='looks')fitThumbs()});
 .kkpd::after{content:" ›"}
 .kkcf-i.hit{background:rgba(255,103,0,.12);border-radius:10px;box-shadow:0 0 0 2px #FF6700}
 .kkcf-zero{margin:2px 0 8px;font-size:14px;color:var(--muted,#666)}
+.kkcf.kkcf-0{display:flex;align-items:center;gap:4px;min-height:44px;margin:8px 12px;padding:0 0 0 12px;border:1px solid var(--line,#ddd);border-radius:12px;font-size:14px}
+.kkcf-0 .kkcf-ok{flex:1;min-width:0;margin:0;display:flex;align-items:center;gap:6px;color:var(--ink2,#444);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kkcf-0 .kkcf-ok svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.kkcf-0 .kkcf-ok small{margin-left:4px;font-size:12px;color:var(--muted,#666)}
+.kkcf-0 .kkcf-fx{width:auto;flex:none;margin:0;min-height:44px;padding:0 12px;border:0;border-radius:12px;font-size:13px;font-weight:600;color:var(--ink,#1a1a1a);transition:transform 140ms cubic-bezier(.23,1,.32,1)}
+.kkcf-0 .kkcf-fx:active{transform:scale(.97)}
 </style>
 <style id="kk36-css">
 /* kk-v36：比較卡、訂閱分類、⋯、請塔塔繳 */
@@ -4728,8 +4734,7 @@ details.kk-more[open]>summary .kk-dots{background:var(--ink2);color:var(--surfac
 /* 9：頁首按鈕加字；「換版面」收進「更多」 */
 [data-variant="A"] .hd .ib:is(#refBtn,#layBtn,#maskBtn):not([hidden]){width:auto;min-width:44px;height:auto;min-height:44px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:2px 3px}
 [data-variant="A"] .hd .ib .k37l{display:block;font-size:11px;line-height:1.15;color:var(--ink2);white-space:nowrap}
-[data-variant="A"] #layBtn>svg:not(.k37dots){display:none}
-[data-variant="A"] #layBtn>svg.k37dots{display:block;stroke-width:3.2}
+[data-variant="A"] #layBtn>svg.k37dots{display:none}
 /* 10：中間「記一筆」加字，底部留白 */
 [data-variant="A"] .tabbar .fab{width:auto;height:auto;min-height:52px;background:none !important;border:0;box-shadow:none;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--ink);transform:none;margin-top:-16px}
 [data-variant="A"] .tabbar .fab svg{width:48px;height:48px;padding:12px;border-radius:50%;background:var(--x-accent-fill,var(--accent));color:var(--x-on-accent-fill,var(--on-accent));stroke:currentColor;box-shadow:var(--shadow)}
@@ -5104,6 +5109,7 @@ details.kk-more[open]>summary .kk-dots{background:var(--ink2);color:var(--surfac
     var L = items(), n = L.length, show = all || OPEN ? L : L.slice(0, 3);
     var fx = window.KKFX ? '<button type="button" class="kkcf-fx" data-cfa="facts">我確認過的事' + (KKFX.state.st === 'on' ? ' ' + KKFX.state.list.length + ' 件' : KKFX.state.st === 'off' ? '（還沒開）' : '') + ' ›</button>' : '';
     var ns = NOSRC ? '<p class="kkcf-nosrc">塔塔另有 ' + NOSRC + ' 則推定沒附交易編號或帳單，不列出。</p>' : '';
+    if (!n && !all) return '<section class="kkcf kkcf-0" data-flip="kkcf" aria-label="塔塔要你確認：0 件"><p class="kkcf-ok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>帳都確認過了' + (NOSRC ? '<small>另有 ' + NOSRC + ' 則沒附來源，不列</small>' : '') + '</p>' + fx + '</section>'; /* kk-v37.1：0 件收成一行，老大 11/30「已經零件了還站在上面一個大版位」 */
     if (!n) return '<section class="kkcf" data-flip="kkcf" aria-label="塔塔要你確認"><p class="kkcf-h">塔塔有 <b>0</b> 件要你確認</p><p class="kkcf-zero">沒有要你看的推估。主畫面的數字都是銀行實查或交易算出來的。</p>' + ns + fx + '</section>';
     return '<section class="kkcf" data-flip="kkcf" aria-label="塔塔要你確認"><p class="kkcf-h">塔塔有 <b>' + n + '</b> 件要你確認</p><p class="kkcf-s">這些是塔塔推估的，按「對」才算數；按「不對」會交回塔塔。</p>' + show.map(itemHtml).join('') +
       (n > show.length ? '<button type="button" class="kkcf-more" data-cfa="more">還有 ' + (n - show.length) + ' 件，全部展開</button>' : '') + ns + fx + '</section>';
