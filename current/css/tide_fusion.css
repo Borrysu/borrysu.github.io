@@ -1,0 +1,721 @@
+/* 逐流節奏區暫時套鬆鬆版視覺（只加在 tide_fusion 副本，不改正式站）
+   條列、勾選、字級、行高、配色、分隔線跟鬆鬆一模一樣。
+   只拿掉「逐流剛按了開始／來自逐流／已同步」這類同步字樣。
+   多選、時長、專注 n 件、展開倒數：鬆鬆有的照他，沒有的用他的視覺補上。 */
+html.tfuse{
+  --ss-ink:#f3efe0;
+  --ss-ink2:#c9c5b8;
+  --ss-ink3:#aca89c;
+  --ss-line:rgba(243,239,224,.12);
+  --ss-well:rgba(243,239,224,.05);
+  --ss-mat:#100f16;
+  --ss-on:#17150f;
+  --ss-edge:rgba(243,239,224,.14);
+  --ss-fill-work:#4d86ff;
+  --ss-tx-work:#8fb4ff;
+  --ss-ring-work:#4d86ff;
+  --ss-fill-pending:#ff6700;
+  --ss-tx-pending:#ff8f4d;
+  --ss-fill-rest:#00b351;
+  --ss-tx-rest:#4fd98c;
+  --ss-daqi:#a37aff;
+  --ss-sans:"Noto Sans TC","Noto Sans CJK TC",system-ui,sans-serif;
+  --ss-serif:"Noto Serif TC","Noto Serif CJK TC",serif;
+  --ss-ease:cubic-bezier(.23,1,.32,1);
+}
+
+/* ---- 節奏卡裡套鬆鬆字色（卡片外框仍是逐流首頁的節奏區） ---- */
+html.tfuse .ckbox{
+  font-family:var(--ss-sans);
+  padding:12px;
+}
+html.tfuse .ckbox h2{
+  font-family:var(--ss-serif);
+  font-size:15px;
+  font-weight:700;
+  letter-spacing:.06em;
+  color:var(--ss-ink);
+}
+html.tfuse .ckbox .zcolb{
+  width:24px;height:24px;min-width:24px;min-height:24px;
+  border-radius:6px;
+}
+
+/* 今日／明日：兩格等寬、字置中；選中底塊距外框四邊 4px。視覺高 32，與安排一致 */
+html.tfuse .ckbox .ckseg{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:0;
+  box-sizing:border-box;
+  height:32px;
+  padding:4px;
+  border-radius:8px;
+  background:var(--ss-well);
+  box-shadow:inset 0 0 0 1px var(--ss-line);
+  min-height:0;
+  text-align:center; /* 蓋掉 h2 / button{text-align:inherit} 繼承的 start */
+}
+html.tfuse .ckbox .ckseg button{
+  display:flex !important;
+  align-items:center;
+  justify-content:center;
+  width:100%;
+  min-width:0;
+  min-height:24px;height:24px;
+  padding:0 !important;
+  border:0;border-radius:4px; /* 外框 8、內距 4，同心圓角 */
+  font-size:12px;font-weight:500;color:var(--ss-ink2);
+  background:transparent;box-shadow:none;
+  text-align:center !important;
+}
+html.tfuse .ckbox .ckseg button[aria-selected=true],
+html.tfuse .ckbox .ckseg button.on,
+html.tfuse .ckbox .ckseg button[aria-pressed=true]{
+  background:var(--ss-mat);
+  color:var(--ss-ink);
+  font-weight:700;
+  box-shadow:0 1px 3px rgba(0,0,0,.12),inset 0 0 0 .5px var(--ss-edge);
+}
+
+/* 安排：跟切換列同高（32）同圓角（8）、同井底與 inset 邊，字 12/500 ink2；熱區 44 */
+html.tfuse .ckbox .ckh .ckarr{
+  position:relative;
+  z-index:1;
+  display:inline-flex !important;
+  flex:none !important;
+  align-items:center;
+  justify-content:center;
+  gap:4px;
+  height:44px !important;
+  min-height:44px !important;
+  min-width:44px !important;
+  margin:-6px 0 !important;
+  padding:0 10px !important;
+  border:0 !important;
+  border-radius:8px !important;
+  background:transparent !important;
+  box-shadow:none !important;
+  color:var(--ss-ink2) !important;
+  font-family:var(--ss-sans) !important;
+  font-size:12px !important;
+  font-weight:500 !important;
+  letter-spacing:0;
+  cursor:pointer;
+  grid-template-columns:none !important;
+}
+html.tfuse .ckbox .ckh .ckarr::before{
+  content:"";
+  position:absolute;
+  left:0;right:0;
+  top:50%;
+  transform:translateY(-50%);
+  height:32px;
+  border-radius:8px;
+  background:var(--ss-well);
+  box-shadow:inset 0 0 0 1px var(--ss-line);
+  z-index:-1;
+  pointer-events:none;
+}
+html.tfuse .ckbox .ckh .ckarr svg{
+  width:13px !important;
+  height:13px !important;
+  color:var(--ss-ink2) !important;
+  flex:none;
+  position:relative;
+  z-index:1;
+}
+
+/* ---- 清單井：圓角 8、inset 1px 線、無列間分隔線 ---- */
+html.tfuse .ckbox .tf-list{
+  border-radius:8px;
+  background:var(--ss-well);
+  box-shadow:inset 0 0 0 1px var(--ss-line);
+  padding:4px 0;
+  margin-top:8px;
+}
+html.tfuse .ckbox .tf-lh{
+  display:flex;
+  justify-content:space-between;
+  padding:2px 10px 4px;
+  font-size:11px;
+  color:var(--ss-ink3);
+}
+html.tfuse .ckbox .tf-lh b{
+  color:var(--ss-ink2);
+  font-weight:700;
+}
+html.tfuse .ckbox .tf-list .cklist{
+  margin:0;padding:0;background:none;box-shadow:none;
+}
+
+html.tfuse .ckbox .ck.want{
+  display:flex !important;
+  flex-wrap:nowrap !important;
+  align-items:center !important;
+  gap:6px !important;
+  height:30px !important;
+  min-height:30px !important;
+  padding:0 8px 0 4px !important;
+  margin:0 !important;
+  border:0 !important;
+  border-top:0 !important;
+  border-radius:0 !important;
+  background:transparent;
+  box-shadow:none !important;
+}
+html.tfuse .ckbox .ck.want.anc{box-shadow:none !important}
+html.tfuse .ckbox .ck.want.tf-on,
+html.tfuse .ckbox .ck.want.cknow{
+  background:color-mix(in oklab,var(--ss-fill-work) 10%,transparent) !important;
+}
+
+html.tfuse .ck.want .ckm{
+  display:flex !important;
+  flex-direction:row !important;
+  align-items:center !important;
+  gap:6px !important;
+  min-width:0;
+  flex:1 1 auto;
+}
+html.tfuse .ck.want .ckm>.ckrel,
+html.tfuse .ck.want .ckm>.ckdn,
+html.tfuse .ck.want .ckm>span:not(.tf-ord):not(.tf-tag),
+html.tfuse .ck.want .ckring,
+html.tfuse .ck.want .cknclk{display:none !important}
+
+/* 時間膠囊視覺拿掉以對齊鬆鬆列結構，但不能 display:none，回歸用 innerText 讀 .cksg */
+html.tfuse .ckbox .cksg{
+  position:absolute !important;
+  left:-9999px !important;
+  width:1px !important;
+  height:1px !important;
+  margin:0 !important;
+  padding:0 !important;
+  overflow:hidden !important;
+  opacity:0 !important;
+  pointer-events:none;
+  display:inline !important;
+}
+
+html.tfuse .ck.want .ckt{
+  order:1;
+  flex:1 1 auto;
+  min-width:0;
+  min-height:0 !important;
+  height:auto !important;
+  padding:0 !important;
+  margin:0 !important;
+  border:0 !important;
+  background:none !important;
+  box-shadow:none !important;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  overflow-wrap:normal;
+  font-family:var(--ss-sans);
+  font-size:13px !important;
+  font-weight:400 !important;
+  line-height:30px;
+  color:var(--ss-ink) !important;
+  text-align:left;
+  letter-spacing:0;
+}
+html.tfuse .ck.want.done .ckt{
+  color:var(--ss-ink3) !important;
+  text-decoration:line-through;
+  text-decoration-color:var(--ss-ink3);
+  opacity:1 !important;
+}
+
+/* 原勾選鈕藏起來，改用鬆鬆 15×15 圓角方框（完成勾用 border 畫，不再用綠底「✓」字） */
+html.tfuse .ckbox .ckbx{display:none !important}
+
+html.tfuse .tf-pick{
+  width:24px;height:24px;flex:none;
+  display:grid;place-items:center;
+  border:0;background:none;padding:0;margin:0;
+  border-radius:0;
+  cursor:pointer;
+  color:transparent;
+  position:relative;
+}
+html.tfuse .tf-pick i{
+  width:15px;height:15px;
+  border-radius:4px;
+  box-shadow:inset 0 0 0 1.5px var(--ss-ink3);
+  background:transparent;
+  display:grid;place-items:center;
+  position:static;
+  pointer-events:none;
+  transform:none;
+}
+html.tfuse .tf-pick span{display:none}
+html.tfuse .ck.want.done .tf-pick{display:grid;color:transparent}
+html.tfuse .ck.want.done .tf-pick i{
+  background:var(--ss-ink2);
+  box-shadow:none;
+}
+html.tfuse .ck.want.done .tf-pick i::after{
+  content:"";
+  width:7px;height:4px;
+  border:2px solid var(--ss-mat);
+  border-top:0;border-right:0;
+  transform:translateY(-1px) rotate(-45deg);
+}
+html.tfuse .tf-pick:focus-visible{outline:2px solid var(--ss-ink);outline-offset:2px}
+html.tfuse .tf-pick:disabled{cursor:default}
+
+/* 選取序號、這輪：鬆鬆 .cur 膠囊 */
+html.tfuse .tf-ord,
+html.tfuse .tf-tag{
+  flex:none;
+  order:2;
+  font-size:11px;
+  font-weight:700;
+  line-height:1.45;
+  color:var(--ss-tx-work);
+  padding:0 6px;
+  border-radius:999px;
+  background:color-mix(in oklab,var(--ss-fill-work) 20%,transparent);
+  white-space:nowrap;
+  height:auto;
+}
+
+/* 時長：11px ink3 純文字，格式由 JS 改成「2 小時／30 分」 */
+html.tfuse .ck.want .ckdur{
+  flex:none;
+  order:3;
+  min-width:0 !important;
+  min-height:0 !important;
+  height:auto !important;
+  margin:0 !important;
+  padding:0 !important;
+  border:0 !important;
+  background:transparent !important;
+  border-radius:0;
+  color:var(--ss-ink3) !important;
+  font-size:11px !important;
+  font-weight:400 !important;
+  font-variant-numeric:tabular-nums;
+  box-shadow:none !important;
+  letter-spacing:0;
+}
+html.tfuse .ck.want .ckdur.est{opacity:1}
+
+/* 進度列：鬆鬆 sess */
+html.tfuse .tf-prog{
+  display:flex;
+  align-items:center;
+  gap:5px;
+  font-size:11px;
+  color:var(--ss-ink3);
+  padding:6px 2px 0;
+  min-height:0;
+  margin-top:0;
+}
+html.tfuse .tf-dots{display:inline-flex;align-items:center;gap:5px;flex:none}
+html.tfuse .tf-dots i{
+  width:7px;height:7px;border-radius:50%;
+  background:color-mix(in oklab,var(--ss-ink) 22%,transparent);
+  display:inline-block;
+}
+html.tfuse .tf-dots i.on{background:var(--ss-fill-work)}
+html.tfuse .tf-dots i.done{background:var(--ss-ink2)}
+html.tfuse .tf-frac{flex:none;font-variant-numeric:tabular-nums}
+html.tfuse .tf-prog .sp{flex:1;min-width:4px}
+html.tfuse .tf-prog-n{flex:none}
+html.tfuse .tf-prog .ckflog{
+  display:inline-flex;
+  align-items:center;
+  min-height:24px;
+  padding:0 2px;
+  border:0;background:none;
+  color:var(--ss-ink3);
+  font:inherit;font-size:11px;
+  cursor:pointer;
+  border-radius:5px;
+}
+html.tfuse .ckbox .ckft{margin-top:8px;gap:6px}
+html.tfuse .ckbox .ckft .ckflog{display:none}
+html.tfuse .ckbox .ckft2{
+  margin-top:4px;
+  font-size:11px;
+  color:var(--ss-ink3);
+  line-height:1.45;
+}
+
+/* 建議列 */
+html.tfuse .ckbox .ckadd{margin-top:8px;gap:6px}
+html.tfuse .ckbox .ckadd input{
+  min-height:28px;height:28px;padding:0 10px;
+  border:0;border-radius:999px;
+  background:var(--ss-well);
+  box-shadow:inset 0 0 0 1px var(--ss-line);
+  color:var(--ss-ink);
+  font-size:13px;
+}
+html.tfuse .ckbox .ckadd button{
+  min-height:28px;height:28px;padding:0 10px;
+  border:0;border-radius:999px;
+  font-size:12px;font-weight:700;
+}
+
+/* 專注鈕：鬆鬆選中膠囊語感（紙底墨字） */
+html.tfuse .ckbox .ckft .ckfoc{
+  flex:1 1 100%;
+  height:30px;min-height:30px;
+  border:0;border-radius:999px;
+  background:var(--ss-ink);
+  color:var(--ss-on);
+  font-size:12px;font-weight:700;
+  box-shadow:none;
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;
+}
+html.tfuse .ckbox .ckft .ckfoc svg{width:14px;height:14px}
+html.tfuse .ckbox .ckft .ckfoc:active{transform:scale(.97)}
+
+/* 時長選單：鬆鬆 cap1 */
+html.tfuse .ckdurp{
+  border-radius:10px;
+  background:var(--ss-mat);
+  box-shadow:0 10px 30px rgba(0,0,0,.25),inset 0 0 0 .5px var(--ss-edge);
+  color:var(--ss-ink);
+  font-family:var(--ss-sans);
+}
+html.tfuse .ckdurp .ckdc,
+html.tfuse .ckdurp .ckdd2{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:6px;
+}
+html.tfuse .ckdurp .ckdc button,
+html.tfuse .ckdurp .ckdd2 button{
+  height:28px;min-height:28px;min-width:0;
+  padding:0 8px;
+  border:0;border-radius:999px;
+  font-size:12px;font-weight:500;
+  color:var(--ss-ink2);
+  background:var(--ss-well);
+  box-shadow:inset 0 0 0 1px var(--ss-line);
+}
+html.tfuse .ckdurp .ckdc button[aria-pressed=true],
+html.tfuse .ckdurp .ckdd2 button[aria-pressed=true],
+html.tfuse .ckdurp .ckdc button.on{
+  background:var(--ss-ink);
+  color:var(--ss-on);
+  box-shadow:none;
+  font-weight:700;
+}
+html.tfuse .ckdurp .ckdcustom{
+  display:flex;align-items:center;gap:6px;
+  margin-top:8px;flex-wrap:wrap;
+}
+html.tfuse .ckdurp .ckdcustom label{font-size:12px;color:var(--ss-ink2)}
+html.tfuse .ckdurp .ckdcustom input{
+  width:72px;min-height:28px;height:28px;padding:0 8px;
+  border:0;border-radius:999px;
+  background:transparent;
+  box-shadow:inset 0 0 0 1px var(--ss-line);
+  color:var(--ss-ink);font:inherit;font-size:13px;
+}
+html.tfuse .ckdurp .ckdcustom button{
+  min-height:28px;height:28px;min-width:52px;padding:0 10px;
+  border:0;border-radius:999px;
+  font-size:12px;font-weight:700;
+  background:var(--ss-ink);color:var(--ss-on);
+}
+
+/* 選件列（無預選、走舊路徑時） */
+html.tfuse #fbar button{
+  height:30px;min-height:30px;
+  border-radius:999px;
+  font-size:12px;
+}
+
+/* 藏同步字樣 */
+html.tfuse .nstrip,
+html.tfuse .sync,
+html.tfuse [data-sync]{display:none !important}
+
+/* ---- 專注展開：鬆鬆 116px hero ---- */
+html.tfuse .fov{
+  background:#100f16;
+  color:var(--ss-ink);
+  font-family:var(--ss-sans);
+}
+html.tfuse .fov .fvi{
+  display:flex;
+  flex-direction:column;
+  align-items:stretch;
+  gap:10px;
+  max-width:520px;
+}
+html.tfuse .fov .fvt{
+  width:100%;
+  display:flex;
+  align-items:center;
+  gap:6px;
+  min-height:24px;
+  font-size:12px;
+  color:var(--ss-ink2);
+}
+html.tfuse .fov .fvt>span{flex:1;font-size:12px;font-weight:700;color:var(--ss-ink2)}
+html.tfuse .fov .fvic{
+  width:24px;min-width:24px;height:24px;min-height:24px;
+  border:0;border-radius:6px;
+  background:transparent;color:var(--ss-ink2);
+  font-size:12px;
+}
+html.tfuse .fov .fvic:hover{background:var(--ss-well)}
+
+html.tfuse .fov .fvr{
+  position:relative;
+  display:block;
+  width:100%;
+  max-width:100%;
+  aspect-ratio:auto;
+  height:116px;
+  margin:0;
+  border:0;
+  border-radius:12px;
+  overflow:hidden;
+  background:color-mix(in oklab,var(--ss-fill-work) 15%,transparent);
+  color:var(--ss-ink);
+}
+html.tfuse .fov .fvr.rest{
+  background:color-mix(in oklab,var(--ss-fill-rest) 15%,transparent);
+}
+html.tfuse .fov .fvr.over{
+  background:var(--ss-fill-pending);
+  color:#17150f;
+}
+
+/* 藏原本圓環，改用鬆鬆四色帶與外框進度 */
+html.tfuse .fov .fvr > svg:not(.tf-bands):not(.tf-prog-ring){display:none !important}
+
+html.tfuse .fov .tf-bands{
+  position:absolute;
+  right:-18px;top:-24px;
+  width:170px;height:170px;
+  pointer-events:none;
+  z-index:1;
+  display:block;
+}
+html.tfuse .fov .tf-bands line{
+  stroke-linecap:round;
+  stroke-width:22;
+  fill:none;
+}
+html.tfuse .fov .tf-bands .b0{stroke:#a37aff}
+html.tfuse .fov .tf-bands .b1{stroke:#4d86ff}
+html.tfuse .fov .tf-bands .b2{stroke:#ff6700}
+html.tfuse .fov .tf-bands .b3{stroke:#00b351}
+html.tfuse .fov .fvr:not(.rest):not(.over) .tf-bands line{opacity:.10}
+html.tfuse .fov .fvr:not(.rest):not(.over) .tf-bands .b1{opacity:.6}
+html.tfuse .fov .fvr.rest .tf-bands line{opacity:.10}
+html.tfuse .fov .fvr.rest .tf-bands .b3{opacity:.6}
+html.tfuse .fov .fvr.over .tf-bands line{stroke:#fff;opacity:.2}
+html.tfuse .fov .fvr.over .tf-bands .b2{opacity:.45;stroke:#ffc59a}
+
+html.tfuse .fov .tf-prog-ring{
+  position:absolute;inset:0;
+  width:100%;height:100%;
+  pointer-events:none;
+  z-index:2;
+  display:block;
+  transform:none !important;
+}
+html.tfuse .fov .tf-prog-ring rect{
+  fill:none;
+  stroke:#4d86ff;
+  stroke-width:3;
+  stroke-linecap:round;
+}
+html.tfuse .fov .fvr.rest .tf-prog-ring rect{stroke:#00b351}
+html.tfuse .fov .fvr.over .tf-prog-ring rect{stroke:transparent}
+
+html.tfuse .fov .fvx{
+  position:absolute;
+  inset:auto auto auto auto;
+  left:12px;
+  top:30px;
+  right:auto;
+  bottom:auto;
+  display:block;
+  padding:0;
+  text-align:left;
+  z-index:3;
+  width:auto;height:auto;
+}
+html.tfuse .fov .fvx small{display:none !important}
+html.tfuse .fov .fvx b,
+html.tfuse .fov #fvc{
+  display:block;
+  font-family:var(--ss-sans) !important;
+  font-size:46px !important;
+  font-weight:500 !important;
+  letter-spacing:-.02em !important;
+  line-height:1 !important;
+  font-variant-numeric:tabular-nums;
+  font-feature-settings:"tnum" 1;
+  color:var(--ss-ink);
+}
+html.tfuse .fov .fvr.over .fvx b,
+html.tfuse .fov .fvr.over #fvc{color:#17150f}
+
+html.tfuse .fov .tf-round{
+  position:absolute;left:14px;top:10px;z-index:3;
+  font-size:12px;font-weight:700;
+  color:var(--ss-ink2);
+  pointer-events:none;
+  margin:0;
+}
+html.tfuse .fov .fvr.over .tf-round{color:#2b1300}
+
+html.tfuse .fov .fvr .fvn,
+html.tfuse .fov .fvr .tf-hact{
+  position:absolute;z-index:3;margin:0;
+}
+html.tfuse .fov .fvr .fvn{
+  left:14px;right:110px;bottom:9px;
+  font-family:var(--ss-sans) !important;
+  font-size:12px !important;
+  font-weight:400 !important;
+  letter-spacing:0 !important;
+  color:var(--ss-ink2);
+  max-width:none;
+  overflow:hidden;
+  white-space:nowrap;
+  text-overflow:ellipsis;
+  text-align:left;
+  align-self:auto;justify-self:auto;
+}
+html.tfuse .fov .fvr.over .fvn{color:#2b1300}
+html.tfuse .fov .fvr .tf-hact{
+  right:12px;bottom:9px;left:auto;
+  font-size:12px;font-weight:700;
+  color:var(--ss-ink);
+  display:inline-flex;align-items:center;gap:4px;
+  pointer-events:none;
+}
+html.tfuse .fov .fvr .tf-hact svg{width:12px;height:12px}
+html.tfuse .fov .fvr.over .tf-hact{color:#17150f}
+html.tfuse .fov .fvp{display:none}
+
+html.tfuse .fov .fvd,
+html.tfuse .fov .fvq,
+html.tfuse .fov .fvb,
+html.tfuse .fov h3,
+html.tfuse .fov .fvk,
+html.tfuse .fov .fvh2,
+html.tfuse .fov .fvtb,
+html.tfuse .fov details{width:100%}
+
+html.tfuse .fov .fvq{margin-top:4px;font-size:12px;color:var(--ss-ink2)}
+html.tfuse .fov .fvb{display:flex;gap:6px;margin-top:8px}
+html.tfuse .fov .fvb .btn{
+  min-height:30px;height:30px;
+  border-radius:999px;
+  font-size:12px;font-weight:700;
+  background:var(--ss-well);
+  color:var(--ss-ink2);
+  box-shadow:inset 0 0 0 1px var(--ss-line);
+  border:0;
+}
+html.tfuse .fov .fvb .btn.pri{
+  flex:1;
+  background:var(--ss-ink);
+  color:var(--ss-on);
+  box-shadow:none;
+}
+html.tfuse .fov .fvlog{display:flex}
+
+@media (prefers-reduced-motion:reduce){
+  html.tfuse .ckbox .ckft .ckfoc:active,
+  html.tfuse .ckdurp button:active{transform:none}
+}
+
+/* 已完成列補上的時長文字，跟 .ckdur 一樣 */
+html.tfuse .ck.want .tf-du{
+  flex:none;
+  order:3;
+  font-size:11px;
+  color:var(--ss-ink3);
+  font-variant-numeric:tabular-nums;
+}
+
+/* 做完 n／m 搬到清單井標題右側，上面那顆藏起來（取代鬆鬆的同步時間位置） */
+html.tfuse .ckbox .ckh small,
+html.tfuse .ckbox h2 small{display:none !important}
+
+/* 左滑提示不插在鬆鬆條列裡；.ckblank 包著建議列，不能整塊藏起來 */
+html.tfuse .ckbox .ckblank::after{content:none !important}
+html.tfuse .ckbox .ck.ckblank{
+  height:auto !important;
+  min-height:0 !important;
+  padding:8px 0 0 !important;
+  margin:0 !important;
+  border:0 !important;
+  background:transparent !important;
+  box-shadow:none !important;
+  display:block !important;
+  overflow:visible !important;
+}
+
+html.tfuse .fov .fvt>span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);}
+html.tfuse .fov .fvic.fvmin{width:auto;min-width:24px;padding:0 8px;height:24px;}
+
+
+/* ---- 熱區 ≥44、視覺行高仍 30：子鈕 44 高、上下負 margin 7，列本身保持 30 ---- */
+html.tfuse .ckbox .tf-list,
+html.tfuse .ckbox .tf-list .cklist,
+html.tfuse .ckbox .ck.want{
+  overflow:visible !important;
+}
+/* 列改 overflow:visible 後，左滑小臉會漏到卡片右邊；沒在滑時藏起來 */
+html.tfuse .ckbox .ck.want:not(.drag):not(.swl):not(.lp) .cklp{
+  display:none !important;
+  visibility:hidden !important;
+}
+html.tfuse .ckbox .ck.want{z-index:0}
+html.tfuse .ckbox .ck.want:hover,
+html.tfuse .ckbox .ck.want:focus-within{z-index:2}
+
+html.tfuse .ckbox .ck.want .tf-pick,
+html.tfuse .ckbox .ck.want .ckt,
+html.tfuse .ckbox .ck.want .ckdur,
+html.tfuse .ckbox .ck.want .tf-du{
+  position:relative;
+  z-index:1;
+  box-sizing:border-box;
+}
+
+html.tfuse .tf-pick{
+  width:44px !important;
+  height:44px !important;
+  min-width:44px;
+  min-height:44px;
+  margin:-7px 0 !important;
+  padding:0 !important;
+}
+
+html.tfuse .ck.want .ckt{
+  min-height:44px !important;
+  height:44px !important;
+  margin:-7px 0 !important;
+  padding:0 !important;
+  line-height:30px !important;
+  display:flex !important;
+  align-items:center;
+}
+
+html.tfuse .ck.want .ckdur,
+html.tfuse .ck.want .tf-du{
+  min-width:44px !important;
+  min-height:44px !important;
+  height:44px !important;
+  margin:-7px 0 !important;
+  padding:0 8px !important;
+  display:grid !important;
+  place-items:center;
+}

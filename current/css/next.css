@@ -1,0 +1,94 @@
+/* =====================================================================
+   新逐流（測試版）樣式層｜2026-11-26 皮皮
+   只疊在 app.css 後面，不改 app.css。退回：拿掉 index.html 引用這支的那行。
+   一、卡片文法統一（頭／主資訊／狀態／動作／展開）
+   二、節奏區四態（未開／工作中／待休息／休息中）
+   三、降低門檻的小修
+   刻意不動：房間最上面那張大卡（.zh、首頁 .room）、房間小分頁膠囊跟著房間主色。
+   ===================================================================== */
+:root{
+  --n-r-card:20px;          /* 所有內容卡同一個圓角；房間大卡維持原樣 */
+  --n-pad:16px;             /* 卡片內距 */
+  --n-gap:8px;              /* 卡內元素間距 */
+  --n-row:60px;             /* 清單列最小高度 */
+  --n-t1:17px;              /* 卡片標題 */
+  --n-t2:15px;              /* 列標題 */
+  --n-t3:13px;              /* 註記 */
+  --n-work:#4d86ff;         /* 工作中＝大器紫 */
+  --n-pend:#ff6700;         /* 待休息＝琥珀（跟休息中的綠分開） */
+  --n-rest:#00b351;         /* 休息中＝綠 */
+  --n-idle:#8c86a0;         /* 未開＝灰（跟「讀取失敗」不同色） */
+  --n-ease:cubic-bezier(.23,1,.32,1);
+}
+
+/* ---------- 一、卡片文法 ---------- */
+/* 1. 外框：卡片、清單盒、拍板帶、趨勢卡同一套圓角、內距、底色、框線 */
+.card,.rows,section.band.dglass,.card.mtCard{border-radius:var(--n-r-card)}
+.card{padding:var(--n-pad)}
+/* 2. 頭：臉＋狀態膠囊＋右上「⋯」，一律同高 */
+.card>.meta{min-height:28px;gap:var(--n-gap);margin-bottom:10px}
+.card .chip,.rows .chip{min-height:24px;display:inline-flex;align-items:center;padding:2px 10px;border-radius:999px;font-size:var(--fs-xs);font-weight:600;line-height:1.2}
+/* 3. 主資訊：標題、次行 */
+.card h3{font-size:var(--n-t1);font-weight:700;line-height:1.35;margin:0 0 4px}
+.rowb b:first-of-type,.rowb .t{font-size:var(--n-t2);font-weight:700}
+.card small,.rowb small,.card .note{font-size:var(--n-t3)}
+/* 4. 列：整列都能點（老大：「我一定要點到字他才會跳出來」） */
+.rowb{min-height:var(--n-row);padding:12px var(--n-pad);cursor:pointer}
+.rowi{position:relative}
+/* 5. 動作列：主按鈕最多一顆、次按鈕外框、文字鈕無框；全部 44px */
+.card .btns{display:flex;flex-wrap:wrap;gap:var(--n-gap);margin-top:12px;align-items:center}
+.btn,.more,.mb{transition:transform 140ms var(--n-ease),background-color 160ms var(--ease-out),border-color 160ms var(--ease-out)}
+.btn:active,.more:active,.rowb:active,.nsgo:active{transform:scale(.97)}
+.btn:focus-visible,.rowb:focus-visible,.nsgo:focus-visible,.nsrk button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+/* 6. 展開：統一用「看細節 ⌄」，打開時箭頭轉 180 度 */
+.card details>summary,.rows details>summary{min-height:44px;display:flex;align-items:center;gap:6px;cursor:pointer;list-style:none}
+.card details>summary::-webkit-details-marker{display:none}
+
+/* ---------- 二、節奏區：v245 拿掉（老大 11/30 06:53「節奏的樣子還沒定」），節奏維持 v244 ---------- */
+
+/* ---------- 三、降低門檻 ---------- */
+.nexttag{margin-left:8px;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--n-pend);color:#000;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){.btn,.more,.mb,.nsgo{transition:none}.btn:active,.rowb:active,.nsgo:active{transform:none}}
+@media (max-width:520px){#ver{display:none}}
+/* ===== 回覆列：好／退回／交派（統一卡片的「動作」層） ===== */
+.nact{margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.08)}
+.rowi>.nact{margin:0 12px 12px;}
+.cklist li>.nact{flex-basis:100%;margin:6px 0 4px}
+.nact-row{display:flex;gap:8px;flex-wrap:wrap}
+.nab{flex:1 1 0;min-height:44px;min-width:64px;display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:transparent;color:inherit;font:inherit;font-size:var(--fs-0);font-weight:700;cursor:pointer;transition:transform 140ms var(--ease-out),background-color 140ms}
+.nab svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.nab-ok{background:#f3efe0;color:#111;border-color:#f3efe0}
+.nab:active{transform:scale(.97)}
+.nab:focus-visible,.nwho:focus-visible{outline:2px solid #f3efe0;outline-offset:2px}
+@media (hover:hover){.nab:hover{background:rgba(255,255,255,.08)}.nab-ok:hover{background:#fff}}
+.nab-sm{flex:0 0 auto;min-height:36px;padding:0 14px;font-size:var(--fs-sm)}
+.nact-form{display:grid;gap:8px}
+.nlab{font-size:var(--fs-sm);opacity:.75}
+.nact-form input{min-height:44px;border-radius:12px;border:1px solid rgba(255,255,255,.22);background:rgba(0,0,0,.25);color:inherit;font:inherit;font-size:var(--fs-0);padding:0 12px}
+.nwhos{display:flex;gap:8px;flex-wrap:wrap}
+.nwho{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:transparent;color:inherit;font:inherit;font-size:var(--fs-0);font-weight:700;cursor:pointer}
+.nwho.on{background:#f3efe0;color:#111;border-color:#f3efe0}
+.nwho.on::before{content:'✓ '}
+.nmore summary{cursor:pointer;font-size:var(--fs-sm);opacity:.8;min-height:32px;display:flex;align-items:center}
+.nmore .nwhos{margin-top:6px}
+.nact-done{display:flex;align-items:center;gap:8px;font-size:var(--fs-sm);min-height:44px}
+.nact-done>span:nth-child(2){flex:1}
+.nadot{width:10px;height:10px;border-radius:50%;background:#8c86a0;flex:none}
+.nadot-ok{background:#00b351}.nadot-back{background:#ff6700;border-radius:2px}.nadot-give{background:#4d86ff;transform:rotate(45deg);border-radius:2px}
+#nToast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom,0px));transform:translate(-50%,8px);opacity:0;max-width:min(92vw,420px);padding:12px 16px;border-radius:14px;background:#f3efe0;color:#111;font-size:var(--fs-sm);font-weight:600;z-index:99998;pointer-events:none;transition:opacity 180ms,transform 180ms var(--ease-out)}
+#nToast.on{opacity:1;transform:translate(-50%,0)}
+/* 回覆列接手後，列裡原本的「我做好了」大鈕收起，免得兩顆「好」 */
+.rowi.nask .rt [data-act="yddone"]{display:none}
+.card.ocard.nask [data-act="del"]{display:none}
+@media (prefers-reduced-motion:reduce){.nab,#nToast{transition:none}}
+.cklist li.nask{flex-wrap:wrap}
+.cklist li>.nact{order:99;flex:1 0 100%;padding-left:40px;box-sizing:border-box;border-top:0;padding-top:0}
+.cklist li>.nact .nab{min-height:40px;font-size:var(--fs-sm)}
+@media (min-width:900px){.nact-row,.nact-form{max-width:520px;margin-left:auto}.nact-done{max-width:none}}
+/* 皮皮 12:42：回完不另跳提示，只在卡內顯示；交派對象全部攤開、換行 */
+.nro{display:block;font-size:var(--fs-xs);opacity:.6;font-weight:500;margin-top:2px}
+.nwhos{flex-wrap:wrap;row-gap:8px}
+.nwho{flex:0 0 auto}
+/* 有回覆列的列：交派已在列底，右側兩張代辦頭像收起，標題吃滿寬度 */
+.rowi.nask .rt .ydface{display:none}
+@media (min-width:900px){.nact-row,.nact-form{margin-left:0}.nact-form .nact-row{max-width:none;width:100%}}

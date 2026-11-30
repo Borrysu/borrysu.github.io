@@ -1,0 +1,102 @@
+/* 逐流 v245（2026-11-30）：老大從 11/26 作品冊挑的四樣，帶進正式版
+   1 字級比例（作品冊 p-type）：一組倍率 1.25 的字級變數，app.css／next.css／pix_final.css 裡的字級都改成用這組。
+   2 動畫快慢曲線（作品冊 p-ease）：只留三條曲線＋四個時間。舊的 --e-std／--e-in／--e-out 接到新變數，不用改到每一行。
+   3 按住手感與復原提示（作品冊 p-feel）：刪掉類按鈕要按住 0.8 秒；可復原的動作提示留 10 秒並有倒數線。邏輯在 js/v245_feel.js 與 app.js toast。
+   4 跟著時間變的天空（作品冊 p-sky 底色）：暮光光場的顏色由 js/v245_feel.js 依台北時間寫進 --sky0～4。
+   這支放在所有樣式最後載入。 */
+:root{
+  /* 1 字級：基準 15px（＝內文），往上每級 ×1.25；往下兩級是給小字用的固定值（中文小於 12px 讀不清，不跟倍率走） */
+  --type-ratio:1.25;
+  --fs-xs:12px;            /* 時間、標籤 */
+  --fs-sm:13.5px;          /* 說明小字 */
+  --fs-0:15px;             /* 內文、按鈕 */
+  --fs-1:calc(var(--fs-0)*var(--type-ratio));   /* 18.75 列標題、卡標題 */
+  --fs-2:calc(var(--fs-1)*var(--type-ratio));   /* 23.4 區塊標題、金額 */
+  --fs-3:calc(var(--fs-2)*var(--type-ratio));   /* 29.3 頁標題 */
+  --fs-4:calc(var(--fs-3)*var(--type-ratio));   /* 36.6 首頁問候 */
+  --fs-5:calc(var(--fs-4)*var(--type-ratio));   /* 45.8 大數字 */
+  --fs-6:calc(var(--fs-5)*var(--type-ratio));   /* 57.2 計時器 */
+  --fs-7:calc(var(--fs-6)*var(--type-ratio));   /* 71.5 */
+  --fs-8:calc(var(--fs-7)*var(--type-ratio));   /* 89.4 */
+  /* 2 曲線：先快後慢（進場、回應）／先慢後快（離場）／兩頭慢（畫面上的位移、背景） */
+  --ease-out:cubic-bezier(.23,1,.32,1);
+  --ease-in:cubic-bezier(.55,.055,.675,.19);
+  --ease-io:cubic-bezier(.77,0,.175,1);
+  --dur-tap:.12s;  /* 按下去 */
+  --dur-s:.2s;     /* 小元件、提示 */
+  --dur-m:.32s;    /* 卡片、彈出、換頁 */
+  --dur-l:.6s;     /* 背景、大位移 */
+  /* 舊名字接到新曲線（app.css 用了一百多處） */
+  --e-in:var(--ease-out);
+  --e-std:var(--ease-out);
+  --e-out:var(--ease-in);
+}
+html[data-skin="5"]{--fs-0:16.5px}
+
+/* ---------- 首頁「要你做」列：一張小臉當來源，右邊一顆主按鈕 ---------- */
+.rowb .tx small.ydsrc{display:block;margin-top:3px}
+.rowb .tx small.ydsrc .bm{display:inline-block;width:18px;height:18px;min-width:18px;margin-right:6px;vertical-align:-4px;border:0;pointer-events:none}
+.rowb .tx small.ydsrc i{font-style:normal;color:var(--ink);opacity:.86}
+#secYou .rowb .rt{flex:0 0 auto}
+
+/* 列可以點開的提示（06:48）：› 放在文字區和主按鈕中間的空隙，不吃標題寬度（空隙 12→18、右內距 14→8，文字寬度不變） */
+#secYou .rows{overflow:hidden}
+#secYou .rowb>.tx{position:relative;align-self:stretch;display:flex;flex-direction:column;justify-content:center;min-height:60px!important;margin:-10px 0 -10px -14px;padding:10px 18px 10px 14px;border-radius:0;transition:background-color var(--dur-tap) var(--ease-out)}
+#secYou .rowb{gap:0;padding-right:8px}
+#secYou .rowb:active{transform:none}
+#secYou .rowb>.tx .ydchev{position:absolute;right:4px;top:50%;width:10px;margin-top:-.5em;text-align:center;opacity:.6;transition:transform var(--dur-s) var(--ease-out),opacity var(--dur-s) var(--ease-out)}
+#secYou .rowb>.tx:active{background:color-mix(in srgb,var(--ink) 8%,transparent)}
+#secYou .rowb>.tx:active .ydchev{transform:translateX(2px);opacity:1}
+#secYou .rowb>.tx:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+@media (hover:hover){#secYou .rowb>.tx:hover{background:color-mix(in srgb,var(--ink) 5%,transparent)}#secYou .rowb>.tx:hover .ydchev{opacity:1}}
+html[data-skin="2"] #secYou .rowb,html[data-skin="5"] #secYou .rowb{gap:12px;padding-right:0}
+html[data-skin="2"] #secYou .rowb>.tx,html[data-skin="5"] #secYou .rowb>.tx{margin:-10px 0;padding:10px 0;overflow:visible}
+html[data-skin="2"] #secYou .rowb>.tx .ydchev,html[data-skin="5"] #secYou .rowb>.tx .ydchev{right:-11px}
+
+/* 兩段式主按鈕：第二段兩顆回覆鈕（06:51） */
+#secYou .ydrep{display:inline-flex;gap:6px}
+#secYou .ydrep .btn{padding:8px 12px;white-space:nowrap}
+/* 頭像（總聊天）頂端一行小字入口：不加顏色、不加數字（06:52） */
+.chat .cmenu{margin:-2px 0 4px;padding:0 16px;text-align:right}
+.chat .cmenu .cshelf{min-height:32px;font-size:var(--fs-xs);color:var(--ink2);padding:0 4px}
+/* 刪除提示的「去救回」 */
+#toastGo{background:none;border:0;color:inherit;font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px;min-height:44px;padding:0 8px;white-space:nowrap}
+#toastGo[hidden]{display:none}
+
+/* ---------- 3 按住手感 ---------- */
+.zh-hold{position:relative;overflow:hidden;isolation:isolate;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+.zh-hold::after{content:"";position:absolute;inset:0;z-index:-1;background:var(--urg-bg,#f3efe0);opacity:.28;clip-path:inset(0 100% 0 0);transition:clip-path var(--dur-s) var(--ease-out);pointer-events:none}
+.zh-hold.zh-on::after{clip-path:inset(0 0 0 0);transition:clip-path var(--hold-ms,.8s) linear}
+.zh-hold.zh-on{transform:scale(.97);transition:transform var(--dur-tap) var(--ease-out)}
+.zh-hold.zh-done::after{clip-path:inset(0 0 0 0);opacity:.45}
+@keyframes zhNudge{0%,100%{transform:none}25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+.zh-hold.zh-nudge{animation:zhNudge .24s var(--ease-out)}
+/* 復原提示：10 秒倒數線 */
+.toast{overflow:hidden}
+.toast::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:currentColor;opacity:0;transform-origin:left;pointer-events:none}
+.toast.u10::after{opacity:.6;animation:zlUndo 10s linear forwards}
+@keyframes zlUndo{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+
+/* ---------- 4 跟著時間變的天空 ---------- */
+/* 暮光 1：整團光換成當下時刻的五個色階 */
+html[data-skin="1"][data-sky] .field i{background:radial-gradient(closest-side,var(--sky0,#c386ab) 0,var(--sky1,#855a92) 14%,var(--sky2,#543c7b) 32%,var(--sky3,#29285e) 54%,var(--sky4,#00052e) 78%,transparent 100%)}
+/* 暮光 6（預設）：四個房間色的光團是逐流的招牌，保留；只把底下那層夜空換成當下時刻的顏色 */
+html[data-skin="6"][data-sky] .field i{background:
+  radial-gradient(56% 24% at 0 17%,rgba(163,122,255,.62) 0,transparent 72%),
+  radial-gradient(56% 24% at 100% 17%,rgba(77,134,255,.64) 0,transparent 72%),
+  radial-gradient(34% 13% at 37% 15%,rgba(255,103,0,.4) 0,transparent 74%),
+  radial-gradient(34% 13% at 65% 16%,rgba(0,179,81,.46) 0,transparent 74%),
+  radial-gradient(140% 52% at 50% 0,var(--sky2,#29285e) 0,var(--sky4,#00052e) 52%,transparent 100%)}
+
+/* ---------- 減少動態效果 ---------- */
+@media (prefers-reduced-motion:reduce){
+  #secYou .rowb>.tx:active .ydchev{transform:none}
+  :root{--dur-tap:0s;--dur-s:0s;--dur-m:0s;--dur-l:0s}
+  /* 按住仍要按滿 0.8 秒，但不畫掃過去的動畫：一按就整顆變色＋框線，告訴你「按著中」 */
+  .zh-hold.zh-on::after{transition:none;clip-path:inset(0 0 0 0);opacity:.2}
+  .zh-hold.zh-on{transform:none;outline:2px solid var(--urg-bg,#f3efe0);outline-offset:2px}
+  .zh-hold.zh-nudge{animation:none;outline:2px dashed var(--line2);outline-offset:2px}
+  .toast.u10::after{animation:none;opacity:0}
+}
+/* 詳情頁、詳情卡開著時提示條在上方，會被右上「編修」鈕蓋住「去救回」：有去救回時往下讓一格 */
+.app.over .toast:has(#toastGo:not([hidden])){top:calc(var(--ph,0px) + 76px);z-index:70}
