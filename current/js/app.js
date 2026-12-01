@@ -122,7 +122,7 @@ const due7=()=>subs().filter(s=>s.in<=7&&s.payer==='自付');
 const nt=n=>'NT$ '+Number(n).toLocaleString('en-US');
 let monthSelf=()=>subs().filter(s=>s.payer==='自付').reduce((a,s)=>a+(s.cyc.indexOf('年')>-1?200:s.amt),0);
 const urgentProj=()=>projs().find(p=>p.urg);
-const badge=t=>({today:decs().length,proj:projs('need').length,opp:opps('all').length,money:due7().length,life:over().length+tobuy().length}[t]||0);
+const badge=t=>({today:decs().length+cwHome().length,proj:projs('need').length,opp:opps('all').length,money:due7().length,life:over().length+tobuy().length}[t]||0);
 const tabsOf=()=>S.layout===3?['today','proj','daqi']:['today','proj','opp','money','life'];
 
 /* ---------- 小零件 ---------- */
@@ -1708,12 +1708,12 @@ ACT.cvstep=id=>{const j=id.lastIndexOf(':'),z=id.slice(0,j);cvGo(z,(S.cv[z]||0)+
 function decSlide(d,n){const rec=d.kind==='talk'?null:(d.opts.find(o=>o.rec)||d.opts[0]);
  return {id:d.id,name:d.proj,html:`<div class="dslide" data-card="${esc(d.id)}">${mineB('dec:'+d.id,'這件拍板')}<div class="bandtop"><span class="lbl who">${aiF('daqi','dec:'+d.id)}<span class="dproj">${esc(d.proj)}</span></span><span class="lbl">${esc(d.ago)}</span></div><h2 class="dq" data-act="decopen" data-id="${esc(d.id)}">${esc(String(d.q||'').replace(/\s*([\u2460-\u2469])/g,'\n$1').trim())}</h2>${rec?`<div class="btns"><button class="btn pri big" data-act="pick" data-id="${esc(d.id)}" data-k="${esc(rec.k)}"><span>${esc(rec.label)}</span><small>${rec.note?'推薦・'+esc(rec.note):'推薦'}</small></button></div><div class="mrow"><button class="mb" data-act="decopen" data-id="${esc(d.id)}">其他做法・看細節</button></div>`:decActs(d)}${(()=>{try{const L=typeof pcBtns==='function'?pcBtns([d.detail,d.link].join('\n'),'',null).filter(a=>/href="https?:/.test(a)).slice(0,5):[];return L.length?`<div class="pc-tools dsl" aria-label="可以直接打開">${L.join('')}</div>`:''}catch(e){return ''}})()}${aifs([dinB('dec:'+d.id)])}</div>`}}   /* v229（msg 1580）：要聽要看的連結直接放在首頁卡片上 */
 ACT.decmore=id=>{const e=document.querySelector(`.dslide[data-card="${CSS.escape(id)}"] .dq`);if(e){e.classList.toggle('open');const v=e.closest('.mzv');if(v)try{cvFit(v)}catch(_){}}};
-function decBand(){const d=decs();if(!d.length)return null;const prev=CV.dec&&CV.dec.ids,gone=prev&&prev.length>d.length;
+function decBand(){const d=decs().concat(cwHome());if(!d.length)return null;const prev=CV.dec&&CV.dec.ids,gone=prev&&prev.length>d.length;
  const car=cvWrap('dec',d.map(x=>decSlide(x,d.length)),'等你拍板的事');
  return `<section class="band dglass" id="secDec">${gone&&!RM?car.replace('class="mzv"','class="mzv cvin"'):car}</section>`}
 // 拍板帶：從原本 homeL2 的輸出把舊的帶子換掉
 {const _h=homeL2;homeL2=function(){let h=_h();const b=decBand();if(!b)return h;
- const i=h.indexOf('<section class="band cardx" id="secDec"');if(i<0)return h;const j=h.indexOf('</section>',i);return h.slice(0,i)+b+h.slice(j+10)}}
+ const i=h.indexOf('<section class="band cardx" id="secDec"');if(i<0)return h.replace(/<section class="card" style="margin-top:14px"><h3>都拍完了<\/h3>(?:<p>[^<]*<\/p>)?<\/section>/,()=>b);const j=h.indexOf('</section>',i);return h.slice(0,i)+b+h.slice(j+10)}}
 
 /* 目標卡：白色、整列寬、定定大反黑臉、一個目標一頁 */
 const gSpan=s=>s.replace(/<div /g,'<span ').replace(/<\/div>/g,'</span>');
@@ -2000,7 +2000,7 @@ async function loadAll(first){if(LBUSY){LV.again=1;return}LBUSY=true;const api=L
   else if(snapLoad()){LV.net='offline';S.st='offline';paint(first?'stgroot':'')}
   else{LV.net='error';S.st='error';LV.err=LERR(e);paint()}
  }finally{LBUSY=false;if(LV.again){LV.again=0;setTimeout(()=>{if(!LBUSY)loadAll()},300)}}}   // v179：讀取進行中又被叫讀，排隊補讀，不丟掉
-function sigOf(){return JSON.stringify([LV.items.map(c=>[c.id,c.title,c.shortTitle,c.why,c.ask,c.status,c.progressNote,c.progressSteps,c.runStatus,c.folderStatus]),LV.hub,LV.money,LV.scan,LV.arch.length,S.st,LV.goals,LV.cal,LV.life,LV.mo])}
+function sigOf(){return JSON.stringify([LV.items.map(c=>[c.id,c.title,c.shortTitle,c.why,c.ask,c.status,c.progressNote,c.progressBlocker,c.progressSteps,c.runStatus,c.folderStatus]),LV.hub,LV.money,LV.scan,LV.arch.length,S.st,LV.goals,LV.cal,LV.life,LV.mo])}
 function paint(dir){applyData();const s=sigOf();if(!dir&&s===LV.sig&&!LV.dirty)return;
  const a=document.activeElement;if(!dir&&a&&/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName)&&(a.closest('#view')||a.closest('#sheet')||a.closest('#page'))){LV.dirty=true;return}
  LV.sig=s;LV.dirty=false;keybar();render(dir||'keep')}
@@ -2662,7 +2662,7 @@ const calUpd=()=>{const a=calAgo();return a?`<div class="mrow calupd"><small>行
 
 /* ---------- 開機 ---------- */
 (async()=>{try{
- const A=await import('./adapter.js?v258');LV.A=A;const q=new URLSearchParams(location.search),mf=q.get('mock');
+ const A=await import('./adapter.js?v259');LV.A=A;const q=new URLSearchParams(location.search),mf=q.get('mock');
  LV.forced=mf!==null&&mf!=='0';LV.nokey=!A.hasKey()&&!A.hasSession()&&!LV.forced;
  if(LV.nokey){loginShow();return}   // v60：沒金鑰也沒登入＝登入頁（示範資料改用 ?mock=1 或登入頁的「先看示範」）
  LV.api=await A.createAdapter();LV.mode=LV.api.mode;
@@ -2883,8 +2883,10 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')swCloseAll()});
 addEventListener('scroll',()=>{if(!SWD&&document.querySelector('.sw.open'))swCloseAll()},{passive:true,capture:true});
 
 /* ---------- 錢：目標只在大色卡；記帳只留一列入口 ---------- */
-function kmLedger2(){const all=E()?[]:DB.due.filter(d=>!d.paid),hand=all.filter(d=>!d.auto&&d.in<=7);
- return `${hand.length?`<section class="sec" id="secDue">${sh('tata','要你按的',`7 天內 ${hand.length} 筆`)}<div class="stack">${hand.map(d=>`<div class="card dr" data-card="${esc(d.id)}"><div class="meta">${chip(`${d.due} 截止・剩 ${d.in} 天`,d.in<=3)}<span class="lbl">要手動繳</span></div><div class="li"><div><h3>${esc(d.name)}</h3></div><span class="amt">${nt(d.amt)}</span></div>${payHTML('d_'+d.id)}</div>`).join('')}</div></section>`:''}
+function manualDueLabel(d){return d.in<0?'逾期 '+(-d.in)+' 天':d.in===0?'今天要繳':'剩 '+d.in+' 天'}
+function manualDue(days){return E()?[]:(DB.due||[]).filter(d=>!duePaid(d)&&!d.auto&&d.in<=days).sort((a,b)=>a.in-b.in)}
+function kmLedger2(){const hand=manualDue(7);
+ return `${hand.length?`<section class="sec" id="secDue">${sh('tata','要你按的',`待手動繳 ${hand.length} 筆`)}<div class="stack">${hand.map(d=>`<div class="card dr" data-card="${esc(d.id)}" data-manual-bill="${esc(d.id)}" tabindex="-1"><div class="meta">${chip(`${d.due} 截止・${manualDueLabel(d)}`,d.in<=3)}<span class="lbl">要手動繳</span></div><div class="li"><div><h3>${esc(d.name)}</h3></div><span class="amt">${nt(d.amt)}</span></div>${payHTML('d_'+d.id)}</div>`).join('')}</div></section>`:''}
  <section class="sec" id="secLedger"><div class="rows mztata"><div class="rowi"><a class="rowb" href="https://borrysu.github.io/kakeibo/" target="_blank" rel="noopener"><span class="tx"><b>打開塔塔記帳</b><small>記帳、帳單、訂閱在那裡</small></span><span class="rt"><span class="chev" aria-hidden="true">↗</span></span></a></div></div></section>`}
 zoneMoney=function(){if(!LV.mo)return mzHero()+kmLedger2();
  return mzHero()+`<div id="mz2">${mz2HTML()}</div>`+kmAssets()+kmBig()+mzIn()+mzOut()+kmLedger2()};
@@ -6243,16 +6245,25 @@ function coVisible(cards){try{const D=coDismissedSet(),open=new Set();ckCards().
    原本只有 hub_decision 決策卡進這一區；各視窗在卡片「卡點」寫「等你決定…」、步驟停在「你讀過決定」「供老大檢驗」，卻沒建決策卡，所以首頁看不到。
    這裡把它們接成同一區的卡（不另開新區）：看這張卡／我處理了（清掉卡點或把那步做完），處理後立刻消失。已有同案決策卡的不重複。 */
 const CW_BLK=/^(等你|等待你)|你(決定|拍板|檢驗|確認)|(供|待)老大(檢驗|確認|決定|拍板)/,CW_STEP=/^你(讀過|看|定|決定|拍板|選)|供老大檢驗|待老大|老大(檢驗|拍板|確認|定案)/;
+/* 合成提醒只讀專案內容，不是可以送出選項的決定單。 */
+function cwHome(){try{return E()?[]:(LV.cw||[])}catch(e){return []}}
+function cwLabel(d){return d.si>-1?'標這一步完成':d.noteWait?'暫時收起提醒':'清除卡點'}
+function cwTag(d){return d.si>-1?'步驟待完成':d.noteWait?'現況提醒':'卡點待解除'}
+/* 辨識整則提醒的版本，雲端記號不含原文；舊版只按長度留下的記號不可擋新版。 */
+function cwNoteKey(id,note){let h=2166136261;for(let i=0;i<note.length;i++)h=Math.imul(h^note.charCodeAt(i),16777619);
+ return id+'|v2|'+note.length+'|'+(h>>>0).toString(36)}
+const CWB=new Set();
+function cwAction(d,cls){return B(CWB.has(d.id)?'處理中…':cwLabel(d),'cwdone',d.id,cls,CWB.has(d.id)?' disabled aria-busy="true"':'')}
 function addCardWaits(){try{if(E()||!LV.items)return;DB.dec=(DB.dec||[]).filter(d=>d.kind!=='cardwait');LV.cw=[];const AN=(LV.hub&&LV.hub.answered)||[],have=d=>DB.dec.some(x=>x.proj===d||String(x.projFull||'').indexOf(d)>-1||String(x.q||'').indexOf(d)>-1)||!!d&&AN.some(x=>String(x.project||'').indexOf(d)>-1||String(x.question||'').indexOf(d)>-1);   /* spec v1（附錄 C1）：伺服器上同案已回的決定也算有紀錄，不再合成卡點卡，也就不會 cwAsk 重送 */
  (LV.items||[]).forEach(c=>{if(!c||['doing','delivered'].indexOf(c.status)<0)return;const nm=c.shortTitle||c.title;if(have(nm)||have(c.title))return;const seenN=(()=>{try{return JSON.parse(localStorage.getItem('zl_cwn')||'{}')}catch(e){return {}}})();
   const steps=c.progressSteps||[],si=steps.findIndex(s=>s&&['current','blocked'].indexOf(s.status)>-1&&CW_STEP.test(String(s.name||'').trim())),blk=String(c.progressBlocker||'').trim();
   if(si>-1){const s=steps[si];LV.cw.push({id:'cw:'+c.id+':s'+si,kind:'cardwait',cid:c.id,si,proj:nm,projFull:c.title,q:'等你：'+clip(s.name,60),detail:String(s.note||'').replace(/〔[^〕]*〕/g,'').trim().slice(0,160),by:c.progressUpdatedBy||'大器',origin:'卡片步驟',ago:LAGO(c.progressUpdatedAt),opts:[]});return}
-  const nt=String(c.progressNote||''),CW_NOTE=/待老大(確認|檢驗|決定)|等你(確認|決定|說)|等老大說/;
-  if(!(blk&&CW_BLK.test(blk))&&CW_NOTE.test(nt)&&!seenN['cw:'+c.id+':n|'+nt.slice(0,200).length]){const sent=nt.split(/[。；\n]/).find(x=>CW_NOTE.test(x))||nt;LV.cw.push({id:'cw:'+c.id+':n',kind:'cardwait',cid:c.id,si:-1,noteWait:1,proj:nm,projFull:c.title,q:'等你：'+clip(sent.trim(),70),detail:nt.slice(0,200),by:c.progressUpdatedBy||'大器',origin:'卡片現況',ago:LAGO(c.progressUpdatedAt),opts:[]});return}
+  const nt=String(c.progressNote||''),noteId='cw:'+c.id+':n',noteKey=cwNoteKey(noteId,nt),legacy=seenN[noteId+'|'+nt.slice(0,200).length],CW_NOTE=/待老大(確認|檢驗|決定)|等你(確認|決定|說)|等老大說/;
+  if(!(blk&&CW_BLK.test(blk))&&CW_NOTE.test(nt)&&!seenN[noteKey]&&!(legacy&&c.progressUpdatedAt&&legacy>=c.progressUpdatedAt)){const sent=nt.split(/[。；\n]/).find(x=>CW_NOTE.test(x))||nt;LV.cw.push({id:noteId,kind:'cardwait',cid:c.id,si:-1,noteWait:1,noteKey,proj:nm,projFull:c.title,q:'等你：'+clip(sent.trim(),70),detail:nt.slice(0,200),by:c.progressUpdatedBy||'大器',origin:'卡片現況',ago:LAGO(c.progressUpdatedAt),opts:[]});return}
   if(blk&&CW_BLK.test(blk))LV.cw.push({id:'cw:'+c.id+':b',kind:'cardwait',cid:c.id,si:-1,proj:nm,projFull:c.title,q:'等你：'+clip(blk.replace(/^等你決定[：:]?/,'決定：'),70),detail:String(c.progressNote||'').slice(0,160),by:c.progressUpdatedBy||'大器',origin:'卡片卡點',ago:LAGO(c.progressUpdatedAt),opts:[]})});(LV.cw||[]).forEach(cwAsk)}catch(e){}}
 {const _ad=applyData;applyData=function(){const r=_ad.apply(this,arguments);addCardWaits();return r}}
 {const _da=decActs;decActs=function(d){if(d.kind!=='cardwait')return _da(d);
- return `<div data-dec="${esc(d.id)}"><p class="note">來源：${esc(d.origin)}（${esc(d.by)}）。要你拍板的事寫在這張卡上，這裡幫你集中。</p><div class="btns">${B('看這張卡 ›','cwview',d.id,'pri big')}${B(d.si>-1?'這步我處理了':'我處理了，清掉卡點','cwdone',d.id,'ghost')}</div></div>`}}
+ return `<div data-dec="${esc(d.id)}"><p class="note">來源：${esc(d.origin)}（${esc(d.by)}）。</p><div class="btns">${B('看這張卡 ›','cwview',d.id,'pri big')}${cwAction(d,'ghost')}</div></div>`}}
 const CWQ=new Set();   /* v240（msg 1731）：同一輪重入擋住 */
 function cwAsk(d){try{if(!LV.api||!LV.api.autoReq||S.st!=='ok'||LV.mode!=='live'||!d||!d.cid)return;const k=d.cid+'|cardwait';if(CWQ.has(k))return;
  let o={};try{o=JSON.parse(localStorage.getItem('zl_cwask2')||'{}')}catch(e){}if(o[k]&&Date.now()-o[k]<30*60e3)return;   /* 本機 30 分內問過就不再送；真正的去重在資料庫 opp_autoreq_add */
@@ -6262,20 +6273,25 @@ function cwAsk(d){try{if(!LV.api||!LV.api.autoReq||S.st!=='ok'||LV.mode!=='live'
   .catch(()=>{}).then(()=>{CWQ.delete(k)})}catch(e){}}
 window.__zl=Object.assign(window.__zl||{},{cwAsk:d=>cwAsk(d)});   /* 測試用：驗自動請求去重 */
 ACT.cwview=id=>{const d=(LV.cw||[]).find(x=>x.id===id)||DB.dec.find(x=>x.id===id);if(!d)return;if(d.si>-1)S.open['pst:'+d.cid+':'+d.si]=1;if(DB.proj.some(p=>p.id===d.cid))ACT.page('proj:'+d.cid);else toast('這張卡不在案子清單裡')};
-ACT.cwdone=async id=>{const d=(LV.cw||[]).find(x=>x.id===id)||DB.dec.find(x=>x.id===id);if(!d||!LV.api||!LV.api.act){toast('離線中，連上再按');return}
+ACT.cwdone=async id=>{const d=(LV.cw||[]).find(x=>x.id===id);if(!d||!LV.api||!LV.api.act){toast('沒處理到，請更新後再試一次');return}
+ if(CWB.has(id))return;
+ CWB.add(id);render('keep');
  try{if(d.si>-1){const P=window.__pst,old=P&&P.stepsOf(d.cid);if(!old||!old[d.si]){toast('找不到那一步');return}const nw=old.map(s=>({...s}));nw[d.si].status='done';const n=nw.findIndex((s,k)=>k>d.si&&s.status==='pending');if(n>-1&&!nw.some(s=>s.status==='current'))nw[n].status='current';await P.saveSteps(d.cid,nw,old,'這步標成做完了')}
-  else if(d.noteWait){try{zlMarkUp('cw_seen',d.id+'|'+d.detail.length,Date.now())}catch(e){}try{const o=JSON.parse(localStorage.getItem('zl_cwn')||'{}');o[d.id+'|'+d.detail.length]=Date.now();localStorage.setItem('zl_cwn',JSON.stringify(o))}catch(e){}paint('keep');toast('這件先收起來了（卡上現況更新後會再出現）')}
+  else if(d.noteWait){const o=JSON.parse(localStorage.getItem('zl_cwn')||'{}')||{},key=d.noteKey,at=Date.now();
+   if(!key)throw new Error('找不到這則提醒');
+   o[key]=at;localStorage.setItem('zl_cwn',JSON.stringify(o));zlMarkUp('cw_seen',key,at);
+   paint('keep');toast('提醒已收起，案子進度沒變')}
   else{const c=(LV.items||[]).find(x=>x.id===d.cid),old=String((c&&c.progressBlocker)||'');await LV.api.act(d.cid,'blocker',{text:''});await reload();paint('keep');toast('清掉卡點了',async()=>{try{await LV.api.act(d.cid,'blocker',{text:old});await reload();paint('keep');toast('還原了')}catch(e){toast('沒還原：'+LERR(e))}})}}
- catch(e){toast('沒處理到：'+LERR(e))}};
+ catch(e){toast('沒處理到：'+LERR(e)+'，請再試一次')}finally{CWB.delete(id);render('keep')}};
 WRITE.push('cwdone');
 
 /* ---------- v220（2026-11-26）：案子房間各分類底下，每張卡顯示「要你看」 ----------
    同一筆資料（首頁「要你決定」的卡片等待、決策卡、新進度待檢閱），只多一個入口：在案子清單每張卡底下列出，點進去回那張卡，標已看／已處理後兩處一起消失。 */
-function cardPending(p){const out=[],nm=p.short||p.title;(LV.cw||[]).forEach(d=>{if(d.cid===p.id)out.push({l:d.q.replace(/^等你：/,''),act:'cwview',id:d.id,ok:'cwdone',tag:'等內容整理'})});(DB.dec||[]).forEach(d=>{if(false){}
+function cardPending(p){const out=[],nm=p.short||p.title;(LV.cw||[]).forEach(d=>{if(d.cid===p.id)out.push({l:d.q.replace(/^等你：/,''),act:'cwview',id:d.id,wait:d,tag:cwTag(d)})});(DB.dec||[]).forEach(d=>{if(false){}
   else if(d.kind!=='cardwait'&&(d.proj===nm||d.proj===p.title||(d.projFull&&d.projFull===p.title)))out.push({l:d.q,act:'sheet',id:'dec:'+d.id,tag:'決策卡'})});
  try{rvItems().filter(x=>x.id===p.id).forEach(x=>out.push({l:x.step.replace(/^[\s·]+/,'')+'：'+clip(String(x.res).replace(/\s+/g,' '),50),act:'rvopen',id:x.k,tag:x.st==='blocked'?'卡住，等你看':'做完，等你檢閱'}))}catch(e){}return out}
 {const _pc=projCard;projCard=function(p){let h=_pc(p);const L=cardPending(p);if(!L.length)return h;
- const box=`<div class="cwl" role="group" aria-label="這張卡有事等你">${L.slice(0,3).map(x=>`<div class="cwi"><button type="button" class="cwb" data-act="${x.act}" data-id="${esc(x.id)}"><span class="cwt">${esc(x.tag)}</span>${esc(clip(x.l,56))} ›</button>${x.ok?`<button type="button" class="cwok" data-act="${x.ok}" data-id="${esc(x.id)}" aria-label="我處理了">✓</button>`:''}</div>`).join('')}${L.length>3?`<p class="note">還有 ${L.length-3} 件</p>`:''}</div>`;
+ const box=`<div class="cwl" role="group" aria-label="這張卡有事等你">${L.slice(0,3).map(x=>`<div class="cwi${x.wait?' cwi-wait':''}"><button type="button" class="cwb" data-act="${x.act}" data-id="${esc(x.id)}"><span class="cwt">${esc(x.tag)}</span>${esc(clip(x.l,56))} ›</button>${x.wait?cwAction(x.wait,'cwok'):''}</div>`).join('')}${L.length>3?`<p class="note">還有 ${L.length-3} 件</p>`:''}</div>`;
  const i=h.lastIndexOf('</article>');return i>-1?h.slice(0,i)+box+h.slice(i):h+box}}
 
 /* ---------- v220（2026-11-26，老大：決定卡密密麻麻、連結點不開）：決定卡面改版 ----------
@@ -6284,13 +6300,19 @@ function cleanTxt(t){return String(t||'').replace(/(?:~|\/Users)\/[^\s，。；�
 function decFmt(t){const L=cleanTxt(t).split(/\n+/).map(x=>x.trim()).filter(Boolean);if(!L.length)return '';let h='',ul=false;L.forEach(x=>{const m=/^(?:\d+[.、)）]|[-•・])\s*(.*)$/.exec(x);if(m){if(!ul){h+='<ol class="dcl">';ul=true}h+=`<li>${esc(m[1])}</li>`}else{if(ul){h+='</ol>';ul=false}h+=`<p>${esc(x)}</p>`}});if(ul)h+='</ol>';return h}
 function decWhy(d){const f=cleanTxt(d.detail||'').split(/[。\n]/).map(x=>x.trim()).find(x=>x.length>3);return f?clip(f,44):(d.kind==='cardwait'?`${d.by||'大器'}在卡上標了等你`:`${d.by||'大器'}問・${d.ago||''}`)}
 function decFace(d){const q=clip(cleanTxt(d.ask||d.q).replace(/^神將皇后[:：]|^等你[:：]/,function(m){return m}),26)||clip(cleanTxt(d.q),26);
- if(d.kind==='cardwait')return {q:clip(cleanTxt(d.q.replace(/^等你：/,'')).replace(/^[｜|\s：:]+/,''),26),why:decWhy(d),rec:null,btns:`${B('看這張卡 ›','cwview',d.id,'pri big')}${B(d.si>-1?'這步我處理了':'我處理了','cwdone',d.id,'ghost')}`,more:''};
+ if(d.kind==='cardwait'){
+  const title=cleanTxt(d.q.replace(/^等你：/,'')).replace(/^[｜|\s：:]+/,''),context=cleanTxt(d.detail||'').split(/[。；\n]/).map(s=>s.trim()).find(s=>s.length>3&&!title.startsWith(s));
+  const why=context?clip(context,44):(d.noteWait?'收起提醒不會改案子進度。':d.si>-1?'完成後會更新這個案子的步驟。':'清除的是卡點，不是完成這一步。');
+  return {q:clip(title,26),why,rec:null,btns:`${B('看這張卡 ›','cwview',d.id,'pri big')}${cwAction(d,'ghost')}`,more:''};
+ }
  if(d.kind==='talk')return {q,why:decWhy(d),rec:null,btns:decActs(d),more:''};
  const opts=d.opts||[];if(!opts.length&&!String(d.detail||'').trim())return {q,why:decWhy(d),rec:null,btns:'<p class="note dcwait">內容整理中，整理好會出現按鈕。</p>',more:'',wait:1};
  const rec=opts.find(o=>o.rec)||opts[0],rest=opts.filter(o=>o!==rec),show=rest.slice(0,2),more=rest.slice(2);
  const btns=rec?`<div class="btns dcb"><button class="btn pri big" data-act="pick" data-id="${esc(d.id)}" data-k="${esc(rec.k)}"><span>${esc(rec.label)}</span><small>建議</small></button>${show.map(o=>`<button class="btn big" data-act="pick" data-id="${esc(d.id)}" data-k="${esc(o.k)}"><span>${esc(o.label)}</span></button>`).join('')}</div>`:'';
  return {q,why:decWhy(d),rec,btns,more:more.length?`<div class="btns">${more.map(o=>`<button class="btn" data-act="pick" data-id="${esc(d.id)}" data-k="${esc(o.k)}">${esc(o.label)}</button>`).join('')}</div>`:'',alt:true}}
-function decCardX(d,slide){const f=decFace(d),det=decFmt(d.detail),open=!!S.open['dcd:'+d.id],alt=f.alt&&(S.more[d.id]?`<label class="f">寫別的做法<textarea rows="2" placeholder="例：先給我聽兩版再說"></textarea></label>${S.err===d.id?'<p class="err" role="alert">▲ 先寫一句你要的做法，再交給大器。</p>':''}<div class="btns">${B('照我寫的做','pickalt',d.id)}</div>`:`<div class="btns dcab">${B('其他做法・自己寫','more',d.id,'dcalt',' aria-expanded="false"')}</div>`);
+function decCardX(d,slide){const f=decFace(d);
+ if(d.kind==='cardwait'&&slide)return `<div class="dslide dcx" data-card="${esc(d.id)}"><div class="bandtop"><span class="lbl who">${bm('daqi','thinking')}<span class="dproj">${esc(d.proj)}</span></span><span class="lbl">${esc(cwTag(d))}</span></div><h3 class="dcq">${esc(f.q)}</h3><p class="dcw">${esc(f.why)}</p>${f.btns}</div>`;
+ const det=decFmt(d.detail),open=!!S.open['dcd:'+d.id],alt=f.alt&&(S.more[d.id]?`<label class="f">寫別的做法<textarea rows="2" placeholder="例：先給我聽兩版再說"></textarea></label>${S.err===d.id?'<p class="err" role="alert">▲ 先寫一句你要的做法，再交給大器。</p>':''}<div class="btns">${B('照我寫的做','pickalt',d.id)}</div>`:`<div class="btns dcab">${B('其他做法・自己寫','more',d.id,'dcalt',' aria-expanded="false"')}</div>`);
  return `${slide?`<div class="dslide dcx" data-card="${esc(d.id)}">${mineB('dec:'+d.id,'這件拍板')}<div class="bandtop"><span class="lbl who">${aiF('daqi','dec:'+d.id)}<span class="dproj">${esc(d.proj)}</span></span><span class="lbl">${esc(d.ago||'')}</span></div>`:`<article class="card dcx" data-card="${esc(d.id)}"><div class="meta">${bm('daqi','thinking','sm')}${chip(d.proj)}<span class="lbl">${esc(d.by||'大器')}問・${esc(d.ago||'')}</span></div>`}<h3 class="dcq">${esc(f.q)}</h3><p class="dcw">${esc(f.why)}</p>${f.rec&&f.rec.label?`<p class="dcr"><b>建議</b>：${esc(clip(cleanTxt(f.rec.label),40))}${f.rec.note?'（'+esc(clip(cleanTxt(f.rec.note),30))+'）':''}</p>`:''}${(()=>{try{const L=typeof pcBtns==='function'?pcBtns([d.detail,d.link].join('\n'),'',null).filter(a=>/href="https?:/.test(a)).slice(0,5):[];return L.length?`<div class="pc-tools dsl" aria-label="可以直接打開">${L.join('')}</div>`:''}catch(e){return ''}})()}${f.btns}`   /* v229（msg 1580）：要聽要看的連結直接放卡面，在按鈕上面 */
   +(det||f.more||alt?`<button type="button" class="dcdb" data-act="open" data-id="${esc('dcd:'+d.id)}" aria-expanded="${open}">${open?'收起細節':'看細節'} ${open?'⌃':'⌄'}</button>${open?`<div class="dcd">${det||''}${f.more||''}${alt||''}</div>`:''}`:'')
   +(slide?`${aifs([dinB('dec:'+d.id)])}</div>`:`</article>`)}
@@ -6377,20 +6399,33 @@ let zlMarksTry=0;
 {const _ad2=applyData;applyData=function(){const r=_ad2.apply(this,arguments);if(zlMarksTry<3)setTimeout(zlMarksPull,0);return r}}
 window.__zl=Object.assign(window.__zl||{},{marksPull:()=>{zlMarksPulled=false;zlMarksPull()}});
 
+function exactDecisionProject(name){
+ const n=String(name||'').trim();if(!n)return null;
+ const list=DB.proj||[],matches=(field,value)=>list.filter(p=>String(p[field]||'').trim()===value);
+ const full=matches('title',n);if(full.length)return full.length===1?full[0]:null;
+ const short=matches('short',n);return short.length===1?short[0]:null;
+}
+function goDecisionProject(p,id){
+ closeThen(()=>{
+  ACT.tab('proj');
+  setTimeout(()=>{const e=p&&document.querySelector(`#view [data-card="${CSS.escape(p.id)}"]`);
+   if(e){e.scrollIntoView({block:'center',behavior:RM?'auto':'smooth'});e.classList.add('zlhit');setTimeout(()=>e.classList.remove('zlhit'),1600)}
+   else if(p)ACT.page('proj:'+p.id);
+   else{
+    const other=id&&document.querySelector(`#secDecF2 [data-card="${CSS.escape(id)}"]`);
+    if(other)other.scrollIntoView({block:'center',behavior:RM?'auto':'smooth'});
+    else toast('這件還沒有對應案子，稍後可看拍板後續。');
+   }
+  },60);
+ });
+}
+
 /* spec v1（2026-11-30 老大 14 件定案：d02 d03 d04 d05 d12 d13＋原則 14／15、硬規則 7）
    放在主程式最後，只包既有函式，不改資料庫。退回：刪掉這一整段與 index.html 的 css/spec_v1.css 即可。 */
 {
 const CAP=300;   /* d12：動畫最長 300ms */
 
 /* ---------- 共用：決定卡對到哪個案子 ---------- */
-function projOf(name){name=String(name||'').trim();if(!name||!DB||!DB.proj)return null;
- return DB.proj.find(p=>p.short===name||p.title===name)||DB.proj.find(p=>p.title&&(p.title.indexOf(name)>-1||name.indexOf(p.short||p.title)>-1))||null}
-function goProj(name){const p=projOf(name);
- if(S.page||S.sheet){S.page=null;S.sheet=null}
- ACT.tab('proj');
- setTimeout(()=>{const e=p&&document.querySelector(`#view [data-card="${CSS.escape(p.id)}"]`);if(!e){if(p)ACT.page('proj:'+p.id);return}
-  e.scrollIntoView({block:'center',behavior:RM?'auto':'smooth'});e.classList.add('zlhit');setTimeout(()=>e.classList.remove('zlhit'),1600)},60)}
-
 /* ---------- d02＋原則 15：決定卡單選，按下就送；卡內換狀態、10 秒內可收回、給去處 ---------- */
 const ZA={};   /* id → {st:'busy'|'ok'|'err'|'undo', lab, d, idx, at} */
 const lablOf=(d,k)=>{const o=(d.opts||[]).find(x=>x.k===k);return k==='_done'?'我已經弄好了':k==='_alt'?'照你寫的做':(o?o.label:'')};
@@ -6409,15 +6444,15 @@ ACT.pick=function(id,el){const d=(DB.dec||[]).find(x=>x.id===id);if(!d)return;co
 ACT.zlundo=async function(id){const z=ZA[id];if(!z||z.st!=='ok')return;z.st='undo';z.at=0;repaint();
  try{await LV.api.hubAnswer(id,null);delete ZA[id];z.d.done=false;toast('已放回等你決定');await loadHub();repaint()}
  catch(e){z.st='ok';z.at=Date.now();repaint();toast('沒收回：'+LERR(e))}};
-ACT.zlgoto=function(id){const z=ZA[id];goProj(z?z.d.proj:'')};
+ACT.zlgoto=function(id){const z=ZA[id];if(z)goDecisionProject(exactDecisionProject(z.d.projFull||z.d.proj),id)};
 {const _ad=applyData;applyData=function(){const r=_ad.apply(this,arguments);   /* 答完 10 秒內，伺服器已把它移出 open，卡要留在原位顯示「已回」 */
  try{Object.keys(ZA).forEach(id=>{const z=ZA[id];if(!(DB.dec||[]).some(x=>x.id===id)){z.d.done=false;DB.dec.splice(Math.min(z.idx,DB.dec.length),0,z.d)}})}catch(e){}return r}}
-function ansHTML(d,z){const p=projOf(d.proj),nm=p?(p.short||p.title):(d.proj||'');
+function ansHTML(d,z){const p=exactDecisionProject(d.projFull||d.proj),nm=p?(p.short||p.title):'';
  const st=z.st==='undo'?'收回中':'已回';
  return `<div class="dslide dcx zlans" data-card="${esc(d.id)}" aria-live="polite"><div class="bandtop"><span class="zlst zlok">${st}</span><span class="lbl"><span class="dproj">${esc(d.proj||'')}</span></span></div>`
   +`<h3 class="dcq">${esc(clip(cleanTxt(d.ask||d.q||''),26))}</h3>`
   +`<div class="zlrow"><span>已回：<b>${esc(z.lab||'')}</b></span><button type="button" class="zlbtn" data-act="zlundo" data-id="${esc(d.id)}"${z.st==='undo'?' disabled':''}>收回答案</button></div>`
-  +`<div class="zlrow goto"><span>之後在：${nm?`案子 › <b>${esc(nm)}</b>`:'案子頁'}</span><button type="button" class="zlbtn" data-act="zlgoto" data-id="${esc(d.id)}">去看 ›</button></div></div>`}
+  +`<div class="zlrow goto"><span>之後在：${nm?`案子 › <b>${esc(nm)}</b>` :'拍板後續・沒對到案子'}</span><button type="button" class="zlbtn" data-act="zlgoto" data-id="${esc(d.id)}">去看 ›</button></div></div>`}
 {const _s=decSlide;decSlide=function(d,n){const z=ZA[d.id];if(!z)return _s(d,n);
  if(z.st==='ok'||z.st==='undo')return {id:d.id,name:d.proj,html:ansHTML(d,z)};
  const r=_s(d,n);let h=r.html;
@@ -6430,7 +6465,7 @@ function ansHTML(d,z){const p=projOf(d.proj),nm=p?(p.short||p.title):(d.proj||''
 const FU=()=>{try{return decFollow()}catch(e){return []}};
 const fuLine=d=>{const j=decJob(d.id)||{},s=(JST[j.status]||['進行中'])[0],who=j.agent||'大器',lab=d.answerLabel||d.answerNote||'已回';
  return `<button type="button" class="zlfu" data-act="sheet" data-id="hdecf:${esc(d.id)}"><span class="zlst${j.status==='done'?' zlok':''}">已回</span><span class="zlfut">${esc(clip(lab,10))}・${esc(who)}${j.status==='done'?'做完了':/^(waiting_you|waiting_mac|failed)$/.test(j.status)?'・'+s:'在做'}</span><span aria-hidden="true">›</span></button>`};
-{const _pc=projCard;projCard=function(p){let h=_pc(p);try{const L=FU().filter(d=>{const q=projOf(d.project);return q&&q.id===p.id});if(!L.length)return h;
+{const _pc=projCard;projCard=function(p){let h=_pc(p);try{const L=FU().filter(d=>{const q=exactDecisionProject(d.project);return q&&q.id===p.id});if(!L.length)return h;
  const box=`<div class="zlfus" aria-label="拍板後續">${L.slice(0,3).map(fuLine).join('')}</div>`,i=h.lastIndexOf('</article>');return i>-1?h.slice(0,i)+box+h.slice(i):h+box}catch(e){return h}}}
 
 /* ---------- d03／d04：首頁順序；原則 14：要你做每列都有入口 ---------- */
@@ -6446,7 +6481,7 @@ function homeFix(h){const t=document.createElement('template');t.innerHTML=h;con
   if(rt)rt.appendChild(b);else{const s=document.createElement('span');s.className='rt';s.appendChild(b);(row.querySelector('.rowb')||row).appendChild(s)}});
  R.querySelectorAll('.wall *').forEach(e=>{if(e.children.length===0&&e.textContent.trim()==='點進去才讀'){const tile=e.closest('[data-id],[data-act]');const z=tile?String(tile.dataset.id||''):'';e.textContent=/life/.test(z)?'看今天的生活 ›':'看帳戶與固定支出 ›'}});
  return t.innerHTML}
-function unmatchedFU(){const L=FU().filter(d=>!projOf(d.project));if(!L.length)return '';
+function unmatchedFU(){const L=FU().filter(d=>!exactDecisionProject(d.project));if(!L.length)return '';
  return `<section class="sec" id="secDecF2">${sh('','拍板後續・沒對到案子',L.length+' 件')}<div class="rows">${L.slice(0,6).map(d=>`<div class="rowi" data-card="${esc(d.id)}"><div class="rowb">${fuLine(d).replace('class="zlfu"','class="zlfu wide"').replace('<span class="zlfut">',`<span class="zlfut"><b>${esc(clip(d.question,24))}</b> `)}</div></div>`).join('')}</div></section>`}
 {const _v=viewHTML;viewHTML=function(){let h=_v.apply(this,arguments);if(S.page||S.st!=='ok')return h;
  try{if(S.tab==='today'||S.tab==='daqi')h=homeFix(h);else if(S.tab==='proj'){const u=unmatchedFU();if(u)h+=u}}catch(e){}return h}}
@@ -6520,7 +6555,8 @@ repaint();
   if(flip)render('keep');if(!live){clearInterval(akT);akT=0}},1000)}
  async function akSend(k,r){const s=AK[k]||{},[t,id]=akSplit(k);if(s.st==='busy')return;
   const to=r==='give'?AKB[s.to||akPri(t,id)]:null,note=(r==='back'||r==='give')?String(s.why||'').trim().slice(0,80)||null:null,face=akFace(t,id),bk=r==='back'?akBackTo(id):'';
-  const pn=t==='job'?(akJob(id)||{}).project:(akDecM(id)||{}).proj,P=akProj(pn),j=t==='job'?akJob(id):null;
+  const j=t==='job'?akJob(id):null,d=t==='dec'?akDecM(id):null;
+  const P=t==='job'?akProj((j||{}).project):exactDecisionProject(d&&(d.projFull||d.proj));
   AK[k]={st:'busy',why:s.why,to:s.to};render('keep');
   try{const res=await LV.api.askReply(t,id,r,to,note);
    AK[k]={st:'sent',r,t,rid:res&&res.reply_id,at:Date.now(),until:res&&res.snooze_until,to:to||bk||(res&&res.where)||'',face,pid:P&&P.id,pname:P&&(P.short||P.title),
@@ -6534,7 +6570,9 @@ repaint();
  // 去看：跳到案子頁，捲到那張卡並閃一下；沒有案名就到首頁「正在跑」
  const akFlash=el=>{if(!el)return false;el.scrollIntoView({block:'center',behavior:RM?'auto':'smooth'});el.classList.remove('akflash');void el.offsetWidth;el.classList.add('akflash');setTimeout(()=>el.classList.remove('akflash'),1800);return true};
  function akSeek(fn,n){let i=0;const go=()=>{if(akFlash(fn())||++i>n)return;setTimeout(go,100)};setTimeout(go,120)}
- function akGo(s){if(S.sheet)back();
+ function akGo(s){
+  if(s.pid&&s.t==='dec')return goDecisionProject((DB.proj||[]).find(p=>p.id===s.pid));
+  if(S.sheet)back();
   if(s.r==='later')return ACT.sheet('aklater');
   if(s.pid){ACT.tab('proj');return akSeek(()=>document.querySelector(`#view [data-card="${CSS.escape(s.pid)}"]`),25)}
   if(s.r==='done'&&s.t==='job'&&s.job)return akSec(/最近做完/,s.job.id);
@@ -6648,20 +6686,35 @@ function roomMust(z){const a=[];
  ydJobs().forEach(j=>{if(roomOf(j.project)===z)a.push({k:.5,t:ydFace(j),tag:'等你動手',s:(j.project?j.project+'・':'')+LAGO(j.updatedAt),act:'sheet',id:'youdo:'+j.id})});
  if(z==='proj')projs().forEach(p=>{projMeta(p);if((p.g==='doing'||p.g==='need')&&!p.dwait&&p.dsrc==='欄位'&&p.dn<=3)a.push({k:p.dn,bad:p.dn<0,t:p.short||p.title,tag:p.dn<0?`逾期 ${-p.dn} 天`:p.dn===0?'今天要交':`剩 ${p.dn} 天`,s:p.ask&&p.ask!==(p.short||p.title)?p.ask:p.next,act:'page',id:'proj:'+p.id})});
  if(z==='opp')opps('all').forEach(o=>{if(!o.exp&&o.days>=0&&o.days<=3)a.push({k:o.days,t:o.title,tag:o.due,s:o.amt,act:'sheet',id:'opp:'+o.id})});
- if(z==='money'&&LV.mo)(DB.due||[]).forEach(d=>{if(!d.paid&&!d.auto&&d.in<=3)a.push({k:d.in,bad:d.in<0,t:d.name,tag:d.in<0?`逾期 ${-d.in} 天`:d.in===0?'今天要繳':`剩 ${d.in} 天`,s:`${nt(d.amt)}・${d.due} 截止`,act:'jump',id:'secDue'})});
+ if(z==='money'&&LV.mo)manualDue(3).forEach(d=>a.push({k:d.in,bad:d.in<0,t:d.name,tag:manualDueLabel(d),s:`${nt(d.amt)}・${d.due} 截止`,act:'billfocus',id:d.id}));
  if(z==='life')over().forEach(r=>a.push({k:r.cyc-r.ago,t:r.name,tag:r.ago>r.cyc?`超過 ${r.ago-r.cyc} 天`:'今天該做',s:`每 ${r.cyc} 天一次`,act:'mustlife',id:r.id}));
  return a.sort((x,y)=>x.k-y.k)}
+// 只帶你到原帳單，不授權付款；鍵盤與讀屏也從該列開始。
+ACT.billfocus=id=>{const row=document.querySelector(`#secDue [data-manual-bill="${CSS.escape(id)}"]`);if(!row){toast('這筆帳單已不在待繳清單');return}
+ row.focus({preventScroll:true});row.scrollIntoView({block:'center',behavior:RM?'auto':'smooth'})};
 ACT.mustlife=id=>{ACT.lifesub('rout');setTimeout(()=>{const r=document.querySelector(`#view [data-card="${CSS.escape(id)}"]`);if(!r)return;for(let d=r.closest('details');d;d=d.parentElement&&d.parentElement.closest('details'))d.open=true;
  r.scrollIntoView({block:'center',behavior:RM?'auto':'smooth'});r.classList.add('flashpick');setTimeout(()=>r.classList.remove('flashpick'),1800)},350)};
 function mustSlide(a){const m=a[0];
  return {id:'must',name:'必須處理',html:`<p class="cvttl">${esc(clip(cleanTxt(m.t),40))}</p>
  <p class="cvline"><span class="cvst${m.bad?' bad':''}">${m.bad?'▲ ':''}${esc(m.tag)}</span>${m.s?`<span class="cvnx">${esc(clip(cleanTxt(m.s),48))}</span>`:''}</p>
  <p class="mzcmp cvact"><button type="button" class="cvgo" data-act="${m.act}" data-id="${esc(m.id)}">去處理 ›</button>${a.length>1?`<span class="cvmo">另外還有 ${a.length-1} 件</span>`:''}</p>`}}
-function waitSlide(a){
- return {id:'wait',name:'等你拍板',html:`<p class="mzhl cvhl">等你拍板 ${a.length} 件</p><div class="cvgl">${a.slice(0,2).map(d=>{const cw=d.kind==='cardwait';
-  return `<button type="button" class="cvgr" data-act="${cw?'cwview':'sheet'}" data-id="${esc(cw?d.id:'dec:'+d.id)}"><span class="cvgt"><b>${esc(decFace(d).q)}</b><span aria-hidden="true">›</span></span><small>${esc(d.proj)}</small></button>`}).join('')}</div>${a.length>2?`<p class="mzcmp cvact"><span></span><button type="button" class="more cvall" data-act="tab" data-id="today">全部 ${a.length} 件在首頁 ›</button></p>`:''}`}}
+const CVROOMNAME={proj:'案子',opp:'機會',money:'錢',life:'生活'};
+function roomDecisions(z){return decs().filter(d=>roomOf(d.projFull||d.proj)===z)}
+function roomDecisionRow(d,inSheet){
+ const cw=d.kind==='cardwait',act=cw?'cwview':inSheet?'cvwaitdetail':'sheet',id=cw?d.id:inSheet?d.id:'dec:'+d.id;
+ return `<button type="button" class="cvgr" data-act="${act}" data-id="${esc(id)}"><span class="cvgt"><b>${esc(decFace(d).q)}</b><span aria-hidden="true">›</span></span><small>${esc(d.proj)}</small></button>`;
+}
+function waitSlide(z,a){
+ return {id:'wait',name:'等你拍板',html:`<p class="mzhl cvhl">等你拍板 ${a.length} 件</p><div class="cvgl">${a.slice(0,2).map(d=>roomDecisionRow(d,false)).join('')}</div>${a.length>2?`<p class="mzcmp cvact"><span></span><button type="button" class="more cvall" data-act="sheet" data-id="cvwait:${z}">看這間的 ${a.length} 件 ›</button></p>`:''}`};
+}
+ACT.cvwaitdetail=id=>{if(decs().some(d=>d.id===id))go({sheet:'dec:'+id},'keep');else toast('這件已不在待拍板清單')};
+{const _s=sheetHTML;sheetHTML=function(){
+ const [t,z]=(S.sheet||'').split(':');if(t!=='cvwait'||!Object.hasOwn(CVROOMNAME,z))return _s();
+ const a=roomDecisions(z);
+ return shHead(CVROOMNAME[z]+'・等你拍板')+(a.length?`<p class="note">這間房還有 ${a.length} 件待拍板。</p><div class="cvgl">${a.map(d=>roomDecisionRow(d,true)).join('')}</div>`:'<p class="note">這間房目前沒有待拍板的事。</p>');
+}}
 function roomLead(z){if(E()||(S.st!=='ok'&&S.st!=='offline'))return [];const out=[];
- try{const m=roomMust(z);if(m.length)out.push(mustSlide(m));const w=decs().filter(d=>roomOf(d.projFull||d.proj)===z);if(w.length)out.push(waitSlide(w))}catch(e){console.warn('roomLead',e)}return out}
+ try{const m=roomMust(z);if(m.length)out.push(mustSlide(m));const w=roomDecisions(z);if(w.length)out.push(waitSlide(z,w))}catch(e){console.warn('roomLead',e)}return out}
 {const _g=goalSlides;goalSlides=function(z){return roomLead(z).concat(_g(z))}}
 {const _c=cvHTML;cvHTML=function(z,sl,label,on){if(!CVROOM[z])return _c(z,sl,label,on);
  if(z==='money')sl=roomLead(z).concat(sl);
@@ -6671,5 +6724,30 @@ function roomLead(z){if(E()||(S.st!=='ok'&&S.st!=='offline'))return [];const out
  return cvPager(_c(z,sl,label,(i,p)=>{cvCnt(z);on&&on(i,p)}),z,sl.length)}}
 {const _go=cvGo;cvGo=function(z){CVT[z]=1;return _go.apply(this,arguments)}}
 if(window.__zl)Object.assign(window.__zl,{roomOf,roomMust});
+
+/* v259 候選｜回饋帳 12/01：首頁一個「現在到哪」，沿用原始工作與任務卡。 */
+const progressJobs=()=>jobs().filter(j=>!(j.raw&&j.raw.status==='snoozed'));
+function progressDoor(){
+ if(!['ok','offline','empty'].includes(S.st))return '';
+ const j=progressJobs().length,t=E()?0:DB.todo.length;
+ const hint=S.st==='offline'?'離線，只能看上次讀到的進度':j||t?'追蹤中 '+j+' 件 · 任務 '+t+' 件':'看工作、任務與最近做完';
+ return `<div class="progress-door"><button type="button" data-act="sheet" data-id="progress-home"><span><b>現在到哪</b><small>${esc(hint)}</small></span><span aria-hidden="true">›</span></button></div>`;
+}
+{const h=homeL1;homeL1=function(){return progressDoor()+h.apply(this,arguments)}}
+{const h=homeL2;homeL2=function(){return progressDoor()+h.apply(this,arguments)}}
+{const h=homeL3;homeL3=function(){return progressDoor()+h.apply(this,arguments)}}
+{const a=ACT.sheet;ACT.sheet=function(id){
+ if(S.sheet==='progress-home'&&/^(hjob:|cview:todo:|hevt:)/.test(id))return go({sheet:id},'keep');
+ return a.apply(this,arguments);
+}}
+{const h=sheetHTML;sheetHTML=function(){
+ if(S.sheet!=='progress-home')return h.apply(this,arguments);
+ const t=E()?[]:DB.todo,j=progressJobs();
+ const active=j.length?'<div class="rows">'+j.map(x=>`<div class="rowi"><button type="button" class="rowb" data-act="sheet" data-id="hjob:${esc(x.id)}"><span class="tx"><b>${esc(x.title)}</b><small>${esc(brief(x.raw&&x.raw.project,x.ago))}</small></span><span class="rt">${chip(x.st,x.wait)}</span></button></div>`).join('')+'</div>':'<p class="note">目前沒有追蹤中的工作。</p>';
+ return shHead('現在到哪')+(S.st==='offline'?'<p class="note" role="status">離線，以下是上次讀到的進度。</p>':'')+
+  `<section class="sec" aria-label="追蹤中的工作">${sh('','追蹤中的工作',j.length+' 件')}${active}</section>`+
+  `<section class="sec" aria-label="還沒結案的任務">${sh('','還沒結案的任務',t.length+' 件')}${t.length?'<div class="rows">'+jiaoRows()+'</div>':'<p class="note">目前沒有待辦或執行中的任務。</p>'}</section>`+
+  `<section class="sec" aria-label="最近做完">${sh('','最近做完','',moreB('看全部','page','events'))}${evtList(3)}</section>`;
+}}
 
 })();

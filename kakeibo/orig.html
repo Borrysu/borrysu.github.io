@@ -1272,6 +1272,7 @@ html:not([data-kkh="B"]):not([data-kkh="D"]) body,html:not([data-kkh="B"]):not([
 html.kk-clamp:not([data-kkh="B"]):not([data-kkh="D"]) body,html.kk-clamp:not([data-kkh="B"]):not([data-kkh="D"]) #shell{bottom:auto;height:var(--kk-shell-px)}
 #top h1{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 
+.kk-history{min-width:0;padding:6px 12px;color:var(--muted)}.kk-history svg{display:block;width:100%;max-height:132px}.kk-history-axis{display:flex;justify-content:space-between;padding:0 8px;font-variant-numeric:tabular-nums}.kk-history-note{font-size:13px;line-height:1.5;margin:8px 0;color:var(--muted)}
 </style>
 <script>/* v34.8 外殼高度模式，先套再畫；預設 C，換新鍵 kk_hmode2，v34.7 留下的 kk_hmode 不再讀 */try{var m=localStorage.getItem('kk_hmode2');if(m==='B'||m==='D')document.documentElement.setAttribute('data-kkh',m)}catch(e){}</script>
 <style>html,body{touch-action:pan-x pan-y}</style>
@@ -2612,18 +2613,51 @@ window.addEventListener('popstate', function () { if (DET.length && !anySheet())
 function dsum(k, v, m, cls) { return '<div class="card dsum"><div class="dk">' + k + '</div><div class="dv num ' + (cls || '') + '">' + v + '</div>' + (m ? '<div class="dm">' + m + '</div>' : '') + '</div>'; }
 function rowA(a) { return '<button type="button" class="cardrow" data-dacct="' + a.id + '">' + ico(esc(a.icon || KIND_E[a.kind] || '🏦'), 'var(--accent2)') + '<div style="flex:1;min-width:0"><div class="t1">' + esc(a.name) + '</div><div class="t2">' + kindName(a.kind) + '</div></div><div class="amt num' + (Number(a.computed_balance) < 0 ? ' neg' : '') + '">' + (a.computed_balance == null ? '<span class="tg o">待對帳</span>' : sg(a.computed_balance)) + '</div></button>'; }
 function txList(l, title) { DLIST = l; return '<div class="gh"><span><b>' + (title || '交易') + '</b>' + l.length + ' 筆</span></div>' + (l.length ? '<div class="rows">' + l.map(function (t) { return txRow(t, 'data-did'); }).join('') + '</div>' : '<div class="card">' + emptyBox('🗒️', '沒有紀錄', '') + '</div>'); }
-/* 帳戶餘額走勢（最近 3 期）：從現在的餘額一天一天往回推；本期以前的日子用固定種子的示意波動 */
-function balSeries(a) {
-  var days = [], k = '2026-09-10'; while (k <= TODAY) { days.push(k); k = addDays(k, 1); }
-  var eff = {}; TXALL.forEach(function (t) { if (!posted(t)) return; var m = Number(t.amount), d = dayKey(t.occurred_at), v = 0; if (t.type === 'transfer') v = (t.account_name === a.name ? -m : 0) + (t.to_account_name === a.name ? m : 0); else if (t.type === 'expense') v = t.account_name === a.name ? -m : 0; else v = t.account_name === a.name ? m : 0; eff[d] = (eff[d] || 0) + v; });
-  var vals = new Array(days.length), b = Number(a.computed_balance), seed = a.id * 9301 + 49297, amp = Math.max(200, Math.abs(b) * 0.035);
-  for (var i = days.length - 1; i >= 0; i--) { vals[i] = b; if (days[i] > D.period_start) b -= eff[days[i]] || 0; else { seed = (seed * 9301 + 49297) % 233280; b -= (seed / 233280 - 0.52) * amp; } }
-  return { days: days, vals: vals };
-}
-function lineChart(s) {
-  var mn = Math.min.apply(null, s.vals), mx = Math.max.apply(null, s.vals), W = 300, H = 120; if (mx === mn) { mx += 1; mn -= 1; }
-  var pts = s.vals.map(function (v, i) { return (i / (s.vals.length - 1) * W).toFixed(1) + ',' + (H - (v - mn) / (mx - mn) * (H - 8) - 4).toFixed(1); });
-  return '<div class="lchart"><svg viewBox="0 0 300 120" preserveAspectRatio="none" role="img" aria-label="最近 3 期餘額走勢，最低 ' + sg(mn) + '，最高 ' + sg(mx) + '"><polygon class="ar" points="0,120 ' + pts.join(' ') + ' 300,120"/><polyline class="ln" pathLength="1" points="' + pts.join(' ') + '"/></svg><div class="ax"><span>' + md(s.days[0]) + '</span><span>' + md(D.period_start) + '</span><span>今天</span></div></div>';
+/* 餘額走勢：只有本期完整讀到、且開帳＋已入帳交易能對上今天帳上餘額時才畫。沒有快照的舊期間不補點。 */
+function kkHistory(a, period, rows, stamp) {
+  const none = why => '<div class="kk-history"><p class="kk-history-note">' + why + '，先不畫走勢。</p></div>';
+  if (a.kind === 'stock' || a.kind === 'investment') return none('沒有歷史市值資料');
+  if (a.computed_balance == null || a.needs_reconcile) return none('帳戶待對帳');
+  const ms = Date.now(), one = 86400000, tz = 28800000;
+  const day = n => new Date(n + tz).toISOString().slice(0, 10);
+  const taipei = s => Date.parse(s + 'T00:00:00+08:00');
+  const money = x => x == null || x === '' ? NaN : Math.round(Number(x) * 100);
+  const end = day(ms), opened = /^\d{4}-\d{2}-\d{2}$/.test(a.opening_date || '') ? taipei(a.opening_date) : Date.parse(a.opening_date);
+  if (!period || end < period.period_start || end > period.period_end || !stamp || day(stamp) !== end || !Array.isArray(rows)) return none('沒有已讀齊的本期交易');
+  const opening = money(a.opening_balance), final = money(a.computed_balance);
+  if (!Number.isSafeInteger(opening) || !Number.isSafeInteger(final) || !Number.isFinite(opened) || opened > ms || opened < taipei(period.period_start)) return none('本期沒有可核對的開帳與餘額');
+  const effects = new Map(), seen = new Map(), id = String(a.id);
+  for (const t of rows) {
+    if (!t || t.voided_at || t.status === 'pending') continue;
+    const out = t.account_id != null && String(t.account_id) === id;
+    const into = t.to_account_id != null && String(t.to_account_id) === id;
+    if (!out && !into && !(t.account_id == null && t.account_name === a.name) && !(t.to_account_id == null && t.to_account_name === a.name)) continue;
+    const when = Date.parse(t.occurred_at), amt = money(t.amount);
+    if (!Number.isFinite(when)) return none('有交易日期尚未確認');
+    if (when <= opened || when > ms) continue;
+    if ((!out && !into) || t.id == null || t.status !== 'posted' || !Number.isSafeInteger(amt) || amt < 0) return none('有交易無法核對');
+    if (t.type === 'transfer' && (t.account_id == null || t.to_account_id == null || t.fx_fee || t.orig_currency)) return none('有轉帳無法以同幣別核對');
+    if (!['income', 'expense', 'transfer'].includes(t.type) || (!out && t.type !== 'transfer')) return none('有交易類型無法核對');
+    const d = day(when), delta = t.type === 'transfer' ? (into ? amt : 0) - (out ? amt : 0) : t.type === 'income' ? amt : -amt;
+    const sig = [when, t.type, String(t.account_id), String(t.to_account_id), delta].join('|'), tid = String(t.id);
+    if (seen.has(tid)) { if (seen.get(tid) !== sig) return none('同一筆交易的資料不一致'); continue; }
+    seen.set(tid, sig); effects.set(d, (effects.get(d) || 0) + delta);
+  }
+  const start = day(opened), series = [];
+  let value = opening;
+  for (let n = taipei(start); n <= taipei(end); n += one) {
+    value += effects.get(day(n)) || 0;
+    if (!Number.isSafeInteger(value)) return none('有交易無法核對');
+    series.push(value);
+  }
+  if (value !== final) return none('交易與目前帳上餘額還對不上');
+  if (series.length < 2) return none('目前只有一天的資料');
+  const low = Math.min(...series), high = Math.max(...series);
+  const y = v => low === high ? 39 : 68 - (v - low) / (high - low) * 58;
+  const pts = series.map((v,i) => (8 + i * 304 / (series.length - 1)).toFixed(1) + ',' + y(v).toFixed(1));
+  const md = s => Number(s.slice(5,7)) + '/' + Number(s.slice(8));
+  const label = md(start) + ' 至 ' + md(end) + '，已入帳交易回推' + (low === high ? '，帳上餘額無變動' : '');
+  return '<div class="kk-history"><svg viewBox="0 0 320 78" width="100%" role="img" aria-label="' + label + '"><polyline fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" points="' + pts.join(' ') + '"/><circle cx="312" cy="' + y(value).toFixed(1) + '" r="3" fill="var(--accent)"/></svg><div class="kk-history-axis" aria-hidden="true"><span>' + md(start) + '</span><span>' + md(end) + '</span></div><p class="kk-history-note">已入帳交易回推，非網銀歷史餘額；開帳前未繪製。</p></div>';
 }
 function goalCalc0() {
   var cur = D.summary, tgt = D.target, inc = D.recent_periods[0].income, exp = D.recent_periods[0].expense, gap = Math.max(tgt - inc, 0);
@@ -2732,7 +2766,7 @@ function detModel(d) {
     (a.archived || a.is_system ? '' : '<div class="card" style="margin-top:10px;padding:2px 14px">' + swtPair(a) + '</div>') +
     '<div class="dbtn2"><button type="button" class="dbtn" data-dedit="1">編輯帳戶</button><button type="button" class="dbtn n" data-dbal="1">設定餘額</button></div>' +
     (hs.length ? '<div class="gh"><span><b>股票明細</b>' + hs.length + ' 檔</span></div><div class="rows">' + hs.map(holdRow).join('').replace(/padding:8px 14px 8px 66px/g, '') + '</div>' : '') +
-    '<div class="gh"><span><b>餘額走勢</b>最近 3 期</span></div><div class="card">' + (a.computed_balance == null ? emptyBox('📉', '待對帳，先不畫走勢', '') : lineChart(balSeries(a)) + (INVK.indexOf(a.kind) >= 0 ? '<div class="foot">股票市值用目前報價回推，只是參考。</div>' : '')) + '</div>' + txList(al.slice(0, 80)) };
+    '<div class="gh"><span><b>餘額走勢</b></span></div><div class="card">' + kkHistory(a,LIVE.o,VIEW===0&&!OFFLINE?LIVE.historyRows:null,LIVE.historyAt) + '</div>' + txList(al.slice(0, 80)) };
 }
 var RV_EDIT = null, REP_OPEN = new Set();
 function drawDet(keep) {
@@ -3360,7 +3394,8 @@ async function load(opt) {
     if (sig === LIVE.sig && !LIVE.first && !opt.force) return;
     LIVE.sig = sig;
     if (VIEW === 0) { try { LS.set('kk_cache', JSON.stringify({ v: 3, k: KEY.slice(0, 10), o: o, l: l, cur: o.period_start })); } catch (e) {} }
-    applyData(o, l);
+    LIVE.historyRows = Array.isArray(l) ? l : null; LIVE.historyAt = Date.now();
+    applyData(o, LIVE.historyRows);
     if (VIEW === 0 && Date.now() - LIVE.prevAt > 300000) loadPrev();
   } catch (e) {
     if (my !== LIVE.seq) return;
@@ -4945,12 +4980,25 @@ details.kk-more[open]>summary .kk-dots{background:var(--ink2);color:var(--solid)
   var cut = function (s, n) { s = T(s); return s.length > n ? s.slice(0, n) + '…' : s; };
   var fmt = function (v) { v = Math.round(Number(v) || 0); return (v < 0 ? '−' : '') + 'NT$' + Math.abs(v).toLocaleString('en-US'); };
   var C = function (k, a) { var c = window.KKCF_CTX; try { return c && c[k] ? c[k].apply(null, a || []) : undefined; } catch (e) { return undefined; } };
-  function done() { try { return JSON.parse(localStorage.getItem(DK) || '{}') || {}; } catch (e) { return {}; } }
+  function cfLocal() { try { return JSON.parse(localStorage.getItem(DK) || '{}') || {}; } catch (e) { return {}; } }
+  function cfSave(d) { try { localStorage.setItem(DK, JSON.stringify(d)); } catch (e) {} }
+  function done() {
+    var d = cfLocal();
+    Object.keys(d).forEach(function (k) { if (d[k] && d[k].off) delete d[k]; });
+    return d;
+  }
+  function cfRecord(key, v, off) {
+    var d = cfLocal(), prev = Date.parse((d[key] || {}).at);
+    var time = isFinite(prev) ? Math.max(Date.now(), prev + 1) : Date.now();
+    var record = { v: v, at: new Date(time).toISOString() };
+    if (off) record.off = 1;
+    d[key] = record; cfSave(d); cfCloud(key, record);
+  }
   /* v35.4：按「不對」改走資料庫作廢（void_transaction），所有合計由資料庫算；v35.3 存在手機的排除紀錄（kk_cf_excl）只用來提示「上次按過不對，要作廢嗎」，不再扣 */
   var XK = 'kk_cf_excl', VR = '老大判定不對，待塔塔重看（面板 kk-v35.4）';
   function exLocal() { try { return JSON.parse(localStorage.getItem(XK) || '{}') || {}; } catch (e) { return {}; } }
   function exRemove(id) { var x = exLocal(); delete x[id]; try { localStorage.setItem(XK, JSON.stringify(x)); } catch (e) {} }
-  function unmark(key) { var d = done(); delete d[key]; try { localStorage.setItem(DK, JSON.stringify(d)); } catch (e) {} cfCloud(key, { v: null, off: 1, at: new Date().toISOString() }); }
+  function unmark(key) { cfRecord(key, null, true); }
   function excl() { return []; }
   function isExcl() { return false; }
   function pendSum() {
@@ -4965,24 +5013,52 @@ details.kk-more[open]>summary .kk-dots{background:var(--ink2);color:var(--solid)
     var s = pendSum(), a = scope === 'all' ? s.all : s.acct[name], sc = scope === 'all' ? 'all' : 'acct:' + name;
     return a && a.n ? '<span class="kkpd" role="button" tabindex="0" data-kkpend="' + esc(sc) + '">含待確認 ' + a.n + ' 筆 ' + fmt(a.amt) + '</span>' : '';
   }
-  function mark(key, v) { var d = done(); d[key] = { v: v, at: new Date().toISOString() }; try { localStorage.setItem(DK, JSON.stringify(d)); } catch (e) {} cfCloud(key, d[key]); }
+  function mark(key, v) { cfRecord(key, v, false); }
   /* kk-v37.3 d06（老大 11/30 22:16 同意）：處理過的記號上雲（ui_marks app=kk scope=cf_done），換手機也記得。
-     寫：本機先記，再送雲端；送不出去就留本機（照舊），下次開會把雲端沒有的補上去。取消不刪列，寫 {off:1,at}。
-     讀：開頁拿到金鑰後拉一次，用 at 比新舊合併；雲端壞了就只用本機。KK_CF_CLOUD 改 false 整段關掉。 */
-  var KK_CF_CLOUD = true, cfPulled = false;
+     寫：本機先記，再送雲端；送不出去就留本機（照舊），下次開會把雲端沒有的補上去。取消不刪列，本機和雲端都留 {off:1,at}；呈現時視為未處理。
+     讀：第一次開頁及頁面切回時，用 at 比新舊合併；雲端壞了就只用本機。KK_CF_CLOUD 改 false 整段關掉。 */
+  var KK_CF_CLOUD = true, cfPulled = false, cfBusy = false, cfAgain = false, cfWake = 0;
   function cfKey() { var k = C('key'); return KK_CF_CLOUD && typeof k === 'string' && k.length >= 20 ? k : ''; }
   function cfCloud(key, val) { if (!cfKey()) return; try { rpc('ui_marks_set', { p_app: 'kk', p_scope: 'cf_done', p_mark: String(key).slice(0, 300), p_value: val }).catch(function () {}); } catch (e) {} }
-  function cfPull() {
-    if (cfPulled || !cfKey()) return; cfPulled = true;
-    rpc('ui_marks_get', { p_app: 'kk' }).then(function (all) {
-      var c = (all && all.cf_done) || {}, d = done(), ch = false, up = 0;
-      Object.keys(c).forEach(function (k) { var cv = c[k], lv = d[k]; if (!cv || typeof cv !== 'object') return; var ca = String(cv.at || ''), la = String((lv && lv.at) || '');
-        if (cv.off) { if (lv && la <= ca) { delete d[k]; ch = true; } }
-        else if (!lv || la < ca) { d[k] = { v: cv.v, at: cv.at }; ch = true; } });
-      Object.keys(d).forEach(function (k) { if (!c[k] && up < 60) { up++; cfCloud(k, d[k]); } });
-      if (ch) { try { localStorage.setItem(DK, JSON.stringify(d)); } catch (e) {} try { paint(); } catch (e) {} }
-    }).catch(function () { cfPulled = false; });
+  function cfRank(a, b) {
+    if (!a || !b) return a ? 1 : b ? -1 : 0;
+    var dt = (Date.parse(a.at) || 0) - (Date.parse(b.at) || 0);
+    return dt || Number(Boolean(a.off)) - Number(Boolean(b.off));
   }
+  function cfPull(fresh) {
+    if (!cfKey() || (cfPulled && !fresh)) return;
+    if (cfBusy) { if (fresh) cfAgain = true; return; }
+    cfBusy = true;
+    rpcStart();
+  }
+  function rpcStart() {
+    rpc('ui_marks_get', { p_app: 'kk' }).then(function (all) {
+      if (!all || typeof all !== 'object' || Array.isArray(all)) return;
+      cfPulled = true;
+      var c = all.cf_done || {}, d = cfLocal(), ch = false, up = 0;
+      Object.keys(c).forEach(function (k) {
+        var cv = c[k]; if (!cv || typeof cv !== 'object' || cfRank(cv, d[k]) <= 0) return;
+        d[k] = cv.off ? { v: null, off: 1, at: cv.at } : { v: cv.v, at: cv.at }; ch = true;
+      });
+      if (ch) { cfSave(d); try { paint(); } catch (e) {} }
+      // Recheck against the pulled value, including stale marks that survived offline undo.
+      // A newer decision from another device wins; an equal-time cancellation takes priority.
+      Object.keys(d).sort(function (a, b) { return Number(Boolean(d[b] && d[b].off)) - Number(Boolean(d[a] && d[a].off)); })
+        .forEach(function (k) { if (up < 60 && cfRank(d[k], c[k]) > 0 && (!c[k] || d[k].off)) { up++; cfCloud(k, d[k]); } });
+    }).catch(function () {}).finally(function () {
+      cfBusy = false;
+      if (cfAgain) { cfAgain = false; cfPull(true); }
+    });
+  }
+  function cfResume() {
+    if (document.visibilityState !== 'visible') return;
+    clearTimeout(cfWake);
+    cfWake = setTimeout(function () { if (document.visibilityState === 'visible') cfPull(true); }, 220);
+  }
+  document.addEventListener('visibilitychange', cfResume);
+  window.addEventListener('pageshow', function (e) { if (e.persisted) cfResume(); });
+  window.addEventListener('focus', cfResume);
+  window.addEventListener('online', cfResume);
   function h32(s) { var h = 0; s = String(s || ''); for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
   function md(iso) { var d = new Date(iso); if (isNaN(d)) return ''; var t = new Date(d.getTime() + 8 * 3600000); return (t.getUTCMonth() + 1) + '/' + t.getUTCDate() + ' ' + String(t.getUTCHours()).padStart(2, '0') + ':' + String(t.getUTCMinutes()).padStart(2, '0'); }
   var LIAB = ['credit_card', 'loan_in'], INVK = ['stock', 'investment'];
@@ -5233,7 +5309,7 @@ details.kk-more[open]>summary .kk-dots{background:var(--ink2);color:var(--solid)
         else if (it.kind === 'cats') { await tata('［面板：塔塔要你確認］老大確認這 ' + it.text + '都對。'); it.keys.forEach(function (k) { mark(k, 'yes'); }); mark(key, 'yes'); say(it.keys.length + ' 筆分類都確認了'); await hook('ok', it); }
         else { await tata('［面板：塔塔要你確認］老大確認這段推定是對的：' + it.text); mark(key, 'yes'); say('記下了：老大確認是對的'); await hook('ok', it); }
       } else if (a === 'no') {
-        if (it.kind === 'diff' || it.kind === 'unb') { mark(key, 'skip'); say('好，這件先不處理'); }
+        if (it.kind === 'diff' || it.kind === 'unb') { mark(key, 'skip'); if (!C('toastUndo', ['這件先不處理', function () { unmark(key); paint(); }])) say('好，這件先不處理'); }
         else if (it.kind === 'cats') { CATX = true; OPEN = true; say('哪幾筆不對？下面一筆一筆列出來了'); }
         else if (it.kind === 'pend') { await voidIt(it); }
         else if (it.kind === 'oldno') { exRemove(it.rid); unmark('pend:' + it.rid); say('好，不作廢；這筆回到待確認'); }
