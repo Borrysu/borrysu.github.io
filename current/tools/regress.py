@@ -64,6 +64,13 @@ async def run_size(p, w, h):
             r = await pg.evaluate("""async()=>{const z=window.__zl,id=window.__rp,p=z.DB.proj.find(x=>x.id===id);const st=(p.raw.progressSteps||[]).map((s,i)=>i===0?Object.assign({},s,{result:'回歸測試結果',result_link:'https://example.com/x'}):s);
               await z.LV.api.act(id,'steps',{steps:st});const q=await z.LV.api.get(id);const s0=q&&(q.progressSteps||[])[0];return {alive:!!q,status:q&&q.status,res:s0&&s0.result,link:s0&&s0.result_link}}""")
             check(f'{tag} 存步驟後卡片還在、結果欄位沒被丟掉', r.get('alive') and r.get('status') not in ('closed',) and r.get('res') == '回歸測試結果', r)
+        # 決定 c1bc9281（12/01）：房間大色卡順序＝必須處理 → 等你拍板 → 目標 → 原本的頁，打開停在第一頁
+        for z in ('proj', 'opp', 'money', 'life'):
+            await pg.evaluate("z=>{const q=window.__zl;q.S.page=null;q.S.sheet=null;q.ACT.tab(z)}", z); await pg.wait_for_timeout(900)
+            m = await pg.evaluate("z=>window.__cv()[z]", z) or {'ids': [], 'i': 0}
+            rk = [0 if x == 'must' else 1 if x == 'wait' else 2 if x.startswith('g:') or x in ('gall', 'G') else 3 for x in m['ids']]
+            check(f'{tag} {z} 大色卡順序對、從第一頁開始', 0 in rk and (z != 'proj' or 1 in rk) and rk == sorted(rk) and m['i'] == 0, m)
+        await pg.evaluate("()=>window.__zl.ACT.tab('today')"); await pg.wait_for_timeout(900)
         # msg 1574：沒寫時間不顯示時間；按「安排」才排、照寫的時長；寫了時間的錨定不動
         await pg.evaluate("()=>{const z=window.__zl;z.S.page=null;z.S.sheet=null;z.paint('keep')}"); await pg.wait_for_timeout(500)
         if await pg.query_selector('[data-act="ckday"][data-id="1"]'):

@@ -1,7 +1,7 @@
 // 只快取同網域的畫面檔，讓離線時還打得開。API 請求在別的網域，這裡完全不碰。
 // 規則：先連網路，連不上才用快取，所以改版後不會卡在舊版。
-const CACHE = 'opp-shell-v257-20261201';
-const SHELL = ['./', 'index.html', 'css/app.css?v257', 'js/app.js?v257', 'js/adapter.js?v257', 'js/mock.js?v257', 'js/demo.js?v257', 'js/bot_face.js?v257', 'js/bot_voice.js?v257', 'css/next.css?v257', 'css/pix_final.css?v257', 'js/next_ux.js?v257', 'css/v245_feel.css?v257', 'js/v245_feel.js?v257', 'css/tide_fusion.css?v257', 'js/tide_fusion.js?v257', 'css/spec_v1.css?v257', 'css/zl_top.css?v257', 'js/zl_top.js?v257', 'manifest.webmanifest', 'icons/icon.svg?v=20261124d', 'icons/icon-192.png?v=20261124d'];
+const CACHE = 'opp-shell-v258-20261201';
+const SHELL = ['./', 'index.html', 'css/app.css?v258', 'js/app.js?v258', 'js/adapter.js?v258', 'js/mock.js?v258', 'js/demo.js?v258', 'js/bot_face.js?v258', 'js/bot_voice.js?v258', 'css/next.css?v258', 'css/pix_final.css?v258', 'js/next_ux.js?v258', 'css/v245_feel.css?v258', 'js/v245_feel.js?v258', 'css/tide_fusion.css?v258', 'js/tide_fusion.js?v258', 'css/spec_v1.css?v258', 'css/zl_top.css?v258', 'js/zl_top.js?v258', 'manifest.webmanifest', 'icons/icon.svg?v=20261124d', 'icons/icon-192.png?v=20261124d'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('opp-shell-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

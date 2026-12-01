@@ -23,3 +23,11 @@
 .zlfu.wide{border-top:0}
 .zlhit{outline:2px solid var(--acc,#A37AFF);outline-offset:2px;transition:outline-color 300ms}
 @media (prefers-reduced-motion:reduce){.zlans,.zlhit{transition:none}}
+
+/* v258：房間大色卡「必須處理」「等你拍板」兩頁 */
+.cvttl{font:900 22px/1.35 var(--zh);margin-top:6px;max-width:calc(100% - 70px);position:relative;z-index:1;overflow-wrap:anywhere}
+.cvgo{min-height:44px;padding:0 18px;border:2px solid currentColor;border-radius:999px;background:none;color:inherit;font:700 15px/1 var(--zh);cursor:pointer;white-space:nowrap}
+.cvgo:active{transform:scale(.97)}
+.cvgo:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.cvmo{text-align:right}
+@media (prefers-reduced-motion:reduce){.cvgo:active{transform:none}}

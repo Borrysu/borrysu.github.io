@@ -1633,7 +1633,7 @@ zoneHead=function(z,sum){const b=ZONE[z].b,bot=BOTS[b],st=b==='peng'&&!S.bound?'
 
 /* ---------- 錢：金金說、撐多久、這三個月，後面加「目標」 ---------- */
 function mzSlideG(){const a=gAll().filter(g=>g.room==='money');return goalList(a,'kim',`目標 ${a.length} 個・金金盯`)}
-mz2HTML=function(){const a=mzSim(false),b=mzSim(true),id=cvCur('money')||'C';
+mz2HTML=function(){const a=mzSim(false),b=mzSim(true),id=mzCur()||'C';
  if(id==='B')return mzMonths(b)+mzKim();
  if(id==='C')return mzDecs()+`<div class="sec">${mzCalc(a,b)}</div>`;
  if(id==='G')return mzKim();
@@ -1696,6 +1696,8 @@ window.__hand=()=>GL.list.reduce((o,g)=>(g.hand&&(o[g.id]=g.hand),o),{});
 // 超過 4 頁：圓點換成「第幾／共幾」與左右鍵
 const CVN={};
 function cvWrap(z,sl,label,on){const n=sl.length;let h=cvHTML(z,sl,label,n>4?(i,p)=>{cvCnt(z);on&&on(i,p)}:on);
+ return cvPager(h,z,n)}
+function cvPager(h,z,n){
  if(n>4){const i=S.cv[z]||0;h=h.replace(/<div class="mzdots" data-cv="[^"]*">[\s\S]*?<\/div>$/,`<div class="cvcnt" data-cv="${z}"><button class="cvar" data-act="cvstep" data-id="${z}:-1" aria-label="上一個"><span aria-hidden="true">‹</span></button><span class="cvn" aria-live="polite"><span class="num">${i+1}</span>／${n}</span><button class="cvar" data-act="cvstep" data-id="${z}:1" aria-label="下一個"><span aria-hidden="true">›</span></button></div>`)}
  return h}
 function cvCnt(z){const m=CV[z],c=document.querySelector(`${S.page?'#page':'#view'} .cvcnt[data-cv="${z}"]`);if(!m||!c)return;const i=S.cv[z]||0,n=m.ids.length,b=c.querySelectorAll('.cvar');
@@ -2141,7 +2143,7 @@ mzHero=function(){const st=FRESH.tata,ss=subs(),d=due7();
  const sl=[{id:'S',name:'訂閱',html:s1},{id:'A',name:'撐多久',html:`<p class="mzhl"><span>撐多久</span></p><p class="mzsay">${esc(LV.moErr||'帳戶讀不到')}</p>`},{id:'B',name:'這三個月',html:`<p class="mzhl"><span>這三個月</span></p><p class="mzsay">${esc(LV.moErr||'收支讀不到')}</p>`}];
  const car=cvHTML('money',sl,'錢的看法',mzOn);
  return `<div class="zh zhx mz" data-z="money"><div class="zht"><h1>錢</h1><p class="zown">塔塔 ${esc(st)}・<span class="mzk">${CV.money.names[S.cv.money]}</span></p></div>${bigF('tata','money')}${car}</div>`};
-mz2HTML=function(){const id=cvCur('money')||'S';if(id!=='S')return `<section class="sec">${sh('',id==='A'?'撐多久':'這三個月')}<div class="card lcard"><p>${esc(LV.moErr||'讀不到')}</p></div></section>`;
+mz2HTML=function(){const id=mzCur()||'S';if(id!=='S')return `<section class="sec">${sh('',id==='A'?'撐多久':'這三個月')}<div class="card lcard"><p>${esc(LV.moErr||'讀不到')}</p></div></section>`;
  const ss=subs(),d=due7();if(!LV.money)return `<section class="sec">${sh('','訂閱')}<div class="card lcard"><p>${esc(LV.moneyErr||'訂閱還沒讀到')}</p></div></section>`;
  if(!ss.length)return `<section class="sec">${sh('','訂閱','0 筆')}<div class="card lcard"><p>還沒有訂閱資料</p></div></section>`;
  let h=`<section class="sec">${sh('','7 天內要扣',d.length+' 筆')}${d.length?`<div class="hs">${d.map(s=>`<div class="card"><div class="meta">${chip(s.in<=0?'今天扣':s.in+' 天後扣',s.in<=2)}</div><h3>${esc(s.name)}</h3><p class="amt" style="color:var(--ink)">${nt(s.amt)}</p>${aifs([aiF('tata','sub:'+s.id)])}</div>`).join('')}</div>`:`<div class="card"><p>7 天內沒有要扣的。</p></div>`}</section>`;
@@ -2660,7 +2662,7 @@ const calUpd=()=>{const a=calAgo();return a?`<div class="mrow calupd"><small>行
 
 /* ---------- 開機 ---------- */
 (async()=>{try{
- const A=await import('./adapter.js?v257');LV.A=A;const q=new URLSearchParams(location.search),mf=q.get('mock');
+ const A=await import('./adapter.js?v258');LV.A=A;const q=new URLSearchParams(location.search),mf=q.get('mock');
  LV.forced=mf!==null&&mf!=='0';LV.nokey=!A.hasKey()&&!A.hasSession()&&!LV.forced;
  if(LV.nokey){loginShow();return}   // v60：沒金鑰也沒登入＝登入頁（示範資料改用 ?mock=1 或登入頁的「先看示範」）
  LV.api=await A.createAdapter();LV.mode=LV.api.mode;
@@ -6630,5 +6632,44 @@ repaint();
    +'<p class="note">這段期間不會通知你。到時間自己回到「要你做」；落在晚上 10 點到早上 9 點的，改成早上 9 點回來。</p>'}}
  if(window.__zl)window.__zl.ask10={AK,WK,akAgree,akEntry};
 }
+
+/* ---------- v258（2026-12-01，老大在逐流選「必須處理 → 等你拍板 → 目標」，決定 c1bc9281）：房間頂部大色卡的內容順序 ----------
+   案子、機會、錢、生活四間：必須處理（最急的一件）→ 等你拍板（幾件）→ 目標 → 這間原本的頁（現況；錢＝金金說、撐多久、這三個月）。沒有的不出。
+   每次打開面板都從第一頁開始（不再跳回上次停的那頁）；自己滑過之後，同一次使用就停在你滑到的那頁。超過 4 頁用「2／5」加左右鍵。
+   只讀現有資料、只開現有的卡，不新增寫入。拍板分房間：案名對得上機會卡＝機會；案名寫錢、記帳、理財、帳單、訂閱＝錢；寫生活、購物、健康＝生活；其他＝案子，所以每件都有一間。 */
+const CVROOM={proj:1,opp:1,life:1,money:1},CVT={};
+function mzCur(){const id=cvCur('money');return id==='must'||id==='wait'?null:id}   // 錢的第二層：停在新的兩頁時照預設（金金說）顯示
+function roomOf(n){n=String(n||'').replace(/（示意）\s*$/,'').trim();if(!n)return 'proj';
+ if((DB.proj||[]).some(p=>p.title===n||p.short===n))return 'proj';
+ if((DB.opp||[]).some(o=>o.title===n||(n.length>3&&o.title.indexOf(n)>-1)))return 'opp';
+ return /^(錢|金流)$|記帳|理財|帳單|訂閱/.test(n)?'money':/^生活|購物|健康/.test(n)?'life':'proj'}
+/* 最急的一件：k 越小越急（逾期是負數、今天 0、等你動手才走得下去的 0.5、明天 1…），只收 3 天內的 */
+function roomMust(z){const a=[];
+ ydJobs().forEach(j=>{if(roomOf(j.project)===z)a.push({k:.5,t:ydFace(j),tag:'等你動手',s:(j.project?j.project+'・':'')+LAGO(j.updatedAt),act:'sheet',id:'youdo:'+j.id})});
+ if(z==='proj')projs().forEach(p=>{projMeta(p);if((p.g==='doing'||p.g==='need')&&!p.dwait&&p.dsrc==='欄位'&&p.dn<=3)a.push({k:p.dn,bad:p.dn<0,t:p.short||p.title,tag:p.dn<0?`逾期 ${-p.dn} 天`:p.dn===0?'今天要交':`剩 ${p.dn} 天`,s:p.ask&&p.ask!==(p.short||p.title)?p.ask:p.next,act:'page',id:'proj:'+p.id})});
+ if(z==='opp')opps('all').forEach(o=>{if(!o.exp&&o.days>=0&&o.days<=3)a.push({k:o.days,t:o.title,tag:o.due,s:o.amt,act:'sheet',id:'opp:'+o.id})});
+ if(z==='money'&&LV.mo)(DB.due||[]).forEach(d=>{if(!d.paid&&!d.auto&&d.in<=3)a.push({k:d.in,bad:d.in<0,t:d.name,tag:d.in<0?`逾期 ${-d.in} 天`:d.in===0?'今天要繳':`剩 ${d.in} 天`,s:`${nt(d.amt)}・${d.due} 截止`,act:'jump',id:'secDue'})});
+ if(z==='life')over().forEach(r=>a.push({k:r.cyc-r.ago,t:r.name,tag:r.ago>r.cyc?`超過 ${r.ago-r.cyc} 天`:'今天該做',s:`每 ${r.cyc} 天一次`,act:'mustlife',id:r.id}));
+ return a.sort((x,y)=>x.k-y.k)}
+ACT.mustlife=id=>{ACT.lifesub('rout');setTimeout(()=>{const r=document.querySelector(`#view [data-card="${CSS.escape(id)}"]`);if(!r)return;for(let d=r.closest('details');d;d=d.parentElement&&d.parentElement.closest('details'))d.open=true;
+ r.scrollIntoView({block:'center',behavior:RM?'auto':'smooth'});r.classList.add('flashpick');setTimeout(()=>r.classList.remove('flashpick'),1800)},350)};
+function mustSlide(a){const m=a[0];
+ return {id:'must',name:'必須處理',html:`<p class="cvttl">${esc(clip(cleanTxt(m.t),40))}</p>
+ <p class="cvline"><span class="cvst${m.bad?' bad':''}">${m.bad?'▲ ':''}${esc(m.tag)}</span>${m.s?`<span class="cvnx">${esc(clip(cleanTxt(m.s),48))}</span>`:''}</p>
+ <p class="mzcmp cvact"><button type="button" class="cvgo" data-act="${m.act}" data-id="${esc(m.id)}">去處理 ›</button>${a.length>1?`<span class="cvmo">另外還有 ${a.length-1} 件</span>`:''}</p>`}}
+function waitSlide(a){
+ return {id:'wait',name:'等你拍板',html:`<p class="mzhl cvhl">等你拍板 ${a.length} 件</p><div class="cvgl">${a.slice(0,2).map(d=>{const cw=d.kind==='cardwait';
+  return `<button type="button" class="cvgr" data-act="${cw?'cwview':'sheet'}" data-id="${esc(cw?d.id:'dec:'+d.id)}"><span class="cvgt"><b>${esc(decFace(d).q)}</b><span aria-hidden="true">›</span></span><small>${esc(d.proj)}</small></button>`}).join('')}</div>${a.length>2?`<p class="mzcmp cvact"><span></span><button type="button" class="more cvall" data-act="tab" data-id="today">全部 ${a.length} 件在首頁 ›</button></p>`:''}`}}
+function roomLead(z){if(E()||(S.st!=='ok'&&S.st!=='offline'))return [];const out=[];
+ try{const m=roomMust(z);if(m.length)out.push(mustSlide(m));const w=decs().filter(d=>roomOf(d.projFull||d.proj)===z);if(w.length)out.push(waitSlide(w))}catch(e){console.warn('roomLead',e)}return out}
+{const _g=goalSlides;goalSlides=function(z){return roomLead(z).concat(_g(z))}}
+{const _c=cvHTML;cvHTML=function(z,sl,label,on){if(!CVROOM[z])return _c(z,sl,label,on);
+ if(z==='money')sl=roomLead(z).concat(sl);
+ const rk=s=>s.id==='must'?0:s.id==='wait'?1:/^(g:|gall$|G$)/.test(s.id)?2:3;
+ sl=sl.map((s,i)=>[s,i]).sort((a,b)=>rk(a[0])-rk(b[0])||a[1]-b[1]).map(x=>x[0]);
+ if(CVP[z])CVT[z]=1;else if(!CVT[z]){S.cv[z]=0;delete CV[z]}   // 還沒自己滑過：固定第一頁，資料晚到也一樣
+ return cvPager(_c(z,sl,label,(i,p)=>{cvCnt(z);on&&on(i,p)}),z,sl.length)}}
+{const _go=cvGo;cvGo=function(z){CVT[z]=1;return _go.apply(this,arguments)}}
+if(window.__zl)Object.assign(window.__zl,{roomOf,roomMust});
 
 })();
