@@ -4,10 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>找不到頁面</title>
-<meta name="robots" content="noindex">
+<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
 <script>
 // 塔塔記帳的 /kakeibo/k/金鑰/ 路徑：轉成 /kakeibo/?k=金鑰（記帳本身支援 ?k=）
 (function(){var m=location.pathname.match(/^\/kakeibo\/k\/([^/]+)\/?$/);if(m){location.replace('/kakeibo/?k='+m[1]+location.hash);}})();
+// 2026-12-01 舊倉庫 borry-opportunities、borry-kakeibo 下線，舊網址改由這裡轉到新面板（保留 ?k= 與 #，/k/金鑰/ 轉成 ?k=）
+(function(){var m=location.pathname.match(/^\/borry-(opportunities|kakeibo)(\/.*)?$/);if(!m)return;
+var s=location.search||'',k=(m[2]||'').match(/^\/k\/([^/]+)\/?$/);if(k&&!/[?&]k=/.test(s))s=(s?s+'&':'?')+'k='+k[1];
+location.replace((m[1]==='kakeibo'?'/kakeibo/':'/current/')+s+location.hash);})();
 </script>
 <style>body{margin:0;padding:40px 16px;font:16px/1.5 -apple-system,"PingFang TC",sans-serif;background:#f2f4f3;color:#1d2321;text-align:center}@media (prefers-color-scheme:dark){body{background:#111514;color:#eef2f0}}a{color:#2b7a70}</style>
 </head>

@@ -10,5 +10,6 @@
 
 - 2026-11-20 用 `git subtree add` 連歷史複製進來（取當時 GitHub main 的已上線版本）。
 - 2026-11-20 起這裡是正本。舊倉庫 borry-opportunities、borry-kakeibo 的網址已換成轉址頁（保留 `?k=` 與 `#`），舊程式留在它們的 git 歷史；退回用舊倉庫的 tag `before-redirect-20261120`。
+- 2026-12-01 老大在決定卡選「下線」：兩個舊倉庫關掉網站並改成私人（沒有刪除），舊網址改由根目錄 `404.html` 轉到新面板。
 - 倉庫必須公開（GitHub Pages 免費方案），所以不放金鑰與個資。前端只用 Supabase publishable key；資料走 kakeibo Supabase 的函式（RPC／Edge Function）與分權鑰匙（使用者自己的 `?k=`），不寫進程式碼。
 - 根目錄 `404.html` 會把 `/kakeibo/k/<金鑰>/` 轉成 `/kakeibo/?k=<金鑰>`。
