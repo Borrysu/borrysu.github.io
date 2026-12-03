@@ -1273,6 +1273,7 @@ html.kk-clamp:not([data-kkh="B"]):not([data-kkh="D"]) body,html.kk-clamp:not([da
 #top h1{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 
 .kk-history{min-width:0;padding:6px 12px;color:var(--muted)}.kk-history svg{display:block;width:100%;max-height:132px}.kk-history-axis{display:flex;justify-content:space-between;padding:0 8px;font-variant-numeric:tabular-nums}.kk-history-note{font-size:13px;line-height:1.5;margin:8px 0;color:var(--muted)}
+.kkqn{display:flex;flex-direction:column;gap:10px;margin:12px 0}.kkqn input,.kkqn select{width:100%;min-height:44px;height:44px;font-size:16px}
 </style>
 <script>/* v34.8 外殼高度模式，先套再畫；預設 C，換新鍵 kk_hmode2，v34.7 留下的 kk_hmode 不再讀 */try{var m=localStorage.getItem('kk_hmode2');if(m==='B'||m==='D')document.documentElement.setAttribute('data-kkh',m)}catch(e){}</script>
 <style>html,body{touch-action:pan-x pan-y}</style>
@@ -1391,7 +1392,13 @@ html.kk-clamp:not([data-kkh="B"]):not([data-kkh="D"]) body,html.kk-clamp:not([da
       <label class="chip" id="d_pick"><span id="f_date_txt">選日期</span><input id="f_date" type="date" aria-label="日期"></label>
       <button type="button" class="chip" id="f_pend" aria-pressed="false">⏳ 待入帳</button>
       <button type="button" class="chip" id="f_more" aria-pressed="false">🔁 連續記</button></div>
-    <div class="fields"><input id="f_merchant" placeholder="店家" aria-label="店家" autocomplete="off"><input id="f_fee" inputmode="decimal" placeholder="手續費" aria-label="手續費" autocomplete="off" hidden><textarea id="f_note" rows="1" placeholder="備註" aria-label="備註" autocomplete="off"></textarea>
+    <div class="fields"><input id="f_merchant" placeholder="店家" aria-label="店家" autocomplete="off"><input id="f_fee" inputmode="decimal" placeholder="手續費" aria-label="手續費" autocomplete="off" hidden><textarea id="f_note" rows="1" placeholder="塔塔備註" aria-label="塔塔備註" autocomplete="off"></textarea>
+      <div class="kkqn" id="f_qnbox">
+        <div class="af"><label for="f_qnote">快速備註</label><input id="f_qnote" maxlength="80" placeholder="買什麼或做什麼" autocomplete="off" enterkeyhint="done"></div>
+        <div class="af"><label for="f_case">案子</label><select id="f_case"></select></div>
+        <div class="af"><label for="f_task">任務卡</label><select id="f_task"></select></div>
+        <p class="note" id="f_qnst" hidden></p>
+      </div>
       <input id="f_cur" placeholder="外幣幣別，例 USD" aria-label="外幣幣別" maxlength="3" autocomplete="off" autocapitalize="characters"><input id="f_oamt" inputmode="decimal" placeholder="外幣金額" aria-label="外幣金額" autocomplete="off"></div>
   </div>
   <div class="keypad" id="keypad" role="group" aria-label="計算機">
@@ -2901,7 +2908,7 @@ function openEdit0(t) {
   $('undo_b').textContent = '復原';
   mode = 'edit'; editing = t; ftype = t.type; fcat = t.category || (t.review ? t.review.guess : '其他') || '其他'; CE = [String(Number(t.amount))]; DUPOK = true;
   facct = t.account_name && t.account_name !== '未指定' ? t.account_name : null; fto = t.to_account_name || null; fstream = t.income_stream || '未分類'; fpend = t.status === 'pending';
-  $('f_date').value = dayKey(t.occurred_at); $('f_merchant').value = t.merchant || ''; $('f_note').value = t.note || ''; $('f_fee').value = ''; $('f_cur').value = t.orig_currency || ''; $('f_oamt').value = t.orig_amount || ''; $('f_dup').innerHTML = '';
+  $('f_date').value = dayKey(t.occurred_at); $('f_merchant').value = t.merchant || ''; $('f_note').value = t.note || ''; if ($('f_qnote')) $('f_qnote').value = t.quick_note || ''; fillCaseTask(); bindQn(); $('f_fee').value = ''; $('f_cur').value = t.orig_currency || ''; $('f_oamt').value = t.orig_amount || ''; $('f_dup').innerHTML = '';
   var v = txView(t);
   $('e_info').innerHTML = ico(v.emoji, v.color) + '<div style="flex:1;min-width:0"><div class="t1">' + esc(v.title) + '</div><span class="chp">' + esc(t.source) + ' 記的</span><span class="chp num">' + md(dayKey(t.occurred_at)) + ' ' + hm(t.occurred_at) + '</span>' + (t.orig_currency ? '<span class="chp num">' + esc(t.orig_currency) + ' ' + t.orig_amount + '</span>' : '') + (t.edit_count > 0 ? '<span class="chp">改過 ' + t.edit_count + ' 次</span>' : '') + (t.review ? '<span class="chp o">等你看</span>' : '') + '</div>';
   $('sheet').setAttribute('aria-label', '編輯'); syncSheet(); calcShow(); $('sh_body').scrollTop = 0; openSheetEl('sheet'); void 0;
@@ -3380,7 +3387,7 @@ function applyData(o, l) {
   TXALL = (l || []).map(mapTx).sort(function (a, b) { return a.occurred_at < b.occurred_at ? 1 : a.occurred_at > b.occurred_at ? -1 : 0; });
   if (LIVE.first) { LIVE.first = false; firstRender(); } else render();
 }
-async function load(opt) {
+async function load(opt) { kkLoadLinks();
   opt = opt || {};
   if (KEY.length < 20) { showGate('link'); return; }
   var my = ++LIVE.seq, pa = VIEW > 0 && NAVP[VIEW] ? { p_period_start: NAVP[VIEW] } : {};
@@ -3518,6 +3525,55 @@ function voidTx(t) {
   });
 }
 var txBusy = false, IDEM = null;
+
+/* kk-v37.7 快速備註與個人案選單 */
+var KK_CASES = ['AA party', 'Cosma', '木星'], KK_TASKS = [];
+function kkCaseOf(name) { var s = String(name || ''); if (/AA\s*Party/i.test(s)) return 'AA party'; if (/COSMA/i.test(s)) return 'Cosma'; if (s.indexOf('木星') >= 0) return '木星'; return ''; }
+function kkLoadLinks() { rpc('kk_tx_link_options', {}).then(function (j) { if (j && Array.isArray(j.tasks)) KK_TASKS = j.tasks.filter(function (x) { return x && KK_CASES.indexOf(x.case) >= 0; }); fillCaseTask(); }).catch(function () {}); }
+function fillCaseTask() {
+  var cse = $('f_case'), task = $('f_task'); if (!cse || !task) return;
+  var t = (typeof editing !== 'undefined' && editing) ? editing : null;
+  var cur = t ? (kkCaseOf(t.project) || t.project || '') : cse.value;
+  var opts = [['', '不掛案子']].concat(KK_CASES.map(function (c) { return [c, c]; }));
+  if (t && t.project && !kkCaseOf(t.project) && KK_CASES.indexOf(t.project) < 0) opts.push([t.project, t.project + '（已掛，不在個人案選單）']);
+  cse.innerHTML = opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === cur ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('');
+  var caseName = kkCaseOf(cse.value) || cse.value, tid = t && (t.task_card_id || ''), ttitle = t && (t.task_card || '');
+  var topts = [['', '不掛任務卡']]; var seen = {};
+  KK_TASKS.forEach(function (x) { if (x.case !== caseName) return; var v = String(x.id || ''); if (!v || seen[v]) return; seen[v] = 1; topts.push([v, x.label || x.title || v]); });
+  if (tid && !seen[String(tid)]) topts.push([String(tid), (ttitle || tid) + '（已掛，不在選單）']);
+  else if (!tid && ttitle) topts.push([ttitle, ttitle + '（已掛，不在選單）']);
+  var keep = task.value || tid || ttitle || '';
+  task.innerHTML = topts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === keep ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('');
+}
+function qnCur() {
+  var q = ($('f_qnote') || {}).value || '', p = ($('f_case') || {}).value || '', tv = ($('f_task') || {}).value || '';
+  var hit = KK_TASKS.find(function (x) { return String(x.id) === String(tv); });
+  return { q: q.trim(), p: p, title: hit ? (hit.title || hit.label || '') : tv, id: hit ? String(hit.id) : (/^[0-9a-f-]{36}$/i.test(tv) ? tv : '') };
+}
+var qnTimer = null, qnBusy = false;
+function bindQn() {
+  var q = $('f_qnote'), c = $('f_case'), k = $('f_task'); if (!q || q.dataset.qnBound) return;
+  q.dataset.qnBound = '1';
+  var go = function () { clearTimeout(qnTimer); saveQn(); };
+  q.addEventListener('input', function () { clearTimeout(qnTimer); qnTimer = setTimeout(go, 700); });
+  q.addEventListener('blur', go);
+  if (c) c.addEventListener('change', function () { fillCaseTask(); go(); });
+  if (k) k.addEventListener('change', go);
+}
+async function saveQn() {
+  if (qnBusy || typeof editing === 'undefined' || !editing || !editing.id) return;
+  var cur = qnCur(), t = editing, args = { p_id: t.id }, ch = false;
+  if ((t.quick_note || '') !== cur.q) { args.p_quick_note = cur.q; ch = true; }
+  if ((t.project || '') !== cur.p) { args.p_project = cur.p; ch = true; }
+  if ((t.task_card || '') !== cur.title || String(t.task_card_id || '') !== String(cur.id || '')) { args.p_task_card = cur.title; if (cur.id) args.p_task_card_id = cur.id; ch = true; }
+  if (!ch) return;
+  var st = $('f_qnst'); if (st) { st.hidden = false; st.textContent = '正在存…'; }
+  qnBusy = true;
+  try { await rpc('update_transaction', args); t.quick_note = cur.q; t.project = cur.p; t.task_card = cur.title; t.task_card_id = cur.id || null; if (st) st.textContent = '已存'; }
+  catch (e) { if (st) st.textContent = (e && e.message) || '沒存到，再試一次'; }
+  finally { qnBusy = false; }
+}
+
 async function submitTx() {
   if (txBusy) return;
   var r = calcEval(CE); if (r.empty || r.err || !(r.v > 0)) return;
@@ -4372,7 +4428,7 @@ function kkExDecorate() {
   document.querySelectorAll('.cardrow.acr[data-aid]').forEach(function (b) { var a = acctId(b.dataset.aid), box = b.querySelector('div[style*="flex:1"]'); if (a && box) kkExSet(box, KKCF.pdHtml('acct', a.name)); });
   var top = DET[DET.length - 1], ds = document.querySelector('#det .dsum'); if (top && top.t === 'acct' && ds) { var a2 = acctId(top.arg && top.arg.id != null ? top.arg.id : top.arg); if (a2) kkExSet(ds, KKCF.pdHtml('acct', a2.name)); }
 }
-var KK_VER = 'kk-v37.6', KK_SHELL = '#shell', KK_TITLE = '#top h1';
+var KK_VER = 'kk-v37.7', KK_SHELL = '#shell', KK_TITLE = '#top h1';
 function kkStandalone() { try { return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches; } catch (e) { return false; } }
 function kkProbe() {
   var d = document.createElement('div');

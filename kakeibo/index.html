@@ -283,6 +283,11 @@ details p{font-size:15px;color:var(--ink2)}
 .row.void .row-m b,.row.void .amt{text-decoration:line-through;color:var(--muted)}
 .search input{width:100%;height:44px;border-radius:999px;border:1px solid var(--line);background:var(--bg);padding:0 16px;font-size:16px}
 .field input,.field select,.field textarea,.dinp{width:100%;min-width:0;height:44px;border-radius:var(--radius-sm);border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px;color:var(--ink);font-family:inherit}
+
+.kkqn{display:flex;flex-direction:column;gap:10px;margin:14px 0 8px;padding:12px;border:1px solid var(--line);border-radius:16px}
+.kkqn .field input,.kkqn .field select{font-size:16px;min-height:44px;height:44px}
+.kkqn-st{min-height:18px;margin:0;font-size:12px;color:var(--muted,var(--sub,#888))}
+
 .field textarea{height:72px;padding:10px 12px;resize:none}
 .dinp{width:auto;flex:1;min-width:140px}
 .frow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -2117,7 +2122,7 @@ function mapTx(t){const ty=t.type,a=Number(t.amount)||0;
   const c=ty==='income'?'收入':ty==='transfer'?'轉帳':ty==='reimbursement'?'代收代付':(t.category||'其他');
   const o={id:'x'+t.id,rid:t.id,raw:t,d:mdOf(tpDay(t.occurred_at)),iso:tpDay(t.occurred_at),t:tpTime(t.occurred_at),
     m:t.merchant||t.project||(ty==='transfer'?'轉到'+(t.to_account_name||''):c),a:ty==='income'?a:-a,c:c,
-    ac:t.account_name||t.payment_method||'',by:WHO[t.written_by||t.source]||t.written_by||t.source||'',ev:t.evidence_type||'',note:t.note||undefined,edits:t.edit_count||undefined};
+    ac:t.account_name||t.payment_method||'',by:WHO[t.written_by||t.source]||t.written_by||t.source||'',ev:t.evidence_type||'',note:t.note||undefined,edits:t.edit_count||undefined,proj:t.project||'',qnote:t.quick_note||'',task:t.task_card||'',taskId:t.task_card_id||''};
   if(ty==='income')o.stream=t.income_stream||'未分類';
   if(ty==='transfer'||ty==='reimbursement')o.transfer=1;
   if(ty==='transfer')o.to=t.to_account_name||undefined;
@@ -2207,6 +2212,7 @@ function kkSide(){/* 不擋首頁：訂閱、應收、回報、偏好、上一�
   rpc('opp_receivables',{}).then(r=>{KD.rcv=r;kkCacheSave();re()}).catch(()=>{});
   rpc('kk_reports_list',{p_limit:20}).then(r=>{KD.reps=r;kkCacheSave();re();thIngest(r)}).catch(()=>{});
   rpc('kk_prefs_get',{}).then(p=>{KD.prefs=p||{};kkCacheSave();kkLookCloud();re()}).catch(()=>{});
+  kkLoadLinks();
   if(KD.cur)rpc('list_transactions',{p_period_start:addMonths(KD.cur,-1),p_include_void:false}).then(l=>{KD.prevL=l;re()}).catch(()=>{});
   if(KD.cur)rpc('get_overview',{p_period_start:addMonths(KD.cur,-1)}).then(po=>{const m={};(po.category_share||[]).forEach(r=>{m[r.category]=Number(r.expense)||0});KD.prevCat=m;re()}).catch(()=>{});
 }
@@ -2646,6 +2652,28 @@ const SH={
 /* ---------- 單 D：表單小工具、計算機、補齊的抽屜 ---------- */
 const FI=(id,label,o)=>{o=o||{};return '<label class="field"><span class="fl">'+label+'</span><input id="'+id+'" type="'+(o.type||'text')+'"'+(o.im?' inputmode="'+o.im+'"':'')+' value="'+esc(o.v==null?'':o.v)+'"'+(o.ph?' placeholder="'+esc(o.ph)+'"':'')+(o.max?' maxlength="'+o.max+'"':'')+(o.min?' min="'+o.min+'"':'')+(o.mx?' max="'+o.mx+'"':'')+' autocomplete="off"></label>'};
 const FS=(id,label,opts,v)=>'<div class="field"><label for="'+id+'">'+label+'</label><select id="'+id+'">'+opts.map(o=>'<option value="'+esc(o[0])+'"'+(o[0]===v?' selected':'')+'>'+esc(o[1])+'</option>').join('')+'</select></div>';
+
+/* kk-v37.7：點開一筆帳加快速備註，案子／任務卡選單只留個人案 AA party、Cosma、木星 */
+const KK_CASES=['AA party','Cosma','木星'];
+let KK_TASKS=[];
+function kkCaseOf(name){const s=String(name||'');if(/AA\s*Party/i.test(s))return 'AA party';if(/COSMA/i.test(s))return 'Cosma';if(s.indexOf('木星')>=0)return '木星';return ''}
+function kkLoadLinks(){rpc('kk_tx_link_options',{}).then(j=>{if(j&&Array.isArray(j.tasks))KK_TASKS=j.tasks.filter(t=>t&&KK_CASES.indexOf(t.case)>=0)}).catch(()=>{})}
+function kkTaskOpts(caseName,curId,curTitle){const opts=[['', '不掛任務卡']];const seen={};KK_TASKS.forEach(t=>{if(t.case!==caseName)return;const v=String(t.id||'');if(!v||seen[v])return;seen[v]=1;opts.push([v,t.label||t.title||v])});if(curId&&!seen[String(curId)])opts.push([String(curId),(curTitle||curId)+'（已掛，不在選單）']);else if(!curId&&curTitle&&!opts.some(o=>o[1]===curTitle||o[0]===curTitle))opts.push([curTitle,curTitle+'（已掛，不在選單）']);return opts}
+function txLinkFields(t){if(t.void){const bits=[];if(t.qnote)bits.push(['快速備註',esc(t.qnote)]);if(t.proj)bits.push(['案子',esc(t.proj)]);if(t.task)bits.push(['任務卡',esc(t.task)]);return bits.length?facts(bits):''}
+  const selected=kkCaseOf(t.proj)||t.proj||'';
+  const caseOpts=[['', '不掛案子']].concat(KK_CASES.map(c=>[c,c]));
+  if(t.proj&&!kkCaseOf(t.proj)&&KK_CASES.indexOf(t.proj)<0)caseOpts.push([t.proj,t.proj+'（已掛，不在個人案選單）']);
+  const taskVal=t.taskId||t.task||'';
+  return '<div class="kkqn" data-txid="'+esc(t.id)+'" data-rid="'+esc(String(t.rid||''))+'">'+FI('qnQuick','快速備註',{v:t.qnote||'',max:80,ph:'買什麼或做什麼'})+FS('qnCase','案子',caseOpts,selected)+FS('qnTask','任務卡',kkTaskOpts(kkCaseOf(t.proj)||'',t.taskId,t.task),taskVal)+'<p class="sub kkqn-st" id="qnSt"></p></div>'}
+let qnTimer=null,qnBusy=false,qnLast='';
+function qnBind(){const box=document.querySelector('.kkqn');if(!box)return;const quick=$('#qnQuick'),cse=$('#qnCase'),task=$('#qnTask');
+  const go=()=>{clearTimeout(qnTimer);qnSave(box)};
+  if(quick){quick.addEventListener('input',()=>{clearTimeout(qnTimer);qnTimer=setTimeout(go,700)});quick.addEventListener('blur',go);quick.addEventListener('change',go)}
+  if(cse)cse.addEventListener('change',()=>{const t=TX.find(x=>x.id===box.dataset.txid)||{};const sel=$('#qnTask');if(sel){const keep=sel.value;const opts=kkTaskOpts(kkCaseOf(cse.value)||cse.value,t.taskId,t.task);sel.innerHTML=opts.map(o=>'<option value="'+esc(o[0])+'"'+(o[0]===keep?' selected':'')+'>'+esc(o[1])+'</option>').join('')}go()});
+  if(task)task.addEventListener('change',go)}
+function qnPayload(box){const quick=$('#qnQuick'),cse=$('#qnCase'),task=$('#qnTask');const q=quick?quick.value.trim():'';const p=cse?cse.value:'';const tv=task?task.value:'';const hit=KK_TASKS.find(x=>String(x.id)===String(tv));const title=hit?(hit.title||hit.label||''):(tv||'');const id=hit?String(hit.id):(/^[0-9a-f-]{36}$/i.test(tv)?tv:'');return {q:q,p:p,title:title,id:id}}
+async function qnSave(box){if(!box||qnBusy)return;const t=TX.find(x=>x.id===box.dataset.txid);if(!t||t.void||!t.rid)return;const cur=qnPayload(box);const key=t.rid+'|'+cur.q+'|'+cur.p+'|'+cur.title+'|'+cur.id;if(key===qnLast)return;const args={p_id:t.rid};let ch=false;if((t.qnote||'')!==cur.q){args.p_quick_note=cur.q;ch=true}if((t.proj||'')!==cur.p){args.p_project=cur.p;ch=true}if((t.task||'')!==cur.title||String(t.taskId||'')!==String(cur.id||'')){args.p_task_card=cur.title;if(cur.id)args.p_task_card_id=cur.id;ch=true}if(!ch){qnLast=key;return}const st=$('#qnSt');if(st)st.textContent='正在存…';qnBusy=true;try{await rpc('update_transaction',args);t.qnote=cur.q;t.proj=cur.p;t.task=cur.title;t.taskId=cur.id;if(t.raw){t.raw.quick_note=cur.q||null;t.raw.project=cur.p||null;t.raw.task_card=cur.title||null;t.raw.task_card_id=cur.id||null}qnLast=key;if(st)st.textContent='已存'}catch(e){if(st)st.textContent=(e&&e.message)||'沒存到，再試一次'}finally{qnBusy=false}}
+
 const CK=(id,label,on)=>'<label class="check"><input type="checkbox" id="'+id+'"'+(on?' checked':'')+'>'+label+'</label>';
 const val=id=>{const e=$('#'+id);return e?e.value.trim():''};
 const chk=id=>{const e=$('#'+id);return !!(e&&e.checked)};
@@ -2723,8 +2751,8 @@ Object.assign(SH,{
    +gigBlock(d,c)+B('acct','看帳戶',{cls:'wide'})}},
  tx(d,id){const t=d.every.find(x=>x.id===id);if(!t)return{t:'這筆',h:'<p>找不到這筆。</p>'};
   return{t:t.m,h:'<div style="text-align:center"><span class="amtbox">'+amt(t.a,{plus:1})+'</span>'+(t.void?'<p><span class="tag">已作廢</span></p>':'')+(t.pend?'<p><span class="tag act">待確認</span></p>':'')+(t.pending?'<p><span class="tag">'+(t.a<0&&!t.transfer?'待扣款':'待入帳')+'</span></p>':'')+(t.queued?'<p><span class="tag">等待上傳</span></p>':'')+'</div>'
-   +facts([['分類','<span class="g" style="display:inline-grid;width:26px;height:26px;font-size:13px;vertical-align:-7px" aria-hidden="true">'+G(t.c)+'</span> '+catName(t)],['帳戶',esc(t.ac)],t.to?['轉入',esc(t.to)]:null,t.cp?['對象',esc(t.cp)]:null,['時間',t.d+' '+t.t],['誰記的',t.by],['來源',t.ev],t.fx?['原幣',esc(t.fx)]:null,t.fee?['手續費',amt(+t.fee)]:null,t.note&&!KK_EST_RE.test(t.note)?['備註',esc(t.note)]:null])
-   +''/* v35.1：推定理由收進確認清單 */+(t.edits?facts([['改過',t.edits+' 次，舊值有留']]):'')
+   +facts([['分類','<span class="g" style="display:inline-grid;width:26px;height:26px;font-size:13px;vertical-align:-7px" aria-hidden="true">'+G(t.c)+'</span> '+catName(t)],['帳戶',esc(t.ac)],t.to?['轉入',esc(t.to)]:null,t.cp?['對象',esc(t.cp)]:null,['時間',t.d+' '+t.t],['誰記的',t.by],['來源',t.ev],t.fx?['原幣',esc(t.fx)]:null,t.fee?['手續費',amt(+t.fee)]:null,t.note&&!KK_EST_RE.test(t.note)?['塔塔備註',esc(t.note)]:null])
+   +txLinkFields(t)+''/* v35.1：推定理由收進確認清單 */+(t.edits?facts([['改過',t.edits+' 次，舊值有留']]):'')
    +kimBlock(t)
    +(t.void?'<p class="sub">作廢的交易不算進餘額與統計，資料還在。</p><div class="acts">'+B('unvoid','取消作廢',{cls:'pri',id:t.id})+'</div>'
      :'<div class="acts">'+(t.pend?B('ok','對，記成'+catName(t),{cls:'pri',id:t.id}):'')+B('fix','改這筆',{id:t.id})+B('askTx','問塔塔這筆',{id:t.id})+(kimOk(t)&&!S.kim[t.id]?B('kim','問金金值不值',{id:t.id,c:'ask'}):'')+B('void','作廢這筆',{cls:'warn',id:t.id})+'</div>')+thSlot('tx:'+t.id,3)}},
@@ -2736,7 +2764,7 @@ Object.assign(SH,{
    +(inc&&!tr?'<span class="flab" id="lstr">收入來源</span><div class="chips" role="group" aria-labelledby="lstr">'+STREAMS.map(k=>'<button class="chip" data-act="edS" data-c="'+k+'" aria-pressed="'+(e.stream===k)+'">'+k+'</button>').join('')+'</div>':'')
    +(t.to?FS('edTo','轉入帳戶',acctNames().map(n=>[n,n]),e.to):'')
    +(S.added.some(x=>x.id===id)?CK('edPend',t.a<0&&!tr?'待扣款（錢還沒扣）':'待入帳（錢還沒到）',e.pend):'')
-   +FI('edM','店家',{v:e.m,max:40})+FI('edNote','備註',{v:e.note,max:120,ph:'選填'})+FI('edFee','手續費',{v:e.fee,im:'decimal',ph:'選填'})
+   +FI('edM','店家',{v:e.m,max:40})+FI('edNote','塔塔備註',{v:e.note,max:120,ph:'選填'})+FI('edFee','手續費',{v:e.fee,im:'decimal',ph:'選填'})
    +(inc||tr?'':CK('edLearn','以後「'+esc(t.m)+'」都記成這一類',e.learn))+'<p class="ferr" id="edErr" role="alert"></p>'+B('edSave',inc||tr?'存好這筆':'存成「'+e.c+'」',{cls:'pri wide',id:id,dis:e.c==='未分類'})+(e.c==='未分類'&&!inc?'<p class="hint">先選一個分類</p>':'')}},
  fx(d,id){const x=d.bills.concat(d.subs).find(y=>y.id===id);if(!x)return{t:'訂閱',h:'<p>這筆已經封存。</p>'};const bill=x.type==='bill';
   return{t:x.name,h:'<div style="text-align:center"><span class="amtbox">'+amt(x.amt)+'</span><p class="sub">'+(x.paid?x.due+(bill?' 已繳':' 已扣')+(S.paidAc[x.id]?'・'+esc(S.paidAc[x.id]):''):(x.rel<0?rel(x.rel):rel(x.rel)+'扣')+' · '+x.due)+'</p></div>'
@@ -3015,7 +3043,7 @@ function go(tab){closeLay();if(tab===S.tab){main.scrollTo({top:0,behavior:rm?'au
 function leaveAcct(){if(S.tab==='looks'){S.tab=S.from2||'accounts';render('l');const g=$('#lookBtn');g&&!g.hidden&&g.focus({preventScroll:true});return}if(S.tab!=='accounts')return;S.tab=S.from||'home';render('l');const e=$('#acctEntry');e&&e.focus({preventScroll:true})}
 function renderSheetBody(sw){const top=S.stack[S.stack.length-1];if(!top)return;const r=SH[top.k](D(),top.id);$('#shT').textContent=r.t;const b=$('#shB'),at=$('#adTop'),ks=at?at.scrollTop:0;b.innerHTML=r.h;kkTidyAbc(b);b.classList.toggle('sw',!!sw);if(sw)b.scrollTop=0;sheet.classList.toggle('tall',!!r.tall);sheet.classList.toggle('calcsh',!!r.calc);
   const at2=$('#adTop');if(at2&&!sw)at2.scrollTop=ks;lgMount(true);
-  const bk=$('#shBack');if(S.stack.length>1){const p=S.stack[S.stack.length-2];bk.hidden=false;bk.textContent='‹ '+(SH[p.k](D(),p.id).t.slice(0,6))}else bk.hidden=true;rollNums()}
+  const bk=$('#shBack');if(S.stack.length>1){const p=S.stack[S.stack.length-2];bk.hidden=false;bk.textContent='‹ '+(SH[p.k](D(),p.id).t.slice(0,6))}else bk.hidden=true;rollNums();qnBind()}
 let lastFocus=null,popping=false;
 function openSheet(k,id,push){closeBub();if(!sheet.classList.contains('on')){lastFocus=document.activeElement;S.stack=[];try{history.pushState({sh:1},'')}catch(e){}}
   if(push===false)S.stack=[];S.stack.push({k:k,id:id});const sw=sheet.classList.contains('on');renderSheetBody(sw);sheet.classList.add('on');scrim.classList.add('on');if(!sw)setTimeout(()=>{const c=$('[data-act="close"]',sheet);c&&c.focus({preventScroll:true})},60)}
@@ -3905,7 +3933,7 @@ function updText(name, bal, asof, isCard) { return '[面板請塔塔更新帳戶
 /* ---------- v34.7 手機外殼高度＋除錯讀數 ----------
  不讀螢幕尺寸（不用 screen 物件）。A 模式只在「主畫面模式、100lvh 比視窗多出的高度剛好等於上方安全區」時改用 100lvh 量測值；其他模式照 CSS。
  長按標題 3 秒開關除錯浮層，可切 B／C／D（v34.8 起預設 C，存 localStorage kk_hmode2）。 */
-var KK_VER = 'kk-v37.6', KK_SHELL = '.app', KK_TITLE = '.hd-t h1';
+var KK_VER = 'kk-v37.7', KK_SHELL = '.app', KK_TITLE = '.hd-t h1';
 function kkStandalone() { try { return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches; } catch (e) { return false; } }
 function kkProbe() {
   var d = document.createElement('div');
