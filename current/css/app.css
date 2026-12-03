@@ -2205,3 +2205,39 @@ body.fselmode .ckbox .ck.want:not(.done):not(.fpick) .ckbx{border-radius:7px!imp
 .progress-door b,.progress-door small{display:block}
 .progress-door small{font-size:13px;color:var(--muted,var(--ink));overflow-wrap:anywhere}
 .progress-door button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+
+/* 逐流：點開同一件事。主要動作不和來源／管理一起擠。 */
+#sheet .card-contract .pc-k{color:var(--ink2);font-size:var(--fs-sm);font-weight:700;letter-spacing:normal}
+#sheet .card-choice-main{margin-top:12px}
+#sheet .card-contract .pc-sec h3{font-size:var(--fs-sm)}
+#sheet .card-contract .pc-more summary{padding-inline:2px}
+#sheet .card-contract .card-manage button{min-height:44px}
+@media(min-width:900px){#sheet .card-primary:not(:empty){flex:1 1 180px}}
+#sheet .card-primary .ydrep{display:flex;flex-wrap:wrap;gap:8px}
+#sheet .card-primary .ydrep button{flex:1 1 120px}
+#sheet .card-contract .pc-2s .btn,#sheet .card-contract .btn{white-space:normal;overflow-wrap:anywhere}
+.money-scope{margin:12px 4px 0}
+/* 生活概覽與六個現有入口 */
+.life-nav.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.life-nav.seg button{min-height:44px;max-width:none;min-width:0;white-space:normal;padding-inline:6px}
+.life-queue .life-queue-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:12px}
+.life-queue-head h2,.life-summary h3{margin:0}
+.life-summary-list{display:grid;gap:8px}
+.life-summary.card{min-width:0;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.life-summary div{min-width:0}
+.life-summary p{margin:4px 0 0;overflow-wrap:anywhere}
+.life-summary .btn,.life-queue-head .btn{min-height:44px;flex-shrink:0}
+.life-separate{margin-top:12px}
+@media(min-width:760px){.life-nav.seg{grid-template-columns:repeat(6,minmax(0,1fr))}}
+@media(max-width:759px){
+ html[data-skin] .zh.life-overview-hero{padding:12px 16px;min-height:0}
+ .life-overview-hero .zht h1{font-size:28px;line-height:1.1}
+ .life-overview-hero.cvh .zown{max-width:calc(100% - 62px);margin-top:3px}
+ html[data-skin] .zh.life-overview-hero .bigf{width:66px;height:66px;right:5px;top:2px;bottom:auto}
+ .life-overview-hero .mzv{margin-top:2px}
+ .life-overview-hero .cvttl{font-size:18px;line-height:1.3;margin-top:4px}
+ .life-overview-hero .cvline{margin-top:4px}
+ .life-overview-hero .cvnx{flex:0 1 auto}
+ .life-overview-hero .mzdots{margin-top:0}
+ .life-queue{margin-top:14px}
+}

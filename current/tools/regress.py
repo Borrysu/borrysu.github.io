@@ -19,7 +19,8 @@ PATH_JS = r"""()=>{const out=[];['#view','#page','#sheet'].forEach(q=>{const r=d
 
 async def page_for(p, w, h):
     try:
-        b = await p.chromium.launch()
+        path = os.environ.get('PW_CHROMIUM')
+        b = await p.chromium.launch(executable_path=path) if path else await p.chromium.launch()
     except Exception:   # 1130：playwright 自帶瀏覽器被清掉時改用系統 Chrome
         b = await p.chromium.launch(channel='chrome')
     ctx = await b.new_context(viewport={'width': w, 'height': h}, color_scheme='dark', has_touch=w < 700, is_mobile=w < 700)
@@ -174,6 +175,10 @@ async def main():
             await run_size(p, 390, 844)
     finally:
         srv.terminate()
+    peng = subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'regress-peng.py')])
+    check('生活待辦：朋朋時段對應同一筆、同一輪', peng.returncode == 0)
+    due = subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'regress-deadline.py')])
+    check('日規劃：交件與尾款分開提示', due.returncode == 0)
     print('\n回歸測試：' + ('全部通過' if not fails else f'{len(fails)} 項沒過：' + '、'.join(fails)))
     sys.exit(1 if fails else 0)
 

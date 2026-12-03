@@ -3751,7 +3751,7 @@ async function startRealtime() {
 }
 document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { scheduleRefresh(); loadPrefs(); } });
 addEventListener('focus', scheduleRefresh); addEventListener('pageshow', scheduleRefresh); addEventListener('online', scheduleRefresh);
-setInterval(function () { if (document.visibilityState === 'visible' && LIVE.o) load({ silent: true }); }, 15000);
+setInterval(function () { if (document.visibilityState === 'visible' && LIVE.o) load({ silent: true }); }, 600000); // E 與 A/B/C 對齊：前景閒置每 10 分鐘補讀。
 function keyManifest() {
   if (KEY.length < 20) return;
   try { var root = new URL('./', location.origin + location.pathname.replace(/\/k\/[^/]+\/.*$/, '/')); var abs = function (u) { return new URL(u, root).href; };
@@ -4372,7 +4372,7 @@ function kkExDecorate() {
   document.querySelectorAll('.cardrow.acr[data-aid]').forEach(function (b) { var a = acctId(b.dataset.aid), box = b.querySelector('div[style*="flex:1"]'); if (a && box) kkExSet(box, KKCF.pdHtml('acct', a.name)); });
   var top = DET[DET.length - 1], ds = document.querySelector('#det .dsum'); if (top && top.t === 'acct' && ds) { var a2 = acctId(top.arg && top.arg.id != null ? top.arg.id : top.arg); if (a2) kkExSet(ds, KKCF.pdHtml('acct', a2.name)); }
 }
-var KK_VER = 'kk-v36.12', KK_SHELL = '#shell', KK_TITLE = '#top h1';
+var KK_VER = 'kk-v37.6', KK_SHELL = '#shell', KK_TITLE = '#top h1';
 function kkStandalone() { try { return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches; } catch (e) { return false; } }
 function kkProbe() {
   var d = document.createElement('div');
@@ -5532,7 +5532,7 @@ details.kk-more[open]>summary .kk-dots{background:var(--ink2);color:var(--solid)
   }, true);
   window.KKFX = { state: F, load: load, open: function () { F.open = true; draw(); load(true); } };
   var tries = 0, iv = setInterval(function () { if (C('o')) { clearInterval(iv); load(true); } else if (++tries > 60) clearInterval(iv); }, 1000);
-  setInterval(function () { if (!document.hidden) load(false); }, 60000);
+  setInterval(function () { if (!document.hidden) load(false); }, 600000); // E 與 A/B/C 對齊：前景閒置每 10 分鐘補讀。
 })();
 </script>
 

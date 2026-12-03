@@ -64,6 +64,11 @@ h1,h2,h3,p{margin:0}
 
 .scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 .pg{padding:4px 16px 96px;display:flex;flex-direction:column;gap:12px;min-height:100%}
+.ld-quick{margin:0 16px 10px}
+.ld-quick .ld-quick-btn{min-height:44px;padding-inline:16px;font-size:15px}
+@media(min-width:900px){.ld-quick{display:none}}
+#ldQ{font-size:max(16px, 1em)}
+
 .pg.in-r{animation:inR var(--dur) var(--motion-ease)}
 .pg.in-l{animation:inL var(--dur) var(--motion-ease)}
 .pg.in-f{animation:inF var(--dur) var(--motion-ease)}
@@ -2186,18 +2191,18 @@ async function kkLoad(opt){opt=opt||{};
     KD.o=o;KD.historyRows=Array.isArray(l)?l:null;KD.l=KD.historyRows||[];KD.at=Date.now();KD.atTxt=tpTime(new Date().toISOString());
     LS.set('kk_key',KEY);if(per===0)kkCacheSave();
     const wasErr=S.scn!=='normal';S.scn='normal';S.loading=false;kkApply();KD.loaded=true;
-    if(!sheet.classList.contains('on')||!opt.silent){rollOn=!!opt.silent;render(opt.dir||(wasErr?'f':undefined))}else{rollOn=true;render()}
+    if(!sheet.classList.contains('on')||!opt.silent){rollOn=!!opt.silent;render(opt.dir||(wasErr?'f':undefined),!!opt.silent)}else{rollOn=true;render(undefined,true)}
     if(before){const nw=KD.l.filter(t=>!before.has(t.id)&&!t.voided_at);const inc=nw.filter(t=>t.type==='income');if(inc.length)faceLog(inc.reduce((s,t)=>s+Number(t.amount||0),0),true);else if(nw.length&&nw.some(t=>t.type==='expense'))setMood('logged',true)}
     if(kkFirst){kkFirst=false;kkAfterFirst()}
   }catch(e){
     if(my!==kkSeq)return;S.loading=false;
-    if(e instanceof NetErr){if(KD.loaded||KD.o){S.scn='offline';if(!KD.loaded){kkApply();KD.loaded=true}render();if(!opt.silent)toast(e.message);return}}
+    if(e instanceof NetErr){if(KD.loaded||KD.o){S.scn='offline';if(!KD.loaded){kkApply();KD.loaded=true}render(undefined,!!opt.silent);if(!opt.silent)toast(e.message);return}}
     if(!KD.loaded){S.scn='nokey';KD.err=e.message;render('f')}
     if(!opt.silent)toast(e.message);
   }
 }
 function kkSide(){/* 不擋首頁：訂閱、應收、回報、偏好、上一期分類 */
-  const re=()=>{if(!KD.loaded)return;kkApply();if(!sheet.classList.contains('on'))render();else renderSheetBody()};
+  const re=()=>{if(!KD.loaded)return;kkApply();if(!sheet.classList.contains('on'))render(undefined,true);else renderSheetBody()};
   rpc('kk_subs_list',{}).then(s=>{KD.subs=s;kkCacheSave();re()}).catch(()=>{});
   rpc('opp_receivables',{}).then(r=>{KD.rcv=r;kkCacheSave();re()}).catch(()=>{});
   rpc('kk_reports_list',{p_limit:20}).then(r=>{KD.reps=r;kkCacheSave();re();thIngest(r)}).catch(()=>{});
@@ -2966,7 +2971,15 @@ function kkHistory(a, period, rows, stamp) {
 const PAGES={home:{A:homeA,B:homeB,C:homeC},ledger:{A:ledger,B:ledger,C:ledger},budget:{A:budgetPage,B:budgetPage,C:budgetPage},fixed:{A:fixedA,B:fixedB,C:fixedC},accounts:{A:acctPage,B:acctPage,C:acctPage},looks:{A:looksPage,B:looksPage,C:looksPage}};
 const TITLES={home:'今天',ledger:'帳本',budget:'預算',fixed:'定期',accounts:'帳戶',looks:'外觀設定'},ORDER=['home','ledger','budget','fixed','accounts','looks'];
 const BN=(t,act)=>'<div class="banner" role="status"><span class="mk" aria-hidden="true">!</span><p>'+t+'</p>'+(act||'')+'</div>';
-function render(dir){
+let ldDraftPending=false,ldComposing=false,ldPress=false;
+function settleLdDraft(){
+  if(!ldDraftPending)return;
+  setTimeout(()=>{if(ldDraftPending&&!ldPress&&S.tab==='ledger'&&document.activeElement?.id!=='ldQ'&&!sheet.classList.contains('on'))render()},0);
+}
+function refreshLdResults(d=D()){
+  const results=$('#ldList');if(results)results.innerHTML=ledgerList(d);
+}
+function render(dir,fromSync=false){
   const d=D(),tt=tata(d),lk=S.tab==='looks',acc=S.tab==='accounts'||lk;
   $('#pgTitle').textContent=TITLES[S.tab];$('#tataLine').innerHTML=lk?'6 種外觀，淺色、深色、跟系統':acc?'可動用、淨資產、每個帳戶':S.loading?'核對中，等塔塔回報':tt.line;
   const off=d.scn==='offline'||d.err,lv=$('#live'),lb=$('#liveBtn');lv.classList.toggle('off',off);lb.title=off?'沒有連線':'即時連線中';lb.setAttribute('aria-label',lb.title+'。點一下看記號說明');
@@ -2978,12 +2991,17 @@ function render(dir){
     :d.scn==='update'?BN('有新版本。',B('toast','更新到新版',{cls:'pri',msg:'正式版會在這時重新整理一次。資料不會動。'}))
     :d.scn==='pause'?BN('朋朋即時入帳暫停，今晚 22:00 補。這段時間刷的卡先不會出現。')
     :d.scn==='a2hs'?BN('像 App 一樣用：點瀏覽器的「分享」，再選「加入主畫面」。',B('scnOff','知道了')):'';
+  // A device sync must not replace the native search field or interrupt an IME candidate.
+  if(fromSync&&S.tab==='ledger'&&(ldPress||(main.contains(document.activeElement)&&document.activeElement.id==='ldQ'))&&!S.loading&&!d.err&&d.scn!=='nokey'){
+    ldDraftPending=true;if(!ldPress&&!ldComposing)refreshLdResults(d);return;
+  }
+  ldDraftPending=false;ldComposing=false;
   const keep=dir?null:new Map($$('[data-flip]',main).map(e=>[e.dataset.flip,e.getBoundingClientRect().top]));
   const st=dir?0:main.scrollTop;
   try{bigFace&&bigFace.destroy()}catch(e){}bigFace=null;
   const pre=(S.tab==='home'||S.tab==='ledger')&&!S.loading&&!d.err&&!(S.tab==='home'&&S.v==='A'&&!d.prev&&!d.fut)/* kk-v37：版型 A 今天的帳戶列與欠款卡改由 homeA 排位置 */?acctEntry(d)+(S.tab==='home'&&!d.prev&&!d.fut?debtCard(d):''):'';
   const body=d.scn==='nokey'?gateHtml():S.loading?skeleton():(S.tab==='home'&&(d.prev||d.fut)&&!d.err)?perHome(d):PAGES[S.tab][S.v](d);
-  {const _pn=$('#pnav'),_cm=$('#composer');main.innerHTML='<div class="pg'+(dir?' fresh in-'+dir:'')+'">'+pre+body+'</div>';if(_pn)main.insertBefore(_pn,main.firstChild);kkPlaceComposer(_cm);kkTidyAbc(main)}
+  {const _pn=$('#pnav'),_cm=$('#composer');main.innerHTML='<div class="pg'+(dir?' fresh in-'+dir:'')+'">'+pre+body+'</div>';if(S.tab==='ledger'&&!S.loading&&!d.err&&d.scn!=='nokey')main.insertAdjacentHTML('afterbegin','<div class="ld-quick">'+B('findLedger','查交易',{cls:'ld-quick-btn'})+'</div>');if(_pn)main.insertBefore(_pn,main.firstChild);kkPlaceComposer(_cm);kkTidyAbc(main)}
   main.scrollTop=dir?(S.scroll[S.tab+S.v]||0):st;
   if(keep)$$('[data-flip]',main).forEach(e=>{const o=keep.get(e.dataset.flip);if(o!=null){const dy=o-e.getBoundingClientRect().top;if(Math.abs(dy)>2)anim(e,[{transform:'translateY('+dy+'px)'},{transform:'none'}])}});
   const bf=$('#bigFace');$('#hdFace').style.visibility=bf?'hidden':'';
@@ -3084,6 +3102,7 @@ const ACT={
  excAll(){S.exc.clear();render();if(sheet.classList.contains('on'))renderSheetBody()},
  bseg(el){S.bseg=el.dataset.c;S.sIdx=0;render('f')},
  showVoid(){S.showVoid=!S.showVoid;render();toast(S.showVoid?'作廢的也列出來了':'作廢的收起來了')},
+ findLedger(){const i=$('#ldQ');if(!i)return;const r=i.getBoundingClientRect(),m=main.getBoundingClientRect();main.scrollTop+=r.top-m.top-12;i.focus({preventScroll:true})},
  clearQ(){S.q='';render();const i=$('#ldQ');i&&i.focus({preventScroll:true})},
  unvoid(el){const id=el.dataset.id;S.voided.delete(id);closeSheet();rollOn=true;render();toast('取消作廢，這筆算回來了',()=>S.voided.add(id))},
  subCardSave(el){const id=el.dataset.id,p=S.subFix[id],ac=val('sfAcct');S.subFix[id]=Object.assign({},p,{ac:ac});S.stack.pop();renderSheetBody(true);render();toast('改成從「'+ac+'」扣，已通知塔塔',()=>{S.subFix[id]=p})},
@@ -3394,7 +3413,7 @@ async function quoteGo(force){
     KD.Q={quotes:j.quotes||[],err:false};quoteAt=Date.now();
   }catch(e){KD.Q=KD.Q&&KD.Q.quotes?Object.assign({},KD.Q,{err:false,stale:true}):{quotes:[],err:true};}
   finally{quoteBusy=false;}
-  if(KD.loaded){kkApply();if(sheet.classList.contains('on'))renderSheetBody();else render()}
+  if(KD.loaded){kkApply();if(sheet.classList.contains('on'))renderSheetBody();else render(undefined,true)}
 }
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-quoteAt>300000)quoteGo(false);});
 const qLine=h=>{const lv=h.live;if(!lv)return '';if(lv.fallback)return '即時報價抓不到，用記錄值';return '現價 '+Number(lv.price).toFixed(2)+'（'+(lv.kind==='last'?'成交價':lv.kind==='mid'?'買賣中間價':'昨收')+'）'+(lv.time?'・'+(tpDay(lv.time)===todayISO()?'今天 '+tpTime(lv.time):mdOf(tpDay(lv.time))):'')+(lv.stale?'・舊報價':'')};
@@ -3483,7 +3502,7 @@ async function v32Load(){if(KEY.length<20||!KD.loaded)return;
   if(per!==S.per)return;
   if(pend!==undefined)V32.pend=pend||[];if(flags!==undefined)V32.flags=flags||[];if(reqs!==undefined)V32.reqs=reqs||[];if(rems!==undefined)V32.rems=rems||[];if(bud!==undefined)V32.bud=bud||null;
   const sig=JSON.stringify([V32.pend,V32.flags,V32.reqs,V32.rems,V32.bud,per]);if(sig===V32.sig)return;V32.sig=sig;
-  kkApply();if(!sheet.classList.contains('on'))render();else renderSheetBody()}
+  kkApply();if(!sheet.classList.contains('on'))render(undefined,true);else renderSheetBody()}
 const kkLoad_v31=kkLoad;kkLoad=async function(o){await kkLoad_v31(o);await v32Load().catch(()=>{})};
 const kkApply_v31=kkApply;kkApply=function(){kkApply_v31();v32Apply()};
 function v32Apply(){
@@ -3614,7 +3633,16 @@ phone.addEventListener('click',e=>{if(dragged){dragged=false;e.preventDefault();
 phone.addEventListener('change',e=>{const t=e.target,c=t.dataset&&t.dataset.card;if(c){S.hide[c]=!t.checked;render()}
   else if(t.id==='adDate'&&t.value){keepAdd();S.add.date=toMD(t.value);renderSheetBody()}
   else if(t.id==='acSort'){S.asort=t.value;if(t.value==='custom')initOrder();saveOrd();render();const s=$('#acSort');s&&s.focus({preventScroll:true})}});
-phone.addEventListener('input',e=>{if(e.target.id==='ldQ'){S.q=e.target.value;$('#ldList').innerHTML=ledgerList(D())}});
+phone.addEventListener('compositionstart',e=>{if(e.target.id==='ldQ')ldComposing=true});
+phone.addEventListener('compositionend',e=>{if(e.target.id==='ldQ'){ldComposing=false;S.q=e.target.value;refreshLdResults()}});
+phone.addEventListener('input',e=>{if(e.target.id==='ldQ'&&!ldComposing&&!e.isComposing){S.q=e.target.value;refreshLdResults()}});
+phone.addEventListener('focusout',e=>{if(e.target.id!=='ldQ')return;
+  if(!ldComposing)S.q=e.target.value;else e.target.value=S.q;
+  ldComposing=false;settleLdDraft();
+});
+// Do not replace the tapped result between pointer-down and its click.
+document.addEventListener('pointerdown',()=>{if(document.activeElement?.id==='ldQ')ldPress=true},true);
+for(const event of ['pointerup','pointercancel'])document.addEventListener(event,()=>{if(ldPress){ldPress=false;settleLdDraft()}},true);
 phone.addEventListener('submit',e=>{e.preventDefault();const i=$('input',e.target);if(e.target.id==='composer'){ask(i.value,'feed')}else ask(i.value,'bub');i.value=''});
 document.addEventListener('keydown',e=>{const top=S.stack[S.stack.length-1],ae=document.activeElement,tg=ae?ae.tagName:'';
   if(sheet.classList.contains('on')&&top&&top.k==='add'&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!/INPUT|TEXTAREA|SELECT/.test(tg)){
@@ -3877,7 +3905,7 @@ function updText(name, bal, asof, isCard) { return '[面板請塔塔更新帳戶
 /* ---------- v34.7 手機外殼高度＋除錯讀數 ----------
  不讀螢幕尺寸（不用 screen 物件）。A 模式只在「主畫面模式、100lvh 比視窗多出的高度剛好等於上方安全區」時改用 100lvh 量測值；其他模式照 CSS。
  長按標題 3 秒開關除錯浮層，可切 B／C／D（v34.8 起預設 C，存 localStorage kk_hmode2）。 */
-var KK_VER = 'kk-v37.5', KK_SHELL = '.app', KK_TITLE = '.hd-t h1';
+var KK_VER = 'kk-v37.6', KK_SHELL = '.app', KK_TITLE = '.hd-t h1';
 function kkStandalone() { try { return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches; } catch (e) { return false; } }
 function kkProbe() {
   var d = document.createElement('div');

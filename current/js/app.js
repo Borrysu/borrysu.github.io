@@ -96,7 +96,7 @@ const DB={
  deleted:[]
 };
 const BASK={personal:'個人案',fund:'創作資金',honor:'影展比賽',other:'非本業'};
-const S={layout:2,skin:6,st:'ok',tab:'today',sub:{proj:'proj',opp:'all',life:'rout'},filt:'all',sheet:null,page:null,open:{},more:{},bound:false,thread:[],done:[],err:''};
+const S={layout:2,skin:6,st:'ok',tab:'today',sub:{proj:'proj',opp:'all',life:'overview'},filt:'all',sheet:null,page:null,open:{},more:{},bound:false,thread:[],done:[],err:''};
 const H=[];let usedH=false,undoFn=null,toastT=0,after=null,scrollY={},lastTab='today';
 try{const q=new URLSearchParams(location.search);const sv=JSON.parse(localStorage.getItem('zl3')||'{}');
  S.layout=+(q.get('layout')||sv.layout||2);S.skin=+(q.get('skin')||sv.skin||6);S.st=q.get('state')||'ok';
@@ -146,7 +146,7 @@ function errorBox(z){const n=ZONE[z].n;const why=z==='money'?'這把鑰匙讀不
 
 /* ---------- 等你拍板 ---------- */
 function decActs(d){
- if(d.kind==='talk')return `<div data-dec="${esc(d.id)}"><p class="note">這件要登入和按下送件，面板不給按鈕，只能你本人做。資料備好了：AI 自查完成，等你決定。</p><div class="btns">${d.link?B('打開連結 ↗','ext',d.id,'pri'):''}${B('到對話回大器一句','talk',d.id)}${B('我已經弄好了','pick',d.id,'ghost',' data-k="_done"')}</div></div>`;
+ if(d.kind==='talk')return `<div data-dec="${esc(d.id)}"><p class="note">這件要你本人處理；開啟外部頁面不會代你送出。</p><div class="btns">${d.link?B('打開連結 ↗','ext',d.id,'pri'):''}${B('開啟大器對話','talk',d.id)}${B('我已經弄好了','pick',d.id,'ghost',' data-k="_done"')}</div></div>`;
  const rec=d.opts.find(o=>o.rec)||d.opts[0],rest=d.opts.filter(o=>o!==rec);
  let h=`<div class="btns"><button class="btn pri big" data-act="pick" data-id="${esc(d.id)}" data-k="${esc(rec.k)}"><span>${esc(rec.label)}</span><small>${rec.note?'推薦・'+esc(rec.note):'推薦'}</small></button></div>`;
  if(S.more[d.id])h+=`<div class="btns">${rest.map(o=>`<button class="btn" data-act="pick" data-id="${esc(d.id)}" data-k="${esc(o.k)}">${esc(o.label)}</button>`).join('')}</div><label class="f">寫別的做法<textarea rows="2" placeholder="例：先給我聽兩版再說"></textarea></label>${S.err===d.id?'<p class="err" role="alert">▲ 先寫一句你要的做法，再交給大器。</p>':''}<div class="btns">${B('照我寫的做','pickalt',d.id)}</div>`;
@@ -242,7 +242,7 @@ function zoneProj(){const s=S.sub.proj,ps=projs(),sm=zsum('proj');let h=zoneHead
  return h}
 function oppCard(o){const sn=o.st==='snoozed';
  return `<article class="card" data-card="${esc(o.id)}"><div class="meta">${chip(sn?'明天 8:00 回到清單':o.due,!sn&&o.days<=4)}<span class="lbl">${BASK[o.b]}・${esc(o.org)}</span></div><h3>${esc(o.title)}</h3><p class="amt" style="color:var(--ink)">${esc(oppAmt(o))}</p>
- <div class="btns">${B('深入了解','sheet','opp:'+o.id,'pri')}${sn?B('放回清單','unsnooze',o.id):B('暫存到明天','snooze',o.id)}${B('刪掉','del',o.id,'ghost')}</div></article>`}
+ <div class="btns">${B('看機會資料','sheet','opp:'+o.id,'pri')}${sn?B('放回清單','unsnooze',o.id):B('暫存到明天','snooze',o.id)}${B('刪掉','del',o.id,'ghost')}</div></article>`}
 function zoneOpp(){const s=S.sub.opp,all=opps('all'),sn=opps('snoozed');let h=zoneHead('opp',all.length?`${all.length} 張待看，最急 ${esc(all[0].due)}`:'現在沒有新機會');
  h+=scanRow();
  const tabs=[['all','全部 '+all.length],['snoozed','暫存 '+sn.length]].concat(Object.keys(BASK).map(k=>[k,BASK[k]+' '+opps(k).length]));
@@ -265,6 +265,7 @@ function zoneMoney(){const ss=subs(),d=due7();let h=zoneHead('money',ss.length?`
 function zoneLife(){const s=S.sub.life,rs=routs(),o=over(),tb=tobuy();let h=zoneHead('life',(o.length||tb.length)?`${o.length} 件該做了，${tb.length} 樣要買`:(rs.length?'都顧好了':'還沒有例行事項'));
  if(!S.bound)h+=`<div class="card" style="margin-top:14px;border-style:dashed"><h3 aria-level="2">朋朋還沒綁定</h3><div class="btns">${B('綁定朋朋','bindok',null,'pri')}</div></div>`;
  h+=`<div class="seg" role="group" aria-label="生活分類">${[['rout','例行 '+rs.length],['sup','備品 '+sups().length]].concat(lifeTabs()).map(x=>`<button aria-pressed="${s===x[0]}" data-act="sub" data-id="life:${x[0]}">${x[1]}</button>`).join('')}</div>`;
+ if(s==='overview')return h+lifeOverview();
  if(s==='wish'||s==='ord')return h+lifeShop(s);
  if(s==='rout'){h+=rs.length?`<section class="sec" style="margin-top:14px"><h2 class="vh">例行，最該做的在上面</h2><div class="rows stg">${rs.map(r=>routRow(r)).join('')}</div><div class="mrow">${mb('＋ 新增','add')}</div></section>`:emptyBox('還沒有例行事項','加第一項，例如澆花、剪頭髮，之後點一下就歸零。',B('新增第一項例行','add',null,'pri'))}
  else{const ss=sups();if(!ss.length)return h+emptyBox('還沒有備品清單','把常用的東西加進來，快用完時點一下，就會排進購物清單。',B('新增第一樣備品','add',null,'pri'));
@@ -290,10 +291,14 @@ function sheetHTML(){const [t,id]=S.sheet.split(':');const head=(title)=>`<div c
  if(t==='beats'){const bs=E()?[]:DB.beats;return head('燈號：各程式有沒有報到')+(bs.length?`<div class="rows" style="margin-top:12px">${bs.map(beatRow).join('')}</div>${aifs([aiF('daqi','beats')])}`:`<p style="margin-top:10px">還沒有程式報到過。</p>`)}
  if(t==='dec'||t==='why'){const d=DB.dec.find(x=>x.id===id);
   return head(esc(d.q))+`<div class="meta" style="margin-top:8px">${aiF('daqi','dec:'+d.id)}${chip(d.proj)}<span class="lbl">${esc(d.by)}問・${esc(d.ago)}・來自${esc(d.origin)}</span></div>${d.detail?(typeof decDetailHTML==='function'?decDetailHTML(d,t==='dec'):`<p style="margin-top:8px">${esc(d.detail)}</p>`):''}${t==='dec'?decActs(d):''}${aifs([dinB('dec:'+d.id)])}`}
- if(t==='opp'){const o=DB.opp.find(x=>x.id===id);
-  return head(esc(o.title))+`<dl class="kv"><div><dt>金額</dt><dd>${esc(o.amt)}</dd></div><div><dt>時間</dt><dd>${esc(o.due)}</dd></div><div><dt>來源</dt><dd>${esc(o.org)}・${BASK[o.b]}</dd></div></dl>
-  <p class="h4">集集的判斷</p><p>${esc(o.why)}</p><p class="h4">重點</p><ul class="ul">${o.facts.map(f=>`<li>${esc(f)}</li>`).join('')}</ul>${o.warn.length?`<p class="h4">要注意</p><ul class="ul">${o.warn.map(f=>`<li>▲ ${esc(f)}</li>`).join('')}</ul>`:''}${o.pay?oppPay(o):''}
-  ${aifs([aiF('jiji','opp:'+o.id,o.took?'建好了':'')])}<div class="mrow">${o.st==='snoozed'?mb('↺ 放回清單','unsnooze',o.id):mb('⏸ 暫存到明天','snooze',o.id)}${mb('🗑 刪掉','del',o.id)}${mb('完整公告 ›','page','oppfull:'+o.id)}</div>`}
+ if(t==='opp'){const o=DB.opp.find(x=>x.id===id);if(!o)return head('這件機會已不在了');
+  const open=LWEB(o.url)?B('開啟官方公告','ext',o.id,'pri'):'',c=o.raw||{};
+  const folder=c.folderStatus==='done'?'案子資料夾已建好':c.folderStatus&&c.folderStatus!=='none'?'正在等 Mac 建資料夾':'';
+  return head(esc(oppCardTitle(o)))+`<div class="pc card-contract" data-card-kind="opportunity"><div class="pc-now"><p class="pc-k">機會・${esc(BASK[o.b]||'待看')}</p>
+  ${oppCardTitle(o)!==o.title?`<p class="pc-sub">${esc(o.title)}</p>`:''}${kvs([[o.st==='snoozed'?'暫存至':'截止',o.st==='snoozed'?o.snz:o.due],['金額',o.amt],['主辦',o.org],['資料夾',folder]])}</div>
+  <div class="btns">${B('看完整機會資料','page','oppfull:'+o.id,open?'':'pri')}${open}</div>
+  ${pcSec('值不值得追',o.why)}${pcSec('申請重點',o.facts.join('\n'))}${pcSec('要注意',o.warn.join('\n'))}
+  ${o.pay?oppPay(o):''}${aifs([aiF('jiji','opp:'+o.id,o.took?'建好了':'')])}${cardManage([oppFace(o),mb('改卡名與卡面一句','sheet','cedit:'+o.id)])}</div>`}
  if(t==='proj'){const p=DB.proj.find(x=>x.id===id);
   return head(esc(p.title))+`<div class="meta" style="margin-top:8px">${chip(p.due,p.urg)}<span class="lbl">${esc(p.who)}・${esc(p.money)}</span></div><p style="margin-top:8px">${esc(p.next)}</p><div class="steps">${p.steps.map((s,i)=>`<i class="${i<p.cur?'d':i===p.cur?'c':''}"></i>`).join('')}</div><p class="note">${p.cur<p.steps.length?'現在：'+esc(p.steps[p.cur]):'全部做完'}</p><p class="h4">時間軸</p><ul class="tl">${p.hist.map(h=>`<li>${esc(h)}</li>`).join('')}</ul><div class="btns">${B('跟大器說這件','talk',p.id,'pri wide')}</div>`}
  if(t==='sub'){const s=DB.subs.find(x=>x.id===id);
@@ -350,7 +355,7 @@ function morphKids(a,b){const keyed=new Map();for(let c=a.firstChild;c;c=c.nextS
  for(let c=a.firstChild;c;){const n=c.nextSibling;if(!used.has(c)&&!INJ(c))a.removeChild(c);c=n}}   // bot_voice.js 事後插的霸霸鈕原地留著，不然頭像會重建、也會被重插
 function morphNode(o,n){if(o.nodeType!==n.nodeType)return false;if(o.nodeType===3||o.nodeType===8){if(o.nodeValue!==n.nodeValue)o.nodeValue=n.nodeValue;return true}if(o.nodeType!==1||o.nodeName!==n.nodeName)return false;
  const oa=o.attributes,na=n.attributes;for(let i=oa.length-1;i>=0;i--){const k=oa[i].name;if(!n.hasAttribute(k))o.removeAttribute(k)}for(let i=0;i<na.length;i++){const k=na[i].name,v=na[i].value;if(o.getAttribute(k)!==v)o.setAttribute(k,v)}
- const act=document.activeElement===o;if(/^(INPUT|TEXTAREA|SELECT)$/.test(o.nodeName)){if(!act&&o.value!==n.value)o.value=n.value;if(o.nodeName==='INPUT'&&o.checked!==n.checked)o.checked=n.checked;if(o.nodeName!=='SELECT')return true}
+ const act=document.activeElement===o;if(/^(INPUT|TEXTAREA|SELECT)$/.test(o.nodeName)){if(!act&&!n.hasAttribute('data-card-draft')&&o.value!==n.value)o.value=n.value;if(o.nodeName==='INPUT'&&o.checked!==n.checked)o.checked=n.checked;if(o.nodeName!=='SELECT')return true}
  if(o.classList&&o.classList.contains('bm')&&o.classList.contains('bf')&&o.firstChild)return true;
  if(o.nodeName==='SVG'||o.nodeName==='svg'){if(o.innerHTML!==n.innerHTML)o.innerHTML=n.innerHTML;return true}
  morphKids(o,n);return true}
@@ -365,7 +370,11 @@ function render(dir){const R=document.documentElement;fixTop();
  if(S.page){const ph=pageHTML();if(pg.__h!==ph||pg.hidden||!pg.firstChild){if(!pg.hidden&&pg.firstChild&&shownPage===S.page)morphInto(pg,ph);else pg.innerHTML=ph;pg.__h=ph}pg.hidden=false;if(shownPage!==S.page){if(!shownPage){pg.scrollTop=0;requestAnimationFrame(()=>pg.classList.add('in'))}const b=$('#pBack');if(b&&!S.sheet)b.focus({preventScroll:true})}}
  else if(shownPage){pg.classList.remove('in');setTimeout(()=>{if(!S.page){pg.hidden=true;pg.innerHTML='';pg.__h=null}},RM?0:210)}
  shownPage=S.page;
- if(S.sheet){const sp=S.sheet.split(':');sh.dataset.b=sp[0]==='bot'?sp[1]:({opp:'jiji',sub:'tata',rout:'peng',bind:'peng',proj:'daqi',talk:'daqi'}[sp[0]]||'');sh.innerHTML=sheetHTML();sh.hidden=false;sc.hidden=false;if(shownSheet!==S.sheet){if(!shownSheet)requestAnimationFrame(()=>{sh.classList.add('in');sc.classList.add('in')});sh.scrollTop=0;const c=$('#sClose');if(c)c.focus({preventScroll:true})}}
+ if(S.sheet){const sp=S.sheet.split(':');sh.dataset.b=sp[0]==='bot'?sp[1]:({opp:'jiji',sub:'tata',rout:'peng',bind:'peng',proj:'daqi',talk:'daqi'}[sp[0]]||'');const ch=sheetHTML(),same=shownSheet===S.sheet,common=ch.includes('card-contract')&&sh.querySelector('.card-contract');
+ if(!same||sh.__h!==ch){
+  if(common&&same){const native=[...sh.querySelectorAll('.card-manage[open],.card-choices[open]')].map(el=>el.classList.contains('card-manage')?'.card-manage':'.card-choices');morphInto(sh,ch);native.forEach(sel=>{const det=sh.querySelector(sel);if(det)det.open=true})}
+  else{const keepClose=same&&document.activeElement===sh.querySelector('#sClose');sh.innerHTML=ch;if(keepClose)sh.querySelector('#sClose')?.focus({preventScroll:true})}
+ }sh.__h=ch;sh.hidden=false;sc.hidden=false;if(shownSheet!==S.sheet){if(!shownSheet)requestAnimationFrame(()=>{sh.classList.add('in');sc.classList.add('in')});sh.scrollTop=0;const c=$('#sClose');if(c)c.focus({preventScroll:true})}}
  else if(shownSheet){sh.classList.remove('in');sc.classList.remove('in');setTimeout(()=>{if(!S.sheet){sh.hidden=true;sc.hidden=true;sh.innerHTML=''}},RM?0:210)}
  shownSheet=S.sheet;
  {const wide=matchMedia('(min-width:1000px)').matches,tb=document.querySelector('.tabs'),tp=$('#top');if(tp)R.style.setProperty('--toph',tp.offsetHeight+'px');bgs.forEach(e=>{if(e)e.inert=!!((S.sheet||S.page)&&!(wide&&(e===tb||e===tp)))})}   /* v222（msg 1095／1099／1148）：寬螢幕開著卡片或詳情時，左邊房間與頂列「逐流」仍可按 */pg.inert=!!S.sheet;   /* v179：寬螢幕開著任務頁時，左邊房間導覽（.tabs）沒被頁面蓋住，不能設成 inert，不然整排點不動（老大 msg 1099） */
@@ -1072,7 +1081,7 @@ zoneHead=function(z,sum){const b=ZONE[z].b,bot=BOTS[b];
 
 /* ---------- 拍板、正在跑、最近做完 ---------- */
 decActs=function(d){
- if(d.kind==='talk')return `<div data-dec="${esc(d.id)}"><div class="btns">${d.link?B('打開連結 ↗','ext',d.id,'pri'):''}${mb('✓ 我已經弄好了','pick',d.id,' data-k="_done"')}</div></div>`;
+ if(d.kind==='talk')return `<p class="note">這件要你本人處理；開啟外部頁面不會代你送出。</p><div class="btns">${LWEB(d.link)?B('開啟外部頁面','ext',d.id,'pri'):''}${mb('記錄我已完成','pick',d.id,' data-k="_done"')}</div>`;
  const rec=d.opts.find(o=>o.rec)||d.opts[0],rest=d.opts.filter(o=>o!==rec);
  let h=`<div class="btns"><button class="btn pri big" data-act="pick" data-id="${esc(d.id)}" data-k="${esc(rec.k)}"><span>${esc(rec.label)}</span><small>${rec.note?'推薦・'+esc(rec.note):'推薦'}</small></button></div>`;
  if(S.more[d.id])h+=`<div class="btns">${rest.map(o=>`<button class="btn" data-act="pick" data-id="${esc(d.id)}" data-k="${esc(o.k)}">${esc(o.label)}</button>`).join('')}</div><label class="f">寫別的做法<textarea rows="2"></textarea></label>${S.err===d.id?'<p class="err" role="alert">▲ 先寫一句。</p>':''}<div class="btns">${B('照我寫的做','pickalt',d.id)}</div>`;
@@ -1097,7 +1106,7 @@ projCard=function(p){return `<article class="card cardx">${mineB('proj:'+p.id,p.
 
 /* ---------- 機會 ---------- */
 oppCard=function(o){const sn=o.st==='snoozed';
- return `<article class="card cardx" data-card="${esc(o.id)}">${mineB('opp:'+o.id,o.title)}<div class="meta">${chip(sn?'明天 8:00 回到清單':o.due,!sn&&o.days<=4)}<span class="lbl">${BASK[o.b]}・${esc(o.org)}</span></div><h3>${cgo(esc(o.title),'sheet','opp:'+o.id)}</h3><p class="amt" style="color:var(--ink)">${esc(o.amt)}</p>${aifs([aiF('jiji','opp:'+o.id,o.took?'建好了':'')])}</article>`};
+ return `<article class="card cardx" data-card="${esc(o.id)}">${mineB('opp:'+o.id,o.title)}<div class="meta">${chip(sn?'明天 8:00 回到清單':o.due,!sn&&o.days<=4)}<span class="lbl">${BASK[o.b]}・${esc(o.org)}</span></div><h3>${cgo(esc(oppCardTitle(o)),'sheet','opp:'+o.id)}</h3><p class="amt" style="color:var(--ink)">${esc(o.amt)}</p>${aifs([aiF('jiji','opp:'+o.id,o.took?'建好了':'')])}</article>`};
 scanRow=function(){const on=!!S.scan,turn=on&&Date.now()-(S.scanAt||0)<900;
  return `<div class="scanrow"><span class="lbl">${on?'集集掃描中，約 5～15 分鐘':'上次 8:00 掃描，新增 2 張'}</span><button class="scan${turn?' turn':''}" data-act="scan"${on?' aria-disabled="true"':''} aria-label="${on?'掃描中':'立即掃描'}"><span class="ri" aria-hidden="true">↻</span></button></div>`};
 
@@ -1898,7 +1907,7 @@ const greet=()=>{const h=new Date().getHours();return (h<5?'晚安':h<11?'早安
 /* ---------- 真資料 → 設計稿的資料形狀 ---------- */
 const BK={personal:'personal',funding:'fund',achievement:'honor',other:'other'};
 function mapDec(d){let opts=d.options.map(o=>({k:o.key,label:o.label,note:o.note,rec:o.recommended?1:0}));
- const kind=d.kind==='talk'||!opts.length?'talk':'choice';
+ const kind=d.kind==='talk'?'talk':opts.length?'choice':'pending';
  return {id:d.id,ask:d.ask||'',proj:d.project||'大器',q:d.question,detail:d.detail,kind,by:d.askedBy||'大器',origin:d.origin||'大器',ago:LAGO(d.createdAt),link:LWEB(d.link),opts}}
 const JST={queued:['排隊中',0],running:['進行中',0],waiting_mac:['等 Mac 開機',1],waiting_you:['等你',1],failed:['失敗',1],done:['做完',0]};
 function mapJob(j){const s=JST[j.status]||['進行中',0];return {id:j.id,bot:LBOT(j.agent),who:j.agent||'大器',title:j.title||j.project||'工作',st:s[0],wait:!!s[1],ago:LAGO(j.updatedAt)}}
@@ -2014,7 +2023,7 @@ const LIVE={act:Date.now(),stale:0,at:0,deb:0,IDLE:180000,ON:300000,OFF:1800000}
 const using=()=>!document.hidden&&Date.now()-LIVE.act<LIVE.IDLE;
 function schedule(){clearTimeout(LPOLL);if(LV.net==='auth')return;if(!LIVE.at)LIVE.at=Date.now();const iv=()=>S.scan&&using()?LV.A.CONFIG.FAST_POLL_MS:using()?LIVE.ON:LIVE.OFF;
  LPOLL=setTimeout(async()=>{if(!document.hidden&&Date.now()-LIVE.at>=iv()-1000){await reload()}schedule()},iv())}
-const reload=()=>{LIVE.at=Date.now();LIVE.stale=0;return loadAll().then(()=>{if(S.chat)loadMsgs();pollInbox()})};
+const reload=()=>{LIVE.at=Date.now();LIVE.stale=0;if(S.tab==='life'&&S.sub.life==='todo'&&!S.sheet&&Date.now()-lpAt>=3000)lpLoad(true);return loadAll().then(()=>{if(S.chat)loadMsgs();pollInbox()})};
 
 /* 金鑰提示列：沒金鑰（示範）或金鑰失效時才出現，放在離線條的位置 */
 function keybar(){const o=$('#offline');if(!o)return;
@@ -2053,7 +2062,7 @@ ACT.ext=id=>{const d=DB.dec.find(x=>x.id===id),o=DB.opp.find(x=>x.id===id),u=LWE
 
 /* ---------- 機會 ---------- */
 oppCard=function(o){const sn=o.st==='snoozed';
- return `<article class="card cardx" data-card="${esc(o.id)}">${mineB('opp:'+o.id,o.title)}<div class="meta">${chip(sn?o.snz:o.due,!sn&&o.days<=4)}<span class="lbl">${BASK[o.b]}・${esc(o.org)}</span></div><h3>${cgo(esc(o.title),'sheet','opp:'+o.id)}</h3><p class="amt" style="color:var(--ink)">${esc(o.amt)}</p>${aifs([aiF('jiji','opp:'+o.id,o.took?'建好了':'')])}</article>`};
+ return `<article class="card cardx" data-card="${esc(o.id)}">${mineB('opp:'+o.id,o.title)}<div class="meta">${chip(sn?o.snz:o.due,!sn&&o.days<=4)}<span class="lbl">${BASK[o.b]}・${esc(o.org)}</span></div><h3>${cgo(esc(oppCardTitle(o)),'sheet','opp:'+o.id)}</h3><p class="amt" style="color:var(--ink)">${esc(o.amt)}</p>${aifs([aiF('jiji','opp:'+o.id,o.took?'建好了':'')])}</article>`};
 scanRow=function(){const on=!!S.scan,ls=lastScan();
  return `<div class="scanrow"><span class="lbl">${on?'集集掃描中，約 5～15 分鐘':ls?`上次 ${LMD(ls.at)} ${LHM(ls.at)} 掃描，新增 ${ls.added} 張`:'還沒掃描過'}</span><button class="scan${on?' turn':''}" data-act="scan"${on?' aria-disabled="true"':''} aria-label="${on?'掃描中':'立即掃描'}"><span class="ri" aria-hidden="true">↻</span></button></div>`};
 ACT.scan=async()=>{if(S.scan)return;const f=S.sub.opp,bs=BASK[f]?[f]:['personal','fund','honor','other'],back={fund:'funding',honor:'achievement'};
@@ -2071,11 +2080,6 @@ ACT.restore=async id=>{try{const c=await LV.api.act(id,'restore');if(c){const i=
 async function oppDo(id,action,msg){try{const c=await LV.api.act(id,action);if(c){const i=LV.items.findIndex(x=>x.id===id);if(i>-1)LV.items[i]=c}LV.sig='';paint();toast(msg);schedule()}catch(e){toast('沒有成功：'+LERR(e))}}
 ACT.build=id=>closeThen(()=>oppDo(id,'build','要做了，Mac 的程式會建案子資料夾'));
 ACT.dive=id=>oppDo(id,'dive','已請集集讀完整公告，讀完會放進「完整公告」');
-{const _s=sheetHTML;sheetHTML=function(){const a=S.sheet.split(':');if(a[0]!=='opp')return _s();const o=DB.opp.find(x=>x.id===a[1]);if(!o)return shHead('這張機會不在了');
- const c=o.raw||{},fd=c.folderStatus==='done'?'案子資料夾建好了':c.folderStatus&&c.folderStatus!=='none'?'建資料夾中':'';
- return shHead(esc(o.title))+`<dl class="kv"><div><dt>金額</dt><dd>${esc(o.amt)}</dd></div><div><dt>時間</dt><dd>${esc(o.st==='snoozed'?o.snz:o.due)}</dd></div><div><dt>來源</dt><dd>${esc(o.org)}・${BASK[o.b]}</dd></div></dl>
- ${o.why?`<p class="h4">集集的判斷</p><p>${esc(o.why)}</p>`:''}${o.facts.length?`<p class="h4">重點</p><ul class="ul">${o.facts.map(f=>`<li>${esc(f)}</li>`).join('')}</ul>`:''}${o.warn.length?`<p class="h4">要注意</p><ul class="ul">${o.warn.map(f=>`<li>▲ ${esc(f)}</li>`).join('')}</ul>`:''}
- ${fd?`<p class="note">${esc(fd)}</p>`:''}${aifs([aiF('jiji','opp:'+o.id,o.took?'建好了':fd==='建資料夾中'?'建資料夾中':'')])}<div class="mrow">${o.st==='snoozed'?mb('↺ 放回清單','unsnooze',o.id):mb('⏸ 暫存到明天','snooze',o.id)}${mb('🗑 刪掉','del',o.id)}${mb('完整公告 ›','page','oppfull:'+o.id)}</div>`}}
 {const _p=pageHTML;pageHTML=function(){const a=S.page.split(':');if(a[0]!=='oppfull')return _p();const o=DB.opp.find(x=>x.id===a[1]);
  let h=`<div class="page-in"><div class="phead">${B('‹ 返回','back',null,'ghost',' id="pBack"')}</div>`;if(!o)return h+emptyBox('這張機會不在了','',B('回機會清單','back',null,'pri'))+'</div>';
  const c=o.raw||{},full=LV.full&&LV.full[o.id];
@@ -2181,7 +2185,7 @@ function arrive2(b){headSync();document.querySelectorAll('.hav,#chead').forEach(
 // 等回覆的那隻，頭像改「思考中」
 function waitFaces(){document.querySelectorAll('.hav,#chead').forEach(e=>{const k=e.dataset.b||(e.dataset.id||'').split('|')[0],m=e.querySelector('.bm');if(!m||!k)return;const want=WAITB[k]?'thinking':'idle';if(m.dataset.m!==want&&(m.dataset.m==='idle'||m.dataset.m==='thinking')){m.dataset.m=want;faceSync()}})}
 async function loadMsgs(){const on=S.chat;if(!on||!LV.api)return;const b=on.b,id=ctxItem(on.ctx),scope=chScope(on.ctx);
- try{const ms=await LV.api.msgs(id,b,scope);if(!S.chat||S.chat.b!==b)return;LV.lastThread=ms;const key=JSON.stringify(ms.map(m=>m.id));const fresh=key!==LV.thread,had=LV.thread;LV.thread=key;
+ try{const ms=await LV.api.msgs(id,b,scope);if(S.chat!==on)return;LV.lastThread=ms;const key=JSON.stringify(ms.map(m=>m.id));const fresh=key!==LV.thread,had=LV.thread;LV.thread=key;
   const last=ms[ms.length-1],waiting=b!=='daqi'&&last&&last.kind==='user';
   const pend=CH[b].filter(m=>m.local&&!(m.gray&&ms.some(x=>String(x.body||'').indexOf(m.t)>-1)));
   CH[b]=ms.map(m=>{const g=m.kind==='user'?/^［前情｜([^］]*)］/.exec(String(m.body||'')):null;if(g)return{w:'bot',gray:1,t:g[1],b,at:m.at};const me=m.kind==='user'||m.kind==='run';return{w:me?'me':'bot',at:m.at,t:me?String(m.body||'').replace(/^［老大在逐流[^］]*］\n?/,''):m.body,b,from:scope==='all'?chFrom(m):'',go:scope==='all'?chGo(m):''}}).concat(pend.length?pend:(waiting?[{w:'bot',wait:1,b}]:[]));
@@ -2189,7 +2193,7 @@ async function loadMsgs(){const on=S.chat;if(!on||!LV.api)return;const b=on.b,id
   const lb=ms.filter(m=>m.kind==='bot').pop();if(lb)seenMark(b,lb.id);
   if(fresh){logSync();if(had&&last&&last.kind!=='user'){mood(b,'speaking');hop($('#cAv'));setTimeout(()=>{if(S.chat&&S.chat.b===b)mood(b,'idle')},2200)}else mood(b,waiting?'thinking':'idle')}
   clearTimeout(CPOLL);if(waiting&&!document.hidden&&Date.now()-CPT0<600000)CPOLL=setTimeout(loadMsgs,30000)}   // 2026-11-25 v125：對話開著、最多 10 分鐘、30 秒一次   // 2026-11-24 DB 降載：等回覆時 8 秒改 20 秒
- catch(e){CH[b]=[{w:'bot',t:'對話讀不到：'+LERR(e),b}];logSync()}}
+ catch(e){if(S.chat!==on)return;CH[b]=[{w:'bot',t:'對話讀不到：'+LERR(e),b}];logSync()}}
 {const _o=openChat;openChat=function(b,ctx,el,auto){if(!CH[b])CH[b]=[];clearTimeout(CPOLL);CPT0=Date.now();
  LV.thread='';CH[b]=[{w:'bot',t:'讀取中…',b}];delete UNREAD[b];setTimeout(loadMsgs,0);
  return _o(b,ctx,el,auto)}}
@@ -2510,15 +2514,15 @@ decCard=function(d){return `<article class="card cardx" data-card="${esc(d.id)}"
 decRow=function(d){return `<div class="rowi" data-card="${esc(d.id)}"><button class="rowb" data-act="decopen" data-id="${esc(d.id)}">${bm('daqi','thinking')}<span class="tx"><b>${esc(d.ask)}</b><small>${esc(brief(d.proj,d.ago))}</small></span><span class="rt"><span class="chev" aria-hidden="true">›</span></span></button></div>`};
 // 正在跑、最近做完：一句話，點開看全文
 jobList=function(){const j=jobs();if(!j.length)return `<div class="card"><p>現在沒有在跑的工作。</p></div>`;
- return `<div class="rows">`+j.map(x=>`<div class="rowi" data-card="${esc(x.id)}"><div class="rowb">${aiF(x.bot,'job:'+x.id)}<button class="tx" data-act="sheet" data-id="hjob:${esc(x.id)}" style="min-height:44px;text-align:left"><b>${esc(x.ask)}</b><small>${esc(brief(x.raw&&x.raw.project,x.ago))}</small></button><span class="rt">${chip(x.st,x.wait)}</span></div></div>`).join('')+`</div>`};
+ return `<div class="rows">`+j.map(x=>`<div class="rowi" data-card="${esc(x.id)}"><div class="rowb">${aiF(x.bot,'job:'+x.id)}<button class="tx" data-act="sheet" data-id="hjob:${esc(x.id)}" style="min-height:44px;text-align:left"><b>${esc(jobCardTitle(x.raw||x))}</b><small>${esc(brief(x.raw&&x.raw.project,x.ago))}</small></button><span class="rt">${chip(x.st,x.wait)}</span></div></div>`).join('')+`</div>`};
 evtList=function(n){const e=evts().slice(0,n);if(!e.length)return `<div class="card"><p>還沒有做完的紀錄。</p></div>`;
- return `<div class="rows">`+e.map(x=>`<div class="rowi" data-card="${esc(x.id)}"><div class="rowb">${aiF(x.bot,'evt:'+DB.events.indexOf(x))}<button class="tx" data-act="sheet" data-id="hevt:${esc(x.id)}" style="min-height:44px;text-align:left"><b class="evs">${esc(x.ask)}</b><small>${esc(brief(x.who,x.at))}</small></button></div></div>`).join('')+`</div>`};
+ return `<div class="rows">`+e.map(x=>`<div class="rowi" data-card="${esc(x.id)}"><div class="rowb">${aiF(x.bot,'evt:'+DB.events.indexOf(x))}<button class="tx" data-act="sheet" data-id="hevt:${esc(x.id)}" style="min-height:44px;text-align:left"><b class="evs">${esc(eventCardTitle(x.raw||x))}</b><small>${esc(brief(x.who,x.at))}</small></button></div></div>`).join('')+`</div>`};
 // 案子
 projCard=function(p){return `<article class="card cardx" data-card="${esc(p.id)}" data-act="copen" data-id="page|proj:${esc(p.id)}">${mineB('proj:'+p.id,p.title)}<div class="meta">${chip(p.due,p.urg)}</div><h3>${cgo(esc(p.short||p.title),'page','proj:'+p.id)}</h3>${p.ask?`<p class="pjask">${esc(p.ask)}</p>`:''}<div class="steps" role="img" aria-label="${p.steps.length} 步做到第 ${Math.min(p.cur+1,p.steps.length)} 步">${p.steps.map((s,i)=>`<i class="${i<p.cur?'d':i===p.cur?'c':''}"></i>`).join('')}</div>${p.money&&p.money!=='沒寫金額'?`<p class="note">${esc(p.money)}</p>`:''}${aifs([aiF(WHO[p.id]||'daqi','proj:'+p.id),p.g==='need'||p.g==='doing'?dinB('proj:'+p.id):''])}</article>`};
 // 機會：卡面兩顆基本操作（老大 2026-11-22 追加）
 const oppFace=o=>o.st==='snoozed'?mb('↺ 放回清單','unsnooze',o.id):mb('⏸ 暫存到明天','snooze',o.id)+mb('🗑 不要了','del',o.id);
 oppCard=function(o){const sn=o.st==='snoozed';
- return `<article class="card cardx" data-card="${esc(o.id)}" data-act="copen" data-id="sheet|opp:${esc(o.id)}">${mineB('opp:'+o.id,o.title)}<div class="meta">${chip(sn?o.snz:o.due,!sn&&o.days<=4)}<span class="lbl">${esc(brief(BASK[o.b],askCut(o.org,10)))}</span></div><h3>${cgo(esc(o.ask),'sheet','opp:'+o.id)}</h3><p class="amt" style="color:var(--ink)">${esc(o.amt)}</p><div class="mrow">${oppFace(o)}</div>${aifs([aiF('jiji','opp:'+o.id,o.took?'建好了':'')])}</article>`};
+ return `<article class="card cardx" data-card="${esc(o.id)}" data-act="copen" data-id="sheet|opp:${esc(o.id)}">${mineB('opp:'+o.id,o.title)}<div class="meta">${chip(sn?o.snz:o.due,!sn&&o.days<=4)}<span class="lbl">${esc(brief(BASK[o.b],askCut(o.org,10)))}</span></div><h3>${cgo(esc(oppCardTitle(o)),'sheet','opp:'+o.id)}</h3><p class="amt" style="color:var(--ink)">${esc(o.amt)}</p><div class="mrow">${oppFace(o)}</div>${aifs([aiF('jiji','opp:'+o.id,o.took?'建好了':'')])}</article>`};
 oppRow=function(o){return `<div class="rowi" data-card="${esc(o.id)}"><button class="rowb" data-act="sheet" data-id="opp:${o.id}">${bm('jiji')}<span class="tx"><b>${esc(o.ask)}</b><small>${esc(brief(o.amt,BASK[o.b]))}</small></span><span class="rt">${chip(o.due,o.days<=4)}<span class="chev" aria-hidden="true">›</span></span></button></div>`};
 {const _r=riverItems;riverItems=function(){const ix={};DB.dec.forEach(d=>ix['dec:'+d.id]=d.ask);DB.proj.forEach(p=>ix['proj:'+p.id]=p.ask);DB.opp.forEach(o=>ix['opp:'+o.id]=o.ask);return _r().map(i=>ix[i.id]?Object.assign(i,{t:ix[i.id]}):i)}}
 // 待辦、封存：一句話＋最常用的一顆
@@ -2546,7 +2550,7 @@ function hubSheet(t,id){
   const cur=k==='decision'?(DB.dec.find(d=>d.id===x)||{}).ask:k==='job'?(DB.jobs.find(d=>String(d.id)===x)||{}).ask:(DB.events.find(d=>String(d.id)===x)||{}).ask;
   return shHead('編輯')+`<label class="f">卡面一句（要你做什麼，約 20 字）<input id="heAsk" maxlength="80" value="${esc(r.ask||'')}" placeholder="${esc(cur||'')}"></label><label class="f">${F[0]}<textarea id="heText" rows="4">${esc(r[F[1]]||'')}</textarea></label><label class="f">${F[2]}<textarea id="heDetail" rows="3">${esc(r[F[3]]||'')}</textarea></label><label class="f">案子<input id="heProj" maxlength="120" value="${esc(r.project||'')}"></label>${S.err==='hedit'?'<p class="err" role="alert">▲ 內容不能空白。</p>':''}<div class="btns">${B('存好','hsave',k+'|'+x,'pri wide')}</div>`}
  if(t==='cview'){const [k,x]=id.split(/:(.*)/);const it=(DB[k]||[]).find(q=>q.id===x);if(!it)return shHead('這件不在了');const c=it.raw||{};
-  return shHead(esc(it.ask))+`<p style="margin-top:8px">${esc(c.title||it.title)}</p>`+kvs([['狀態',it.st],['截止',c.deadline?LMD(c.deadline):''],['結案',c.closedAt?LMD(c.closedAt):'']])+fullP('說明',c.why||it.next)+fullP('大器寫的進度',c.progressNote)+`<div class="mrow">${k==='todo'&&!it.run?mb('▶ 去執行','run',x):''}${mb('✎ 改卡面一句','sheet','cedit:'+x)}${k==='todo'?mb('🗑 刪掉','tdel',x):mb('↶ 放回進行中','preopen',x)+mb('🗑 徹底刪除','ppurge',x)}</div>`}
+  return shHead(esc(it.ask||it.title))+((c.title||it.title)!==it.ask?`<p class="note">${esc(c.title||it.title)}</p>`:'')+kvs([['狀態',it.st],['截止',c.deadline?LMD(c.deadline):''],['結案',c.closedAt?LMD(c.closedAt):'']])+fullP('說明',c.why||it.next)+fullP('大器寫的進度',c.progressNote)+`<div class="mrow">${k==='todo'&&!it.run?mb('▶ 去執行','run',x):''}${mb('✎ 改卡面一句','sheet','cedit:'+x)}${k==='todo'?mb('🗑 刪掉','tdel',x):mb('↶ 放回進行中','preopen',x)+mb('🗑 徹底刪除','ppurge',x)}</div>`}
  if(t==='cedit'){const c=LV.items.find(q=>q.id===id)||(LV.arch||[]).find(q=>q.id===id);if(!c)return shHead('這張不在了');
   const cur=(DB.opp.find(q=>q.id===id)||DB.proj.find(q=>q.id===id)||DB.todo.find(q=>q.id===id)||DB.arch.find(q=>q.id===id)||{}).ask;
   return shHead('改卡面')+`<label class="f">卡面一句（要你做什麼，約 20 字）<input id="ceAsk" maxlength="80" value="${esc(c.ask||'')}" placeholder="${esc(cur||'')}"></label><p class="note">留空＝照原文自動摘一句。</p><label class="f">名稱<input id="ceTitle" maxlength="300" value="${esc(c.title||'')}"></label><div class="btns">${B('存好','csave',id,'pri wide')}</div>`}
@@ -2557,7 +2561,6 @@ function hubSheet(t,id){
  if(t==='hjob'||t==='hevt'||t==='hedit'||t==='cview'||t==='cedit'||t==='shelfv'){const h=hubSheet(t,id);if(h)return h}
  let h=_s();
  {const d=(t==='dec'||t==='why')&&DB.dec.find(x=>x.id===a[1]);if(d)h+=(d.projFull&&d.projFull!==d.proj?`<p class="h4">完整內容</p><p style="white-space:pre-wrap">${esc(d.projFull)}</p>`:'')+editRow('decision',a[1])}
- if(t==='opp'&&DB.opp.find(o=>o.id===a[1]))h=h.replace(/<div class="mrow">([\s\S]*?)<\/div>$/,`<div class="mrow">$1${mb('✎ 改卡面一句','sheet','cedit:'+a[1])}</div>`);
  return h}}
 // 拍板抽屜：標題換回全文（卡面是一句話）
 // （原本 sheet 'dec' 的標題就是 d.q 全文，不用改）
@@ -2619,35 +2622,57 @@ WRITE.push('hshelf','hsave','csave','tdel','pkill');
    那隻付完用付款票 hub_pay_report 回報，面板從 hub_pay_list 讀狀態。面板與大器都不碰錢、不存卡號。
    行事曆：打開今天頁、行事曆頁或按「現在更新」寫一筆刷新請求（hub_cal_refresh_request），Mac relay 30 秒內看到就跑一次同步。 */
 const PBY={tata:'塔塔',peng:'朋朋',jiji:'集集'};
+const payBill=id=>id.startsWith('d_');
+function payTerms(id){const b=LV.mo?.bills?.find(q=>'d_b'+q.id===id);
+ if(!b||b.id==null||b.auto||b.paid||LV.duePaid?.['b'+b.id])return null;
+ const payee=typeof b.account==='string'?b.account.trim():'',amount=['string','number'].includes(typeof b.amount)?Number(b.amount):NaN;
+ if(!payee||!Number.isFinite(amount)||amount<=0)return null;
+ const amountText=nt(amount),title=b.name;
+ if(Number(amountText.slice(4).replaceAll(',',''))!==amount)return null;
+ return {src:{kind:'bill',id:b.id,title,amount,amountText,payee,by:'tata'},review:JSON.stringify([b.id,b.due_date,title,amount,payee])}}
+const PAY_CHANGED='帳單資料已變更，這次沒有送出授權。請重新核對。';
 function paySrc(id){const p=PAY[id]||{};
- if(id.indexOf('d_')===0){const d=DB.due.find(q=>q.id===id.slice(2));return d?{kind:'bill',id:d.bid!=null?d.bid:d.id,title:d.name,amount:d.amt,amountText:p.amt,payee:p.to,by:'tata'}:null}
  if(id.indexOf('o_')===0)return {kind:'fee',id:id.slice(2),title:p.title||'報名費',amountText:p.amt,payee:p.to,by:'tata'};
  return {kind:p.by==='peng'?'order':'other',id:id,title:p.title||p.to,amountText:p.amt,payee:p.to,by:p.by||'peng'}}
 function payKeyOf(r){return r.src_kind==='bill'?'d_b'+r.src_id:r.src_kind==='fee'?'o_'+r.src_id:r.src_id}
 function payApplyRows(rows){if(!Array.isArray(rows))return;const seen={};
  rows.filter(r=>!r.test).forEach(r=>{const k=payKeyOf(r),p=PAY[k];if(!p||seen[k])return;seen[k]=1;if(p.st==='count'||p.st==='sending')return;
   if(r.status==='canceled'){if(p.auth&&p.auth.id===r.id){p.st='idle';p.auth=null}return}
+  if(p.auth?.id!==r.id)p.sent=null;
   p.auth=r;p.st=r.status==='authorized'?'auth':r.status;
   if(r.status==='paid'&&r.src_kind==='bill'&&LV.duePaid)LV.duePaid['b'+r.src_id]=`${r.reported_at?LMD(Date.parse(r.reported_at)):'今天'} 你按付款鈕，${r.reported_by||'塔塔'}付了（授權單 #${r.id}）`})}
 const PSTAT=r=>r.status==='authorized'?(r.notify_ok===false?'通知沒送出，大器會再送':r.notified_at?`已通知${PBY[r.assignee]}，等它付`:'授權了，30 秒內通知'+PBY[r.assignee]):r.status==='paid'?`${r.reported_by||PBY[r.assignee]}付好了`:r.status==='failed'?'沒付成':'撤回了';
 function payLog(r){const t=x=>x?LMD(Date.parse(x))+' '+LHM(Date.parse(x)):'';return `<dl class="kvs"><dt>授權單</dt><dd>#${esc(r.id)}</dd><dt>你按下同意</dt><dd>${esc(t(r.authorized_at))}</dd><dt>交給</dt><dd>${esc(PBY[r.assignee]||r.assignee)}</dd><dt>付給</dt><dd>${esc(r.payee)}</dd><dt>金額</dt><dd>${esc(r.amount_text)}</dd><dt>狀態</dt><dd>${esc(PSTAT(r))}</dd>${r.notified_at?`<dt>通知送出</dt><dd>${esc(t(r.notified_at))}</dd>`:''}${r.reported_at?`<dt>回報</dt><dd>${esc(t(r.reported_at))}</dd>`:''}${r.receipt?`<dt>收據</dt><dd>${esc(r.receipt)}</dd>`:''}${r.note?`<dt>備註</dt><dd>${esc(r.note)}</dd>`:''}</dl>`}
-payHTML=function(id){if(LV.mode!=='live'||!LV.api||!LV.api.payAuthorize)return LV.payHTMLDemo(id);const p=PAY[id];if(!p)return '';const r=p.auth,by=PBY[p.by]||'負責的 Bot',lab=`付 ${p.amt} 給 ${p.to}`;let h;
- if(p.st==='count')h=`<div class="pcount" role="status"><div class="pbar2" aria-hidden="true"><i style="animation-delay:-${5-p.n}s"></i></div><p><b><span class="pn">${p.n}</span> 秒後</b>授權${by}付：${esc(p.amt)} 給 ${esc(p.to)}</p><button class="btn wide" data-act="paycancel" data-id="${id}">取消付款</button></div>`;
+payHTML=function(id){if(LV.mode!=='live'||!LV.api||!LV.api.payAuthorize)return LV.payHTMLDemo(id);const p=PAY[id];if(!p)return '';const r=p.auth,by=PBY[p.by]||'負責的 Bot',bill=payBill(id),terms=bill?payTerms(id):null;
+ const shown=p.st==='count'?p.reviewSrc:(p.st==='auth'||p.st==='paid')&&r?{amountText:r.amount_text??p.sent?.amountText,payee:r.payee??p.sent?.payee}:terms?.src;
+ const amt=bill?(shown?.amountText||'未記錄金額'):p.amt,to=bill?(shown?.payee||'未記錄對象'):p.to,lab=`付 ${amt} 給 ${to}`;
+ const buttonLabel=bill&&!terms?'不能授權付款':lab;
+ const btn=bill?(terms?` data-review="${esc(terms.review)}"`:' disabled'):'';
+ const reviewNote=bill?(p.reviewChanged?`<p class="note" role="status">${PAY_CHANGED}</p>`:''):'';
+ const missing=bill&&!terms?'<p class="note">目前無法核對這筆帳單，不能送出授權。</p>':'';
+ let h;
+ if(p.st==='count')h=`<div class="pcount" role="status"><div class="pbar2" aria-hidden="true"><i style="animation-delay:-${5-p.n}s"></i></div><p><b><span class="pn">${p.n}</span> 秒後</b>授權${by}付：${esc(amt)} 給 ${esc(to)}</p><button class="btn wide" data-act="paycancel" data-id="${id}">取消付款</button></div>`;
  else if(p.st==='sending')h=`<p class="pst" role="status"><span class="spin" aria-hidden="true"></span>送出授權中</p>`;
- else if(p.st==='auth'&&r)h=`<p class="pst" role="status"><span class="spin" aria-hidden="true"></span>已授權，等${by}付 ${esc(p.amt)} 給 ${esc(p.to)}</p><p class="note">${esc(PSTAT(r))}</p><div class="mrow">${mb(p.rc?'收起紀錄':'看授權紀錄','payrc',id)}${mb('撤回授權','payundo',id)}</div>${p.rc?payLog(r):''}`;
- else if(p.st==='paid'&&r)h=`<p class="pst ok" role="status">✓ ${esc(r.reported_by||by)}付好了：${esc(p.amt)} 給 ${esc(p.to)}</p>${r.receipt?`<p class="note">收據：${esc(r.receipt)}</p>`:''}<div class="mrow">${mb(p.rc?'收起紀錄':'看授權紀錄','payrc',id)}</div>${p.rc?payLog(r):''}`;
- else if(p.st==='failed'&&r)h=`<p class="err" role="status">▲ ${esc(by)}沒付成${r.note?'：'+esc(r.note):''}</p><button class="btn pri wide" data-act="pay" data-id="${id}">再授權一次：${esc(lab)}</button><div class="mrow">${mb(p.rc?'收起紀錄':'看授權紀錄','payrc',id)}</div>${p.rc?payLog(r):''}`;
- else h=`<button class="btn pri wide" data-act="pay" data-id="${id}">${esc(lab)}</button><p class="note">按下就是授權${by}付這一筆，5 秒內可取消；面板不碰錢。</p>`;
+ else if(p.st==='auth'&&r)h=`<p class="pst" role="status"><span class="spin" aria-hidden="true"></span>已授權，等${by}付 ${esc(amt)} 給 ${esc(to)}</p><p class="note">${esc(PSTAT(r))}</p><div class="mrow">${mb(p.rc?'收起紀錄':'看授權紀錄','payrc',id)}${mb('撤回授權','payundo',id)}</div>${p.rc?payLog(r):''}`;
+ else if(p.st==='paid'&&r)h=`<p class="pst ok" role="status">✓ ${esc(r.reported_by||by)}付好了：${esc(amt)} 給 ${esc(to)}</p>${r.receipt?`<p class="note">收據：${esc(r.receipt)}</p>`:''}<div class="mrow">${mb(p.rc?'收起紀錄':'看授權紀錄','payrc',id)}</div>${p.rc?payLog(r):''}`;
+ else if(p.st==='failed'&&r)h=`<p class="err" role="status">▲ ${esc(by)}沒付成${r.note?'：'+esc(r.note):''}</p><button class="btn pri wide" data-act="pay" data-id="${id}"${btn}>${bill&&!terms?buttonLabel:'再授權一次：'+esc(buttonLabel)}</button>${missing}${reviewNote}<div class="mrow">${mb(p.rc?'收起紀錄':'看授權紀錄','payrc',id)}</div>${p.rc?payLog(r):''}`;
+ else h=`<button class="btn pri wide" data-act="pay" data-id="${id}"${btn}>${esc(buttonLabel)}</button>${missing}${reviewNote}${bill&&!terms?'':`<p class="note">按下就是授權${by}付這一筆，5 秒內可取消；面板不碰錢。</p>`}`;
  return `<div class="payc" data-pay="${id}">${h}</div>`};
-ACT.pay=id=>{if(LV.mode!=='live'||!LV.api||!LV.api.payAuthorize)return LV.payDemo(id);const p=PAY[id];if(!p||p.st==='count'||p.st==='sending'||p.st==='auth'||p.st==='paid'||p.bad)return;
- const src=paySrc(id);if(!src)return toast('找不到這筆的資料，沒有授權');
+ACT.pay=(id,el)=>{if(LV.mode!=='live'||!LV.api||!LV.api.payAuthorize)return LV.payDemo(id);const p=PAY[id];if(!p||p.st==='count'||p.st==='sending'||p.st==='auth'||p.st==='paid'||p.bad)return;
+ const bill=payBill(id),terms=bill?payTerms(id):null;
+ if(bill&&(!terms||el?.dataset.review!==terms.review)){p.reviewChanged=true;paint('keep');return toast(PAY_CHANGED)}
+ const src=bill?terms.src:paySrc(id);if(!src)return toast('找不到這筆的資料，沒有授權');
+ p.reviewSrc=src;p.reviewChanged=false;
  p.prev=p.st;p.st='count';p.n=5;paySync(id);const c=document.querySelector(`[data-pay="${id}"] [data-act=paycancel]`);if(c)c.focus({preventScroll:true});
- PT[id]=setInterval(async()=>{p.n--;if(p.n>0){document.querySelectorAll(`[data-pay="${id}"] .pn`).forEach(e=>{e.textContent=p.n});return}
-  clearInterval(PT[id]);delete PT[id];p.st='sending';paySync(id);
-  try{const r=await LV.api.payAuthorize(src);p.auth=r;p.st='auth';p.rc=0;paySync(id);toast(`授權了，${PBY[src.by]}會收到通知`);setTimeout(payPoll,35000)}
+ PT[id]=setInterval(async()=>{
+  if(bill&&payTerms(id)?.review!==terms.review){
+   clearInterval(PT[id]);delete PT[id];p.st=p.prev==='failed'?'failed':'idle';p.reviewSrc=null;p.reviewChanged=true;paint('keep');return toast(PAY_CHANGED)}
+  p.n--;if(p.n>0){document.querySelectorAll(`[data-pay="${id}"] .pn`).forEach(e=>{e.textContent=p.n});return}
+  clearInterval(PT[id]);delete PT[id];p.st='sending';p.reviewSrc=null;paySync(id);
+  try{const r=await LV.api.payAuthorize(src);p.auth=r;p.sent=bill?src:null;p.st='auth';p.rc=0;paySync(id);toast(`授權了，${PBY[src.by]}會收到通知`);setTimeout(payPoll,35000)}
   catch(e){p.st=p.prev==='failed'?'failed':'idle';paySync(id);toast(NOFN(e)?'資料庫還沒更新，付款授權還沒上線，這筆沒有扣款':e&&e.kind==='forbidden'?'只有老大本人的網址能按付款，這筆沒有授權':'沒送出授權：'+LERR(e))}},1000)};
-ACT.paycancel=id=>{const p=PAY[id];if(!p||p.st!=='count')return;clearInterval(PT[id]);delete PT[id];p.st=p.prev==='failed'?'failed':'idle';paySync(id);toast('付款取消了，沒有授權、沒有扣款')};
-ACT.payundo=id=>{const p=PAY[id];if(!p||!p.auth)return;if(!LV.api.payCancel)return toast('這個動作還沒接上');const aid=p.auth.id;LV.api.payCancel(aid).then(r=>{if(r&&r.ok===false)return toast(r.why||'撤不回');p.auth=null;p.st='idle';paySync(id);toast(`撤回了，請${PBY[p.by]}不要付`);LV.api.say(null,`【付款授權撤回】授權單 #${aid}（${p.amt} 給 ${p.to}）老大撤回了，還沒付就不要付；已經付了請回報`,p.by==='jiji'?'jiji':p.by).catch(()=>{})}).catch(e=>toast('沒撤回：'+LERR(e)))};
+ACT.paycancel=id=>{const p=PAY[id];if(!p||p.st!=='count')return;clearInterval(PT[id]);delete PT[id];p.st=p.prev==='failed'?'failed':'idle';p.reviewSrc=null;paySync(id);toast('付款取消了，沒有授權、沒有扣款')};
+ACT.payundo=id=>{const p=PAY[id];if(!p||!p.auth)return;if(!LV.api.payCancel)return toast('這個動作還沒接上');const aid=p.auth.id,bill=payBill(id),amount=bill?(p.auth.amount_text??p.sent?.amountText??'未記錄金額'):p.amt,payee=bill?(p.auth.payee??p.sent?.payee??'未記錄對象'):p.to;LV.api.payCancel(aid).then(r=>{if(r&&r.ok===false)return toast(r.why||'撤不回');p.auth=null;p.sent=null;p.st='idle';paySync(id);toast(`撤回了，請${PBY[p.by]}不要付`);LV.api.say(null,`【付款授權撤回】授權單 #${aid}（${amount} 給 ${payee}）老大撤回了，還沒付就不要付；已經付了請回報`,p.by==='jiji'?'jiji':p.by).catch(()=>{})}).catch(e=>toast('沒撤回：'+LERR(e)))};
 async function payPoll(){if(LV.mode!=='live'||!LV.api||!LV.api.payList||LV.payNo)return;try{payApplyRows(await LV.api.payList());Object.keys(PAY).forEach(k=>{if(document.querySelector(`[data-pay="${k}"]`))paySync(k)})}catch(e){if(NOFN(e))LV.payNo=1}}
 WRITE.push('payundo');window.__zl=Object.assign(window.__zl||{},{payPoll});
 // 行事曆：更新於幾分鐘前、現在更新
@@ -2662,7 +2687,7 @@ const calUpd=()=>{const a=calAgo();return a?`<div class="mrow calupd"><small>行
 
 /* ---------- 開機 ---------- */
 (async()=>{try{
- const A=await import('./adapter.js?v259');LV.A=A;const q=new URLSearchParams(location.search),mf=q.get('mock');
+ const A=await import('./adapter.js?v260');LV.A=A;const q=new URLSearchParams(location.search),mf=q.get('mock');
  LV.forced=mf!==null&&mf!=='0';LV.nokey=!A.hasKey()&&!A.hasSession()&&!LV.forced;
  if(LV.nokey){loginShow();return}   // v60：沒金鑰也沒登入＝登入頁（示範資料改用 ?mock=1 或登入頁的「先看示範」）
  LV.api=await A.createAdapter();LV.mode=LV.api.mode;
@@ -2678,8 +2703,8 @@ const oppWhat=o=>{const r=o.raw||{},fs=(o.facts||[]).map(String),q=(r.quick||[])
  const f=fs.find(x=>/^(項目|類別|內容|工作|做什麼|要做)[：:]/.test(x))||q.find(x=>!/截止|押標金|報名費|免費/.test(x))||q[0]||o.why||'';return f.replace(/^(項目|類別|內容|工作|做什麼|要做)[：:]\s*/,'')};
 const oppAmt=o=>{const r=o.raw||{},d=r.amountDisplay||'',l=r.amountLabel||'';return d&&l&&d.indexOf(l)<0?l+' '+d:(o.amt||'')};
 oppCard=function(o){const sn=o.st==='snoozed',w=oppWhat(o);
- return `<article class="card cardx ocard" data-card="${esc(o.id)}">${mineB('opp:'+o.id,o.title)}<div class="meta">${chip(sn?o.snz:o.due,!sn&&o.days<=4)}<span class="lbl">${esc(brief(BASK[o.b],o.org))}</span></div><h3>${cgo(esc(o.title),'sheet','opp:'+o.id)}</h3>${w?`<p class="owhat">${esc(w)}</p>`:''}<p class="amt" style="color:var(--ink)">${esc(oppAmt(o))}</p>
- <div class="btns">${B('深入了解','sheet','opp:'+o.id,'pri')}${sn?B('放回清單','unsnooze',o.id):B('暫存到明天','snooze',o.id)}${sn?'':B('不要了','del',o.id,'ghost')}</div>${aifs([aiF('jiji','opp:'+o.id,o.took?'建好了':'')])}</article>`};
+ return `<article class="card cardx ocard" data-card="${esc(o.id)}">${mineB('opp:'+o.id,o.title)}<div class="meta">${chip(sn?o.snz:o.due,!sn&&o.days<=4)}<span class="lbl">${esc(brief(BASK[o.b],o.org))}</span></div><h3>${cgo(esc(oppCardTitle(o)),'sheet','opp:'+o.id)}</h3>${w?`<p class="owhat">${esc(w)}</p>`:''}<p class="amt" style="color:var(--ink)">${esc(oppAmt(o))}</p>
+ <div class="btns">${B('看機會資料','sheet','opp:'+o.id,'pri')}${sn?B('放回清單','unsnooze',o.id):B('暫存到明天','snooze',o.id)}${sn?'':B('不要了','del',o.id,'ghost')}</div>${aifs([aiF('jiji','opp:'+o.id,o.took?'建好了':'')])}</article>`};
 // 拍板卡（老大 2026-11-22：「要我處理事情的卡片 也太省略內容，我哪知道那樣要幹嘛？ 照你的建議做 跟其他做法跟看細節 這些按鈕的位置太不平衡了吧」）
 // 卡面寫完整的問題＋一句為什麼要你定；按鈕：上排「照建議」整列，下排「其他做法」「看細節」等寬並排，定定的臉放同一排右邊
 {const _s=decSlide;decSlide=function(d,n){const r=_s(d,n),raw=d.raw||{};
@@ -2885,11 +2910,11 @@ addEventListener('scroll',()=>{if(!SWD&&document.querySelector('.sw.open'))swClo
 /* ---------- 錢：目標只在大色卡；記帳只留一列入口 ---------- */
 function manualDueLabel(d){return d.in<0?'逾期 '+(-d.in)+' 天':d.in===0?'今天要繳':'剩 '+d.in+' 天'}
 function manualDue(days){return E()?[]:(DB.due||[]).filter(d=>!duePaid(d)&&!d.auto&&d.in<=days).sort((a,b)=>a.in-b.in)}
-function kmLedger2(){const hand=manualDue(7);
- return `${hand.length?`<section class="sec" id="secDue">${sh('tata','要你按的',`待手動繳 ${hand.length} 筆`)}<div class="stack">${hand.map(d=>`<div class="card dr" data-card="${esc(d.id)}" data-manual-bill="${esc(d.id)}" tabindex="-1"><div class="meta">${chip(`${d.due} 截止・${manualDueLabel(d)}`,d.in<=3)}<span class="lbl">要手動繳</span></div><div class="li"><div><h3>${esc(d.name)}</h3></div><span class="amt">${nt(d.amt)}</span></div>${payHTML('d_'+d.id)}</div>`).join('')}</div></section>`:''}
- <section class="sec" id="secLedger"><div class="rows mztata"><div class="rowi"><a class="rowb" href="https://borrysu.github.io/kakeibo/" target="_blank" rel="noopener"><span class="tx"><b>打開塔塔記帳</b><small>記帳、帳單、訂閱在那裡</small></span><span class="rt"><span class="chev" aria-hidden="true">↗</span></span></a></div></div></section>`}
-zoneMoney=function(){if(!LV.mo)return mzHero()+kmLedger2();
- return mzHero()+`<div id="mz2">${mz2HTML()}</div>`+kmAssets()+kmBig()+mzIn()+mzOut()+kmLedger2()};
+function kmPayments(){const hand=manualDue(7);
+ return `${hand.length?`<section class="sec" id="secDue">${sh('kim','待付款決定',`${hand.length} 筆要手動繳`)}<div class="stack">${hand.map(d=>`<div class="card dr" data-card="${esc(d.id)}" data-manual-bill="${esc(d.id)}" tabindex="-1"><div class="meta">${chip(`${d.due} 截止・${manualDueLabel(d)}`,d.in<=3)}<span class="lbl">要手動繳</span></div><div class="li"><div><h3>${esc(d.name)}</h3></div><span class="amt">${nt(d.amt)}</span></div>${payHTML('d_'+d.id)}</div>`).join('')}</div></section>`:''}`}
+function kmLedger2(){return `<section class="sec" id="secLedger"><div class="rows mztata"><div class="rowi"><a class="rowb" href="https://borrysu.github.io/kakeibo/" target="_blank" rel="noopener"><span class="tx"><b>打開塔塔記帳</b><small>補記每筆交易、查帳戶與對帳，到塔塔處理。</small></span><span class="rt"><span class="chev" aria-hidden="true">↗</span></span></a></div></div></section>`}
+zoneMoney=function(){if(!LV.mo)return mzHero()+kmPayments()+kmLedger2();
+ return mzHero()+`<div id="mz2">${mz2HTML()}</div>`+kmPayments()+kmAssets()+kmBig()+mzIn()+mzOut()+kmLedger2()};
 /* ---------- v54（2026-11-22）：錢頁收支趨勢、負債算進淨資產 ----------
    老大原話：「另外錢頁會有現金流？收入？or負債支出？跟收支分析嗎？不確定」「我說的收支分系不是細項 是類似.. hmm 趨勢嗎？這種不確定」
    金金看往後、塔塔看過去；錢頁不放分類細項。大色卡下面、資產與配置上面放一張小圖：近 6 個月每月收入、支出兩根柱並排，
@@ -2953,8 +2978,9 @@ function kmTrend(){if(!LV.mo)return '';
 {const _n=ctxName;ctxName=function(ctx){return (ctx||'').split(':')[0]==='mtrend'?'收支趨勢':_n(ctx)}}
 {const _x=loadExtra;loadExtra=async function(){await _x();const api=LV.api;
  if(ZN('mtr')&&api.moneyTrend&&LV.mo&&!LV.mtrNo)await api.moneyTrend(12).then(d=>{LV.mtr=d&&Array.isArray(d.months)?d:null;LV.mtrErr=''}).catch(e=>{if(NOFN(e))LV.mtrNo='nofn';else if(e&&e.kind==='forbidden')LV.mtrNo='forbidden';else{LV.mtrErr=LERR(e);ZE('mtr')}})}}
-zoneMoney=function(){if(!LV.mo)return mzHero()+kmLedger2();
- return mzHero()+`<div id="mz2">${mz2HTML()}</div>`+kmTrend()+kmAssets()+kmBig()+mzIn()+mzOut()+kmLedger2()};
+zoneMoney=function(){const lead=mzHero()+'<p class="money-scope note">金金看未來現金流、應收和待付款；記帳與對帳交給塔塔。</p>';
+ if(!LV.mo)return lead+kmPayments()+kmLedger2();
+ return lead+`<div id="mz2">${mz2HTML()}</div>`+kmTrend()+kmAssets()+kmBig()+mzIn()+mzOut()+kmPayments()+kmLedger2()};
 window.__zl=Object.assign(window.__zl||{},{loadMon});
 /* ---------- v56（2026-11-22）：案子卡、機會卡底部同一排 ----------
    老大原話：「然後專案面板卡片跟機會卡片的排版再調整一下」「我覺得按鈕跟小臉圖示要同一排，現在好壅塞」
@@ -2962,8 +2988,8 @@ window.__zl=Object.assign(window.__zl||{},{loadMon});
 const kfoot=(acts,faces,mine)=>`<div class="kfoot"><div class="cf-l">${acts||''}</div><div class="cf-r">${(faces||[]).filter(Boolean).join('')}${mine}</div></div>`;
 projCard=function(p){return `<article class="card cardx" data-card="${esc(p.id)}" data-act="copen" data-id="page|proj:${esc(p.id)}"><div class="meta">${chip(p.due,p.urg)}</div><h3>${cgo(esc(p.short||p.title),'page','proj:'+p.id)}</h3>${p.ask?`<p class="pjask">${esc(p.ask)}</p>`:''}<div class="steps" role="img" aria-label="${p.steps.length} 步做到第 ${Math.min(p.cur+1,p.steps.length)} 步">${p.steps.map((s,i)=>`<i class="${i<p.cur?'d':i===p.cur?'c':''}"></i>`).join('')}</div>${p.money&&p.money!=='沒寫金額'?`<p class="note">${esc(p.money)}</p>`:''}${kfoot('',[aiF(WHO[p.id]||'daqi','proj:'+p.id),p.g==='need'||p.g==='doing'?dinB('proj:'+p.id):''],mineB('proj:'+p.id,p.title))}</article>`};
 oppCard=function(o){const sn=o.st==='snoozed',w=oppWhat(o);
- return `<article class="card cardx ocard" data-card="${esc(o.id)}"><div class="meta">${chip(sn?o.snz:o.due,!sn&&o.days<=4)}<span class="lbl">${esc(brief(BASK[o.b],o.org))}</span></div><h3>${cgo(esc(o.title),'sheet','opp:'+o.id)}</h3>${w?`<p class="owhat">${esc(w)}</p>`:''}<p class="amt" style="color:var(--ink)">${esc(oppAmt(o))}</p>`
- +kfoot(B('深入了解','sheet','opp:'+o.id,'pri sm')+(sn?mb('放回清單','unsnooze',o.id):mb('暫存到明天','snooze',o.id))+(sn?'':mb('不要了','del',o.id)),[aiF('jiji','opp:'+o.id,o.took?'建好了':'')],mineB('opp:'+o.id,o.title))+`</article>`};
+ return `<article class="card cardx ocard" data-card="${esc(o.id)}"><div class="meta">${chip(sn?o.snz:o.due,!sn&&o.days<=4)}<span class="lbl">${esc(brief(BASK[o.b],o.org))}</span></div><h3>${cgo(esc(oppCardTitle(o)),'sheet','opp:'+o.id)}</h3>${w?`<p class="owhat">${esc(w)}</p>`:''}<p class="amt" style="color:var(--ink)">${esc(oppAmt(o))}</p>`
+ +kfoot(B('看機會資料','sheet','opp:'+o.id,'pri sm')+(sn?mb('放回清單','unsnooze',o.id):mb('暫存到明天','snooze',o.id))+(sn?'':mb('不要了','del',o.id)),[aiF('jiji','opp:'+o.id,o.took?'建好了':'')],mineB('opp:'+o.id,o.title))+`</article>`};
 // 案子房間的待辦、封存卡：「⋯」與去執行也收到底部同一排
 {const _zp=zoneProj;zoneProj=function(){const s=S.sub.proj;if(s!=='todo'&&s!=='arch')return _zp();
  return _zp().replace(/<article class="card cardx" data-card="([^"]*)" data-act="copen" data-id="sheet\|cview:[^"]*">(<button class="mine"[\s\S]*?<\/button>)([\s\S]*?)(?:<div class="mrow">([\s\S]*?)<\/div>)?<\/article>/g,(m,id,mine,body,acts)=>m.slice(0,m.indexOf('>')+1)+body+kfoot(acts||'',[],mine)+'</article>')}}
@@ -3137,7 +3163,7 @@ function ydSec(){const a=ydJobs();if(!a.length)return '';
  const p=ydParse(j),bz=YD.busy?' disabled':'';
  return shHead(esc(ydFace(j)))+(p.prog?`<p class="note"><b>${esc(p.prog)}</b></p>`:'')+fullP('怎麼做',p.steps.join('\n'))
   +(p.link?`<div class="btns"><a class="btn pri wide" style="text-decoration:none" style="text-decoration:none" href="${esc(p.link)}" target="_blank" rel="noopener noreferrer">打開連結</a></div>`:'')
-  +(p.paste?`<label class="f">${esc(p.paste)}<textarea id="ydPaste" rows="3" placeholder="貼在這裡"></textarea></label><div class="btns">${B(YD.busy?'送出中…':'送出','ydpaste',j.id,'pri wide',bz)}</div>`:'')
+  +(p.paste?`<label class="f">${esc(p.paste)}<textarea id="ydPaste" data-card-draft rows="3" placeholder="貼在這裡"></textarea></label><div class="btns">${B(YD.busy?'送出中…':'貼回這張卡','ydpaste',j.id,'pri wide',bz)}</div>`:'')
   +(p.act&&!p.link?`<div class="btns">${B(esc(p.actLabel),'ydrun',j.id,'pri wide',bz)}</div>`:'')
   +`<div class="btns">${B('我做好了','yddone',j.id,p.act||p.link||p.paste?'ghost wide':'pri wide',bz)}</div>`+kvs([['案子',j.project],['更新',LAGO(j.updatedAt)]])}}
 async function ydCall(id,payload,okMsg){if(YD.busy)return;YD.busy=1;render('keep');
@@ -3203,7 +3229,7 @@ ACT.planrun=async v=>{const [b,id]=v.split('|'),t=DB.todo.find(q=>q.id===id);if(
  return h+(st?`<section class="sec"><h3>步驟</h3>${st}</section>`:'')+`<div class="mrow">${mb(bm('din')+'跟定定規劃','ai','din|proj:'+t.id+'||')}${mb(bm('daqi')+'跟大器規劃','ai','daqi|proj:'+t.id+'||')}</div>`}}
 // 首頁：「正在跑」同一條清單加上交辦，標「交辦」，可篩選（全部、交辦、工作）
 S.jf=S.jf||'all';
-function jiaoRows(){return DB.todo.map(t=>`<div class="rowi" data-card="${esc(t.id)}"><div class="rowb">${aiF('daqi','proj:'+t.id,t.run==='running'?'跑中':'')}<button class="tx" data-act="sheet" data-id="cview:todo:${esc(t.id)}" style="min-height:44px;text-align:left"><b>${esc(t.title||t.ask)}</b><small>${esc(t.st)}</small></button><span class="rt">${chip('交辦')}</span></div></div>`).join('')}
+function jiaoRows(){return DB.todo.map(t=>`<div class="rowi" data-card="${esc(t.id)}"><div class="rowb">${aiF('daqi','proj:'+t.id,t.run==='running'?'跑中':'')}<button class="tx" data-act="sheet" data-id="cview:todo:${esc(t.id)}" style="min-height:44px;text-align:left"><b>${esc(t.ask||t.title)}</b><small>${esc(t.st)}</small></button><span class="rt">${chip('交辦')}</span></div></div>`).join('')}
 {const _h=homeL2;homeL2=function(){const h=_h();if(E()||!DB.todo.length)return h;const i=h.lastIndexOf('<div class="cols">');if(i<0)return h;
  const k=h.indexOf('正在跑',i);if(k<0)return h;const s0=h.lastIndexOf('<section class="sec">',k),e0=h.indexOf('</section>',k);if(s0<0||e0<0)return h;
  const nj=DB.todo.length,nw=jobs().length,f=nw?S.jf:'all';
@@ -3536,20 +3562,19 @@ function calFree(days){const out=[],now=new Date(),t0=new Date();t0.setHours(0,0
  return out}
 const LTA='zl_lt_ask';let ltAsks={};try{ltAsks=JSON.parse(localStorage.getItem(LTA)||'{}')}catch(e){}
 let lpMsgs=null,lpKey='',lpAt=0;
-function lpLoad(){if(!LV.api||!LV.api.msgs||Date.now()-lpAt<8000)return;lpAt=Date.now();
- LV.api.msgs(null,'peng').then(ms=>{const k=JSON.stringify((ms||[]).map(m=>m.id));if(k!==lpKey){lpKey=k;lpMsgs=ms||[];if(S.tab==='life'&&S.sub.life==='todo'&&!S.sheet){LV.sig='';paint()}}}).catch(()=>{})}
-function ltSt(t){const ms=lpMsgs||[];let q=-1;ms.forEach((m,i)=>{if(m.kind==='user'&&m.body.indexOf('【測試】')!==0&&Date.now()-m.at<14*864e5&&m.body.indexOf('待辦編號 '+t.id)>-1)q=i});
- if(q<0)return ltAsks[t.id]&&Date.now()-ltAsks[t.id]<864e5?{run:1,t:'朋朋安排中・'+LHM(ltAsks[t.id])+' 送出'}:null;
- const later=ms.slice(q+1).filter(m=>m.kind!=='user'),r=later.find(m=>m.body.indexOf(t.name)>-1)||later[0];
- return r?{t:'朋朋：'+clip(r.body,40)}:{run:1,t:'朋朋安排中・'+LHM(ms[q].at)+' 送出'}}
-{const f=zoneLife;zoneLife=function(){const h=f();if(S.sub.life!=='todo'||!LV.life)return h;
- const tp=document.createElement('template');tp.innerHTML=h;let ch=0;
- tp.content.querySelectorAll('.rowi[data-card]').forEach(r=>{const t=LT(r.getAttribute('data-card'));if(!t||t.done)return;const st=ltSt(t);
-  r.insertAdjacentHTML('beforeend',`<div class="mrow lta">${mb(bm('peng',st&&st.run?'thinking':'','sm')+(st?(st.run?'看朋朋安排進度':'看朋朋的安排'):'請朋朋安排'),'ltask',t.id)}${st?`<span class="cmpst${st.run?' run':''}">${esc(st.t)}</span>`:'<span class="cmpst">預約、訂位、訂票，或排出適合的時間</span>'}</div>`);ch=1});
- lpLoad();return ch?tp.innerHTML:h}}
-ACT.ltask=(id,el)=>{const t=LT(id);if(!t)return;if(ltSt(t)){openChat('peng','lt:'+id,el,null);return}
- const free=calFree(14).join('\n'),next=Date.now();ltAsks[id]=next;try{localStorage.setItem(LTA,JSON.stringify(ltAsks))}catch(e){}
- botAsk('peng',`【請朋朋安排】待辦「${t.name}」（待辦編號 ${id}）${t.note?'，備註：'+t.note:''}。請幫我預約、訂位或訂票，流程這樣：\n1. 先看我未來 14 天的行事曆空檔，列 2 到 3 個適合的時段給我選，我在逐流回你。\n2. 我選定時段後，你能代辦的（預約、訂位、訂票）先處理。\n3. 要付款一律開付款授權單，等我在逐流按付款鈕，不要直接付、不要代按。\n我沒選時段之前先不要訂。\n我的行事曆（空檔是 9:00 到 21:00 之間至少 1 小時）：\n${free}`,'lt:'+id);setTimeout(lpLoad,4000)};
+async function lpLoad(fresh=false){
+ if(!LV.api||!LV.api.msgs)return;
+ if(!fresh&&Date.now()-lpAt<8000)return;
+ lpAt=Date.now();
+ const serial=++lpSerial;let ms=null;
+ try{ms=(await LV.api.msgs(null,'peng','all')).filter(m=>m.ctx.startsWith('lt:')||m.kind==='user'&&m.body.includes('【請朋朋安排】'))}catch(e){}
+ if(serial!==lpSerial)return;
+ const k=ms===null?'unavailable':JSON.stringify(ms.map(m=>[m.id,m.at,m.ctx,m.body]));
+ lpMsgs=ms;
+ if(k!==lpKey){lpKey=k;if(S.tab==='life'&&S.sub.life==='todo'&&!S.sheet){LV.sig='';paint()}}
+ return ms!==null
+}
+let lpSerial=0;
 {const _n=ctxName;ctxName=function(ctx){const a=(ctx||'').split(':');if(a[0]==='lt'){const t=LT(a[1]);return t?'待辦：'+t.name:''}return _n(ctx)}}
 WRITE.push('ltask');
 /* ---------- v76（2026-11-23）：意見第二批之六，想買卡有縮圖、點開看價格通路付款方式，沒比過價的卡有「萌萌先找」 ----------
@@ -3748,14 +3773,15 @@ function ydPlan(j){const p=ydParse(j),txt=[j.ask,j.title,j.note].join('\n'),ask=
  let verb='',href='',kind='done';
  if(p.act){verb=/登入/.test(txt)?'開始登入':p.actLabel;kind='run'}
  else if(/打給|打電話|電話/.test(ask)){verb='打電話';href=tel?'tel:'+tel.replace(/[\s-]/g,''):'';kind='call'}
- else if(url){href=url;kind='link';verb=/試看|看片|影片|成片|粗剪|剪接|render|\.mp4|\.mov|youtu|vimeo|preview/i.test(ask+' '+url+' '+(j.title||''))?'去看片':/徵件|征件|徵選|甄選/.test(txt)?'看徵件':'打開連結'}
+ else if(url){href=url;kind='link';verb=/試看|看片|影片|成片|粗剪|剪接|render|\.mp4|\.mov|youtu|vimeo|preview/i.test(ask+' '+url+' '+(j.title||''))?'開啟試看帶':/徵件|征件|徵選|甄選/.test(txt)?'看徵件說明':'開啟外部頁面'}
  return {verb,href,kind,reply,step:!!YDS.get()[j.id]}}
 ydMain=function(j){const P=ydPlan(j),id=esc(j.id),bz=YD.busy?' disabled':'';
  if(P.step&&P.reply)return `<span class="ydrep">${B(P.reply[0],'ydyes',j.id+'|'+P.reply[0],'pri',bz)}${B(P.reply[1],'ydno',j.id+'|'+P.reply[1],'',bz)}</span>`;
  if(P.step&&(P.kind==='call'||P.kind==='link'))return B('我做好了','yddone',j.id,'pri',bz);
  if(P.kind==='run')return B(esc(P.verb),'ydrun',j.id,'pri',bz);
  if(P.kind==='link'||(P.kind==='call'&&P.href))return `<a class="btn pri" style="text-decoration:none" href="${esc(P.href)}"${P.kind==='link'?' target="_blank" rel="noopener noreferrer"':''} data-act="ydgo" data-id="${id}">${esc(P.verb)}</a>`;
- if(P.kind==='call')return B('打電話','ydgo',j.id,'pri');
+ if(P.kind==='call')return B('看聯絡方式','sheet','youdo:'+j.id,'pri');
+ if(ydParse(j).paste&&!P.reply)return B('看怎麼貼回','sheet','youdo:'+j.id,'pri');
  if(P.reply)return `<span class="ydrep">${B(P.reply[0],'ydyes',j.id+'|'+P.reply[0],'pri',bz)}${B(P.reply[1],'ydno',j.id+'|'+P.reply[1],'',bz)}</span>`;
  return B('我做好了','yddone',j.id,'pri',bz)};
 ACT.ydgo=(id,el)=>{const o=YDS.get();o[id]=Date.now();YDS.set(o);
@@ -4074,47 +4100,63 @@ const pcLines=t=>{const out=[];String(t||'').replace(/\r/g,'').split('\n').map(x
  return out.map(x=>x.replace(/^\s*(\d+[.、)）]|[①-⑩]|[-・•])\s*/,'')).filter(Boolean)};
 const pcSec=(title,t,ol)=>{const ls=pcLines(t);if(!ls.length)return '';const tag=ol?'ol':'ul';
  return `<div class="pc-sec"><p class="pc-h">${title}</p>${ls.length===1?`<p class="pc-p">${esc(ls[0])}</p>`:`<${tag} class="pc-l">${ls.map(x=>`<li>${esc(x)}</li>`).join('')}</${tag}>`}</div>`};
-function pcView(o){return shHead(esc(o.kick))+`<div class="pc">`
- +`<div class="pc-now${o.urg?' urg':''}"><p class="pc-k">現在要做什麼</p><p class="pc-big">${esc(o.now)}</p>${o.sub?`<p class="pc-sub">${esc(o.sub)}</p>`:''}<div class="pc-chips">${(o.chips||[]).filter(c=>c&&c[0]).map(c=>chip(c[0],c[1])).join('')}</div></div>`
+// 詳情一律先識別同一件事，再看目前狀態、主要動作與細節。
+const cardText=t=>cleanTxt(t).trim();
+const cardManage=xs=>xs&&xs.length?`<details class="pc-more card-manage"><summary>管理卡片</summary><div class="mrow">${xs.join('')}</div></details>`:'';
+function cardLinks(source,skip){const direct=[...new Set((String(source||'').match(HTTPS_RE)||[]).map(u=>u.replace(/[.,;]+$/,'')).filter(u=>u!==skip))];
+ return direct.slice(0,5).map(u=>{let host;try{host=new URL(u).hostname.replace(/^www\./,'')}catch(e){return ''}return `<a class="btn pc-b" href="${esc(u)}" target="_blank" rel="noopener noreferrer">開啟 ${esc(host)}</a>`}).filter(Boolean)}
+const jobCardTitle=r=>cardText(TT(ydFace(r)).h)||cardText(r.title)||'這件工作';
+const eventCardTitle=r=>cardText(r.ask||askCut(r.summary,40))||'這筆工作紀錄';
+const oppCardTitle=o=>cardText(o.ask||o.title)||o.title;
+function pcView(o){return shHead(esc(o.title||o.kick))+`<div class="pc card-contract">`
+ +`<div class="pc-now${o.urg?' urg':''}"><p class="pc-k">${esc(o.kick)}</p>${o.now?`<p class="pc-big">${esc(o.now)}</p>`:''}${o.sub?`<p class="pc-sub">${esc(o.sub)}</p>`:''}<div class="pc-chips">${(o.chips||[]).filter(c=>c&&c[0]).map(c=>chip(c[0],c[1])).join('')}</div></div>`
  +(o.acts&&o.acts.length?`<div class="pc-acts">${o.acts.join('')}</div>`:'')+(o.extra||'')
- +(o.tools&&o.tools.length?`<div class="pc-sec"><p class="pc-h">一鍵到達</p><div class="pc-tools">${o.tools.join('')}</div></div>`:'')
- +(o.secs||[]).join('')+(o.more?`<details class="pc-more"><summary>更多細節</summary>${o.more}</details>`:'')
- +`<div class="mrow pc-edit">${(o.edit||[]).join('')}</div></div>`}
+ +(o.tools&&o.tools.length?`<div class="pc-sec"><h3 class="pc-h">相關連結</h3><div class="pc-tools">${o.tools.join('')}</div></div>`:'')
+ +(o.secs||[]).join('')+(o.more?`<details class="pc-more"><summary>來源與欄位</summary>${o.more}</details>`:'')
+ +cardManage(o.edit)+'</div>'}
 const PCK={waiting_you:'要你做',running:'AI 在做',queued:'排隊中',waiting_mac:'等 Mac',failed:'卡住了',done:'做完了'};
 function pcJob(r,d){const id=String(r.id),st=r.status||'running',s=JST[st]||['進行中',0],p=ydParse(r),bot=LBOT(r.agent),bz=YD.busy?' disabled':'';
- const face=r.ask||askCut(String(r.title||'').replace(/^拍板後續｜/,''),40),Q=`「${face}」`;
+ const face=jobCardTitle(r),Q=`「${face}」`;
  let now,sub='',acts=[],extra='',secs=[];
- if(st==='waiting_you'){now=face;sub=p.prog||'';
+ if(st==='waiting_you'){const act=TT(ydFace(r)).d;now=p.prog||act||'等你完成這一步';sub=p.prog&&act?act:'';
   const main=p.link?`<a class="btn pri pc-main" href="${esc(p.link)}" target="_blank" rel="noopener noreferrer">↗ 打開連結</a>`:p.act?B(esc(p.actLabel),'ydrun',id,'pri pc-main',bz):B('✓ 我做好了','yddone',id,'pri pc-main',bz);
   acts=[main,p.link||p.act?B('✓ 我做好了','yddone',id,'',bz):'',B(bm('daqi')+'交給大器處理','ydhand','daqi|'+id),B('📅 改期','pcsay',`daqi|${Q}改到＿＿再做，原因：`),B('✕ 不做了','ydskip',id)].filter(Boolean);
-  if(p.paste)extra=`<div class="pc-sec"><label class="f">${esc(p.paste)}<textarea id="ydPaste" rows="3" placeholder="貼在這裡"></textarea></label><div class="btns">${B(YD.busy?'送出中…':'送出','ydpaste',id,'pri wide',bz)}</div></div>`;
+  if(p.paste)extra=`<div class="pc-sec"><label class="f">${esc(p.paste)}<textarea id="ydPaste" data-card-draft rows="3" placeholder="貼在這裡"></textarea></label><div class="btns">${B(YD.busy?'送出中…':'貼回這張卡','ydpaste',id,'pri wide',bz)}</div></div>`;
   extra+=`<div class="mrow pc-alt">${mb(bm('baba')+'請霸霸設置','ydhand','baba|'+id)}${mb('還沒好','ydnot',id)}${mb('加註記','ydnote',id)}${mb('問大器','ydq',id)}</div>`;
-  secs.push(pcSec('怎麼做',p.steps.join('\n'),true))}
+  secs.push(pcSec('怎麼做',p.steps.filter(line=>!/^\s*本機檔[：:]/.test(line)).join('\n'),true))}
  else{if(st==='failed'){now='卡住了，選一個處理方式';acts=[B(bm('daqi')+'交給大器重跑','ydhand','daqi|'+id,'pri pc-main'),B('問怎麼了','pcsay',`${bot}|${Q}卡在哪？要我做什麼？`),B('我自己來','pcsay',`daqi|${Q}我自己處理，你先停。`),B('▣ 收起來','hshelf','job|'+id+'|archive')]}
-  else if(st==='waiting_mac'){now='等 Mac 開機，開了會自動接著跑';acts=[B('請大器看 Mac','pcsay',`daqi|${Q}一直在等 Mac，幫我看 Mac 有沒有醒著。`,'pri pc-main'),B('問進度','pcsay',`${bot}|${Q}現在做到哪？`),B('改期','pcsay',`daqi|${Q}改到＿＿再做。`)]}
-  else if(st==='done'){now='做完了'+(r.resultPath?'，成果在下面':'');acts=[r.resultPath?(/^https:\/\//.test(r.resultPath)?`<a class="btn pri pc-main" href="${esc(r.resultPath)}" target="_blank" rel="noopener noreferrer">↗ 打開成果</a>`:B('📁 複製成果位置','pccopy',r.resultPath,'pri pc-main')):'',B('問這件','pcsay',`${bot}|關於${Q}：`),B('接著做下一步','pcsay',`daqi|${Q}做完了，下一步請：`),B('▣ 收起來','hshelf','job|'+id+'|archive')].filter(Boolean)}
-  else{now='不用你動，'+(r.agent||'大器')+'在做';acts=[B('問進度','pcsay',`${bot}|${Q}現在做到哪？`,'pri pc-main'),B('補一句','pcsay',`${bot}|關於${Q}，補充：`)]}
-  sub=face;secs.push(pcSec('在做什麼',String(r.title||'').replace(/^拍板後續｜/,'')),pcSec('做到哪',[p.prog].concat(p.steps).filter(Boolean).join('\n')))}
+  else if(st==='waiting_mac'){now='等 Mac 開機，開了會自動接著跑';acts=[B('請大器看 Mac','pcsay',`daqi|${Q}一直在等 Mac，幫我看 Mac 有沒有醒著。`,'pri pc-main'),B('開對話問進度','pcsay',`${bot}|${Q}現在做到哪？`),B('開對話談改期','pcsay',`daqi|${Q}改到＿＿再做。`)]}
+  else if(st==='done'){now='做完了'+(r.resultPath?'，成果在下面':'');acts=[r.resultPath?(/^https:\/\//.test(r.resultPath)?`<a class="btn pri pc-main" href="${esc(r.resultPath)}" target="_blank" rel="noopener noreferrer">↗ 打開成果</a>`:B('📁 複製成果位置','pccopy',r.resultPath,'pri pc-main')):'',B('開對話問這件','pcsay',`${bot}|關於${Q}：`),B('開對話交代下一步','pcsay',`daqi|${Q}做完了，下一步請：`),B('▣ 收起來','hshelf','job|'+id+'|archive')].filter(Boolean)}
+  else{now='不用你動，'+(r.agent||'大器')+'在做';acts=[B('開對話問進度','pcsay',`${bot}|${Q}現在做到哪？`,'pri pc-main'),B('補一句','pcsay',`${bot}|關於${Q}，補充：`)]}
+  sub='';secs.push(pcSec('目前進度',[p.prog].concat(p.steps).filter(Boolean).join('\n')))}
  if(d)secs.unshift(pcSec('你拍板的問題',d.question));
  let own='';try{const jj=jobs().find(q=>q.id===id)||{raw:r,title:r.title},o=jobOwner(jj);if(o)own=`<div class="mrow">${mb('屬於〈'+esc(o.name)+'〉 ›',o.k==='proj'?'page':'sheet',o.k==='proj'?'proj:'+o.id:'cview:todo:'+o.id)}</div>`}catch(e){}
  const more=kvs([['誰',r.agent],['機器',r.machine],['案子',r.project],['更新',tstr(r.updatedAt)]])+(r.resultPath?`<p class="pc-path">${esc(r.resultPath)}</p>`:'')+own;
- return pcView({kick:(d?'拍板後續・':'')+(PCK[st]||'工作'),now,sub,urg:s[1],chips:[[s[0],s[1]],d?['你選：'+(d.answerLabel||'')]:null,[r.agent],[r.project],[LAGO(r.updatedAt)]],acts,extra,
-  tools:pcBtns([r.title,r.note,r.resultPath].join('\n'),face,r.resultPath),secs,more,edit:[mb('✎ 改這張','sheet','hedit:job:'+id),mb('▣ 封存','hshelf','job|'+id+'|archive'),mb('🗑 刪掉','hshelf','job|'+id+'|delete')]})}
-function pcEvt(r){const id=String(r.id),face=r.ask||askCut(r.summary,40),bot=LBOT(r.actor),Q=`「${face}」`,pth=r.path||'';
- return pcView({kick:'做完了',now:face,chips:[['做完',0],[r.actor],[r.project],[tstr(r.at)]],
-  acts:[pth?(/^https:\/\//.test(pth)?`<a class="btn pri pc-main" href="${esc(pth)}" target="_blank" rel="noopener noreferrer">↗ 打開成果</a>`:B('📁 複製檔案位置','pccopy',pth,'pri pc-main')):'',B('問這件','pcsay',`${bot}|關於${Q}：`),B('接著做下一步','pcsay',`daqi|${Q}做完了，下一步請：`)].filter(Boolean),
-  tools:pcBtns([r.summary,pth].join('\n'),face,pth),secs:[pcSec('做完了什麼',r.summary)],more:pth?`<p class="pc-path">${esc(pth)}</p>`:'',
+ return pcView({title:d?(cardText(d.ask||d.question)||face):face,kick:(d?'拍板後續・':'')+(PCK[st]||'工作'),now,sub,urg:s[1],chips:[d&&d.answerLabel?['你選：'+d.answerLabel]:null,[r.agent?'負責：'+r.agent:''],[r.project],[LAGO(r.updatedAt)]],acts,extra,
+  tools:cardLinks(r.note,st==='waiting_you'?(ydPlan(r).href||r.resultPath):r.resultPath),secs,more,edit:[mb('✎ 改這張','sheet','hedit:job:'+id),mb('▣ 封存','hshelf','job|'+id+'|archive'),mb('🗑 刪掉','hshelf','job|'+id+'|delete')]})}
+function pcEvt(r){const id=String(r.id),face=eventCardTitle(r),bot=LBOT(r.actor),Q=`「${face}」`,pth=r.path||'';
+ return pcView({title:face,kick:'已完成・工作紀錄',chips:[[r.actor?'完成：'+r.actor:''],[r.project],[tstr(r.at)]],
+  acts:[pth?(/^https:\/\//.test(pth)?`<a class="btn pri pc-main" href="${esc(pth)}" target="_blank" rel="noopener noreferrer">↗ 打開成果</a>`:B('📁 複製檔案位置','pccopy',pth,'pri pc-main')):'',B('開對話問這件','pcsay',`${bot}|關於${Q}：`),B('開對話交代下一步','pcsay',`daqi|${Q}做完了，下一步請：`)].filter(Boolean),
+  tools:cardLinks(r.summary,pth),secs:[cardText(r.summary)!==face?pcSec('完成內容',r.summary):''],more:pth?`<p class="pc-path">${esc(pth)}</p>`:'',
   edit:[mb('✎ 改這張','sheet','hedit:event:'+id),mb('▣ 封存','hshelf','event|'+id+'|archive'),mb('🗑 刪掉','hshelf','event|'+id+'|delete')]})}
 {const _s=sheetHTML;sheetHTML=function(){const a=(S.sheet||'').split(':'),t=a[0],id=a.slice(1).join(':');
  if(t==='hjob'||t==='youdo'){const r=hubRow('job',id)||((DB.jobs.find(x=>String(x.id)===id)||{}).raw);if(r)return pcJob(r)}
  if(t==='hevt'){const r=hubRow('event',id)||((DB.events.find(x=>String(x.id)===id)||{}).raw);if(r)return pcEvt(r)}
  if(t==='hdecf'){const d=((LV.hub&&LV.hub.answered)||[]).find(x=>x.id===id),j=d&&decJob(id);if(d&&j)return pcJob(j,d)}
- let h=_s();
- if(t==='dec'||t==='why'){const d=DB.dec.find(x=>x.id===a[1]);if(d){const rec=d.kind==='talk'?null:((d.opts||[]).find(o=>o.rec)||(d.opts||[])[0]);
-  const tl=pcBtns([d.q,d.detail,d.projFull,d.link].join('\n'),askCut(d.ask||d.q,30));
-  const nb=`<div class="pc pc-dec"><div class="pc-now"><p class="pc-k">現在要做什麼</p><p class="pc-big">${d.kind==='talk'?'只有你本人能做：照下面步驟辦':'選一個做法，按下去就交給大器'}</p>${rec?`<p class="pc-sub">大器推薦：${esc(rec.label)}</p>`:''}</div>${tl.length?`<div class="pc-sec"><p class="pc-h">一鍵到達</p><div class="pc-tools">${tl.join('')}</div></div>`:''}</div>`;
-  h=h.replace(/(<div class="shead">[\s\S]*?<\/button><\/div>)/,'$1'+nb).replace('>✎ 編輯<','>✎ 改這張<')}}
- return h}}
+ if(t==='dec'||t==='why'){
+  const d=DB.dec.find(x=>x.id===id);if(!d)return shHead('這件拍板已不在了');
+  const f=decFace(d),multi=d.kind!=='talk'&&decItems(d).length>0,choices=(d.opts||[]).length>0;
+  const raw=cardText(d.q),meta=[d.projFull||d.proj,d.by?d.by+'提出':'',d.ago].filter(Boolean);
+  const alt=f.alt&&choices&&!multi?`<details class="pc-more card-choices"${S.err===d.id?' open':''}><summary>其他做法</summary>${f.more||''}<label class="f">寫你的做法<textarea id="cardChoiceDraft" data-card-draft rows="2"></textarea></label>${S.err===d.id?'<p class="err" role="alert">先寫一句你的做法。</p>':''}<div class="btns">${B('把我的做法交給大器','pickalt',d.id)}</div></details>`:'';
+  const action=t==='why'?'':d.kind==='talk'?f.btns:multi?decDetailHTML(d,true):choices||d.kind==='cardwait'?f.btns:'<p class="note" role="status">這件還沒列出可選的做法。</p>';
+  return shHead(esc(f.q||'這件拍板'))+`<div class="pc card-contract" data-card-kind="decision"><div class="pc-now">
+   <p class="pc-k">${d.kind==='talk'?'要你本人完成':'等你拍板'}</p>${meta.length?`<p class="pc-sub">${esc(meta.join('・'))}</p>`:''}</div>
+   ${t==='dec'?`<section class="pc-sec card-choice-main" aria-label="這件怎麼回"><h3 class="pc-h">這件怎麼回</h3><div data-dec="${esc(d.id)}">${action}${alt}</div></section>`:''}
+   <section class="pc-sec"><h3 class="pc-h">問題與背景</h3>${raw&&raw!==f.q?`<p class="pc-p">${esc(raw)}</p>`:''}${(!multi||t==='why')&&d.detail?decDetailHTML(d,false):''}${!d.detail&&(!raw||raw===f.q)?'<p class="note">沒有另外附背景。</p>':''}</section>
+   ${aifs([dinB('dec:'+d.id)])}${cardManage([editRow('decision',id)])}</div>`;
+ }
+ return _s()}}
+
 // 3 案子步驟：每一步「▶ 執行這步」（走既有 opp_run；先在這張卡寫一則【只做這一步】，櫃台照這則只做那一步）
 const PSR={};
 {const _p=pageHTML;pageHTML=function(){const h=_p(),x=(S.page||'').split(':');if(x[0]!=='proj')return h;const p=DB.proj.find(q=>q.id===x[1]);if(!p||!p.raw||!p.raw.id)return h;
@@ -4335,14 +4377,14 @@ function icSwap(root){if(!root||!root.querySelectorAll)return;const els=[];if(ro
 {const _r=render;render=function(d){_r(d);icSwap(document.getElementById('app'));lpHydrate()}}
 new MutationObserver(ms=>{ms.forEach(m=>m.addedNodes.forEach(x=>{if(x.nodeType===1)icSwap(x);else if(x.nodeType===3&&x.parentNode&&x.parentNode.closest&&x.parentNode.closest(EMO_SEL)){EMO_RE.lastIndex=0;if(EMO_RE.test(x.nodeValue))icSwap(x.parentNode.closest(EMO_SEL))}}))}).observe(document.body,{childList:true,subtree:true,characterData:false});
 // 2 要你做彈出卡：主要 2～3 顆，其他收進「更多做法」
-const YDM={};
+const YDM={};let cardYouReply=()=>'';
 {const _j=pcJob;pcJob=function(r,d){const h=_j(r,d);if((r.status||'')!=='waiting_you')return h;
  const id=String(r.id),p=ydParse(r),bz=YD.busy?' disabled':'',face=r.ask||askCut(String(r.title||'').replace(/^拍板後續｜/,''),40),Q=`「${face}」`;
- const main=p.link?`<a class="btn pri pc-main" href="${esc(p.link)}" target="_blank" rel="noopener noreferrer">${ic('ext')}打開連結</a>`:p.act?B(ic('play')+esc(p.actLabel),'ydrun',id,'pri pc-main',bz):B(ic('check')+'我做好了','yddone',id,'pri pc-main',bz);
- const sec=[p.link||p.act?B(ic('check')+'我做好了','yddone',id,'pc-2',bz):'',B(ic('hand')+'交給大器','ydhand','daqi|'+id,'pc-2'),p.link||p.act?'':B(ic('x')+'不做了','ydskip',id,'pc-2')].filter(Boolean);
- const more=[p.link||p.act?mb(ic('x')+'不做了','ydskip',id):'',mb(ic('team')+'請霸霸設置','ydhand','baba|'+id),mb(ic('wait')+'還沒好','ydnot',id),mb(ic('note')+'加註記','ydnote',id),mb(ic('chat')+'問大器','ydq',id),mb(ic('cal')+'改期','pcsay',`daqi|${Q}改到＿＿再做，原因：`)].filter(Boolean);
+ const P=ydPlan(r),follow=cardYouReply(r),main=P.kind==='call'&&!P.href?'<p class="note">原卡沒留電話號碼，可看下方步驟或問大器。</p>':p.paste&&P.kind==='done'&&!P.reply?'':ydMain(r);
+ const sec=follow?[]:[B(ic('hand')+'交給大器處理','ydhand','daqi|'+id,'pc-2')];
+ const more=[mb(ic('x')+'不做了','ydskip',id),mb(ic('team')+'請霸霸設置','ydhand','baba|'+id),mb(ic('wait')+'還沒好','ydnot',id),mb(ic('note')+'加註記','ydnote',id),mb(ic('chat')+'問大器','ydq',id),mb(ic('cal')+'改期','pcsay',`daqi|${Q}改到＿＿再做，原因：`)].filter(Boolean);
  const op=!!YDM[id];
- const acts=`<div class="pc-acts v94">${main}<div class="pc-2s">${sec.join('')}</div></div><div class="pc-mo${op?' open':''}"><button class="mb pc-mot" data-act="ydmore" data-id="${esc(id)}" aria-expanded="${op}">更多做法 ${ic('more','mo-c')}</button><div class="pc-mol"><div>${more.join('')}</div></div></div>`;
+ const acts=`<div class="pc-acts v94"><div class="card-primary">${main}</div><div class="pc-2s">${sec.join('')}</div></div>${follow}<div class="pc-mo${op?' open':''}"><button class="mb pc-mot" data-act="ydmore" data-id="${esc(id)}" aria-expanded="${op}">更多做法 ${ic('more','mo-c')}</button><div class="pc-mol"><div>${more.join('')}</div></div></div>`;
  return h.replace(/<div class="pc-acts">[\s\S]*?<\/div>/,acts).replace(/<div class="mrow pc-alt">[\s\S]*?<\/div>/,'')}}
 ACT.ydmore=id=>{YDM[id]=!YDM[id];document.querySelectorAll('.pc-mo').forEach(el=>{const b=el.querySelector('.pc-mot');if(!b||b.dataset.id!==id)return;el.classList.toggle('open',!!YDM[id]);b.setAttribute('aria-expanded',String(!!YDM[id]))})};
 // 3 任務「這件接下來」：建議卡整張可點；做完了改細框小鈕
@@ -4523,50 +4565,99 @@ WRITE.push('blksave','blkdone','blkhand');
 // 2 待辦：朋朋安排就地選時段
 const LTP='zl_lt_pick';let ltPicks={};try{ltPicks=JSON.parse(localStorage.getItem(LTP)||'{}')}catch(e){}
 const LT2={own:{}};
-function ltOk(m){return m&&Date.now()-m.at<14*864e5&&String(m.body||'').indexOf('【測試】')<0}
-function ltYear(mo){const n=new Date();let y=n.getFullYear();if(mo<n.getMonth()+1-2)y++;return y}
-function ltSlots(txt){const out=[],seen={};const re=/(\d{1,2})\s*\/\s*(\d{1,2})[^\n\d]{0,10}?(上午|中午|下午|晚上)?\s*(\d{1,2})(?:\s*[:：]\s*(\d{2})|\s*點(半)?)(?:\s*[-~～到至]\s*(上午|中午|下午|晚上)?\s*(\d{1,2})(?:\s*[:：]\s*(\d{2})|\s*點(半)?)?)?/g;let m;
- const H=(ap,h)=>{h=+h;if((ap==='下午'||ap==='晚上')&&h<12)h+=12;if(ap==='中午'&&h<11)h+=12;return h};
- while((m=re.exec(String(txt||'')))&&out.length<3){const mo=+m[1],d=+m[2];if(mo<1||mo>12||d<1||d>31)continue;const h1=H(m[3],m[4]);if(h1>23)continue;
-  const mi1=m[5]||(m[6]?'30':'00'),dt=new Date(ltYear(mo),mo-1,d),wd=WD[dt.getDay()];
-  let lab=`${mo}/${d}（${wd}）${String(h1).padStart(2,'0')}:${mi1}`;if(m[8]){const h2=H(m[7]||m[3],m[8]);if(h2<=24)lab+=`～${String(h2).padStart(2,'0')}:${m[9]||(m[10]?'30':'00')}`}
-  if(!seen[lab]){seen[lab]=1;out.push(lab)}}
- return out}
-function ltSt2(t){const ms=(lpMsgs||[]).filter(ltOk);let q=-1,p=-1;
- ms.forEach((m,i)=>{if(m.kind!=='user'||String(m.body).indexOf('待辦編號 '+t.id)<0)return;if(/就這個時段/.test(m.body))p=i;else q=i});
- const lp=ltPicks[t.id]&&Date.now()-ltPicks[t.id].at<7*864e5?ltPicks[t.id]:null,la=ltAsks[t.id]&&Date.now()-ltAsks[t.id]<864e5?ltAsks[t.id]:0;
- if(p>q&&p>-1){const sl=(ltClean(ms[p].body).match(/就這個時段[：:]\s*(.+)$/)||[])[1]||(lp&&lp.slot)||'';const r=ms.slice(p+1).find(m=>m.kind!=='user');return {k:'picked',slot:sl.trim(),at:ms[p].at,r}}
- if(q<0){if(lp)return {k:'picked',slot:lp.slot,at:lp.at};if(la)return {k:'wait',at:la};return null}
- if(lp&&lp.at>ms[q].at)return {k:'picked',slot:lp.slot,at:lp.at};
- const later=ms.slice(q+1).filter(m=>m.kind!=='user');if(!later.length)return {k:'wait',at:ms[q].at};
- const withS=later.slice().reverse().find(m=>ltSlots(m.body).length),r=withS||later[later.length-1];return {k:'slots',slots:withS?ltSlots(withS.body):[],r}}
+// 候選必須同時有待辦對話 scope 與這一輪的識別碼；共用聊天不是可驗證的提案。
+const ltRef=m=>((String(m.body||'').match(/【時段單：([a-f0-9-]{36})】/)||[])[1]||'');
+const ltReplyRef=m=>((String(m.body||'').match(/^【時段單：([a-f0-9-]{36})】[ \t]*(?:\r?\n|$)/)||[])[1]||'');
+const ltKind=m=>((String(m.body||'').match(/【逐流時段：(安排|確認)】/)||[])[1]||'');
+const ltRecent=(at,days)=>Number.isFinite(at)&&at>0&&Date.now()>=at&&Date.now()-at<days*864e5;
+function ltSlots(txt,requestedAt,now=Date.now()){
+ const out=[],seen=new Set(),day=864e5,hrs=8*36e5;
+ const base=new Date(requestedAt+hrs),baseDay=Date.UTC(base.getUTCFullYear(),base.getUTCMonth(),base.getUTCDate());
+ const re=/^\s*(?:[-•]\s*)?時段[：:]\s*(?:(\d{4})[/-])?(\d{1,2})[/-](\d{1,2})(?:\s*[（(][日一二三四五六][）)])?\s+(\d{1,2})[:：](\d{2})\s*[-~～到至]\s*(\d{1,2})[:：](\d{2})(?:\s*(?:台灣時間|臺灣時間|UTC\+08:00))?\s*$/;
+ for(const line of String(txt||'').split(/\r?\n/)){
+  const m=line.match(re);if(!m)continue;
+  const [,yy,mo,dd,hh,mi,eh,em]=m;const y=yy?+yy:base.getUTCFullYear()+(+mo<base.getUTCMonth()+1?1:0);
+  const dt=Date.UTC(y,+mo-1,+dd),d=new Date(dt),hm=+hh*60+Number(mi),end=+eh*60+Number(em);
+  if(d.getUTCFullYear()!==y||d.getUTCMonth()+1!==+mo||d.getUTCDate()!==+dd||
+    dt<baseDay||dt>=baseDay+14*day||+hh>23||+mi>59||+eh>23||+em>59||end<=hm||dt+hm*60000-hrs<=now)continue;
+  const label=`${y}/${+mo}/${+dd}（${WD[d.getUTCDay()]}） ${hh.padStart(2,'0')}:${mi}～${eh.padStart(2,'0')}:${em}`;
+  if(!seen.has(label)){seen.add(label);out.push(label);if(out.length===3)break}
+ }
+ return out
+}
+function ltSt2(t){
+ const ctx='lt:'+t.id,ms=(lpMsgs||[]).filter(m=>m.ctx===ctx&&ltRecent(m.at,14)&&!String(m.body).includes('【測試】')).sort((a,b)=>a.id-b.id);
+ const qs=ms.filter(m=>m.kind==='user'&&ltKind(m)&&ltRef(m));
+ const q=qs.at(-1),la=ltAsks[t.id],lp=ltPicks[t.id];
+ const local=ltRecent(la?.at,1)&&(!q||la.ref!==ltRef(q)&&la.at>=q.at);
+ if(lp?.ref&&ltRecent(lp.at,7)&&(!q||ltKind(q)!=='確認'&&lp.at>=q.at)&&(!local||lp.at>=la.at))return {k:'picked',slot:lp.slot};
+ if(local)return {k:'wait',at:la.at};
+ if(q){
+  const ref=ltRef(q),r=ms.filter(m=>m.id>q.id&&m.at>=q.at&&m.kind==='bot'&&ltReplyRef(m)===ref).at(-1);
+  if(ltKind(q)==='確認')return {k:'picked',slot:ltClean(q.body.split('\n').at(-1)).replace(/^就這個時段[：:]\s*/,''),r};
+  if(r)return {k:'slots',slots:ltSlots(r.body,q.at),r,ref};
+  return {k:'wait',at:q.at,unverified:ms.some(m=>m.id>q.id&&m.at>=q.at&&m.kind==='bot'&&!ltReplyRef(m))}
+ }
+ const legacy=(lpMsgs||[]).some(m=>m.kind==='user'&&ltRecent(m.at,14)&&m.body.includes('【請朋朋安排】')&&m.body.includes(`（待辦編號 ${t.id}）`));
+ if(legacy||ltRecent(la,1))return {k:'legacy'};
+ return null
+}
 const ltClean=s=>String(s||'').replace(/^［[^］]*］\s*/,'').replace(/\s+/g,' ').trim();
 function lt2HTML(t){const st=ltSt2(t),id=esc(t.id),own=LT2.own[t.id];
- const ownBox=own?`<div class="lt2-own"><input id="lt2In_${id}" type="text" maxlength="60" autocomplete="off" placeholder="例：11/28 下午三點、週末都可以" aria-label="自己填時間"><button type="button" class="lt2-go" data-act="ltown" data-id="${id}">送出</button></div>`:'';
- const ownC=`<button type="button" class="lt2-c dim" data-act="ltownt" data-id="${id}" aria-expanded="${!!own}">${own?'收起':'自己填時間'}</button>`;
+ const ownBox=own?`<div class="lt2-own"><input id="lt2In_${id}" type="text" maxlength="60" autocomplete="off" placeholder="例：11/28 下午三點、週末都可以" aria-label="希望的時間"><button type="button" class="lt2-go" data-act="ltown" data-id="${id}">請朋朋提案</button></div>`:'';
+ const ownC=`<button type="button" class="lt2-c dim" data-act="ltownt" data-id="${id}" aria-expanded="${!!own}">${own?'收起':'提供希望時間'}</button>`;
  if(!st)return `<div class="lt2"><button type="button" class="lt2-c ask" data-act="ltplan" data-id="${id}">${bm('peng','','sm')}<span>請朋朋排時間</span></button>${ownC}</div>${ownBox}`;
- if(st.k==='wait')return `<div class="lt2"><span class="lt2-st run">${bm('peng','thinking','sm')}<span>朋朋排時段中・${LHM(st.at)} 送出</span></span></div>`;
- if(st.k==='slots')return `<div class="lt2 col">${st.slots.length?`<p class="lt2-h">${bm('peng','','sm')}<span>朋朋排了這幾個時段，點一個：</span></p>`:`<p class="lt2-h">${bm('peng','','sm')}<span>朋朋：${esc(clip(ltClean(st.r.body),60))}</span></p>`}<div class="lt2-sl">${st.slots.map((s,i)=>`<button type="button" class="lt2-c slot" data-act="ltslot" data-id="${id}|${i}">${esc(s)}</button>`).join('')}${ownC}<button type="button" class="lt2-c dim" data-act="ltchat" data-id="${id}">看朋朋回什麼</button></div></div>${ownBox}`;
- return `<div class="lt2 col"><p class="lt2-st ok">${ic('check')}<span>已選 ${esc(st.slot||'時段')}，朋朋代辦中</span></p>${st.r?`<p class="lt2-r">朋朋：${esc(clip(ltClean(st.r.body),70))}</p>`:''}<div class="lt2-sl">${ownC.replace('自己填時間','改時間')}${st.r?`<button type="button" class="lt2-c dim" data-act="ltchat" data-id="${id}">看朋朋回什麼</button>`:''}</div></div>${ownBox}`}
+ if(st.k==='wait')return `<div class="lt2"><span class="lt2-st run">${bm('peng','thinking','sm')}<span>已請朋朋排時間・${LHM(st.at)}${st.unverified?'；有回覆，尚不能確認時段':''}</span></span><button type="button" class="lt2-c dim" data-act="ltchat" data-id="${id}">看這筆待辦的對話</button>${ownC}</div>${ownBox}`;
+ if(st.k==='legacy')return `<div class="lt2 col"><p>舊提案無法確認屬於這筆待辦。</p><div class="lt2-sl"><button type="button" class="lt2-c ask" data-act="ltplan" data-id="${id}">重新請朋朋排時間</button><button type="button" class="lt2-c dim" data-act="ltlegacy">看朋朋總對話</button></div></div>`;
+ if(st.k==='slots')return `<div class="lt2 col">${st.slots.length?`<p class="lt2-h">${bm('peng','','sm')}<span>選定後會交給朋朋代辦（台灣時間）：</span></p>`:`<p class="lt2-h">${bm('peng','','sm')}<span>有回覆，但沒有可直接選的時段。</span></p>`}<div class="lt2-sl">${st.slots.map(s=>`<button type="button" class="lt2-c slot" data-act="ltslot" data-id="${esc(JSON.stringify([t.id,st.r.id,st.ref,s]))}">${esc(s)}</button>`).join('')}${ownC}<button type="button" class="lt2-c dim" data-act="ltchat" data-id="${id}">看朋朋回什麼</button></div></div>${ownBox}`;
+ return `<div class="lt2 col"><p class="lt2-st ok">${ic('check')}<span>已把 ${esc(st.slot||'選定時段')} 交給朋朋</span></p>${st.r?`<p class="lt2-r">朋朋：${esc(clip(ltClean(st.r.body.replace(/【時段單：[a-f0-9-]{36}】/,'')),70))}</p>`:''}<div class="lt2-sl">${ownC.replace('提供希望時間','請朋朋重排')}${st.r?`<button type="button" class="lt2-c dim" data-act="ltchat" data-id="${id}">看朋朋回什麼</button>`:''}</div></div>${ownBox}`}
 {const f=zoneLife;zoneLife=function(){const h=f();if(S.sub.life!=='todo'||!LV.life)return h;
  const tp=document.createElement('template');tp.innerHTML=h;let ch=0;
  tp.content.querySelectorAll('.rowi[data-card]').forEach(r=>{const t=LT(r.getAttribute('data-card'));r.querySelectorAll('.lta').forEach(x=>{x.remove();ch=1});if(!t||t.done)return;r.insertAdjacentHTML('beforeend',lt2HTML(t));ch=1});
- return ch?tp.innerHTML:h}}
-async function ltSend(t,body,shown){if(!LV.api||!LV.api.say){toast('離線中，連上再按');return false}
- try{await LV.api.say(null,`［老大在逐流按了動作鈕，給你的指示：${body.replace(/[［］]/g,c=>c==='［'?'（':'）').replace(/\n/g,' ')}］\n${shown}`,'peng')}catch(e){toast('沒送出：'+LERR(e));return false}
- lpAt=0;setTimeout(lpLoad,600);return true}
-ACT.ltplan=async id=>{const t=LT(id);if(!t)return;const free=calFree(14).join('；');ltAsks[id]=Date.now();try{localStorage.setItem(LTA,JSON.stringify(ltAsks))}catch(e){}LV.sig='';paint();
- const ok=await ltSend(t,`【請朋朋安排】待辦「${t.name}」（待辦編號 ${id}）${t.note?'，備註：'+t.note:''}。請先看我未來 14 天的行事曆空檔，列 2 到 3 個適合的時段給我選，每個時段一行，格式「時段：11/26（三）14:00～15:00」，我會在逐流點一個。我選定前先不要訂。選定後能代辦的（預約、訂位、訂票）先處理；要付款一律開付款授權單，等我在逐流按付款鈕，不要直接付。我的行事曆（9:00 到 21:00 之間至少 1 小時的空檔）：${free}`,`請幫我排「${t.name}」的時間`);
- if(ok)toast('交給朋朋了，時段排好會出現在這張卡上');else{delete ltAsks[id];try{localStorage.setItem(LTA,JSON.stringify(ltAsks))}catch(e){}LV.sig='';paint()}};
-async function ltPick(id,slot){const t=LT(id);if(!t||!slot)return;const prev=ltPicks[id];ltPicks[id]={slot,at:Date.now()};try{localStorage.setItem(LTP,JSON.stringify(ltPicks))}catch(e){}delete LT2.own[id];LV.sig='';paint();
- const ok=await ltSend(t,`待辦「${t.name}」（待辦編號 ${id}）老大選了時段，就這個時段：${slot}。能代辦的（預約、訂位、訂票）先處理；要付款開付款授權單等老大在逐流按，不要直接付。好了或訂不到在逐流回我`,`就這個時段：${slot}`);
- if(ok)toast('跟朋朋說好了：'+slot);else{if(prev)ltPicks[id]=prev;else delete ltPicks[id];try{localStorage.setItem(LTP,JSON.stringify(ltPicks))}catch(e){}LV.sig='';paint()}}
-ACT.ltslot=v=>{const [id,i]=String(v).split('|'),t=LT(id);if(!t)return;const st=ltSt2(t);const s=st&&st.slots&&st.slots[+i];if(s)ltPick(id,s)};
+ if(ch)lpLoad();return ch?tp.innerHTML:h}}
+async function ltSend(t,body,shown){
+ if(!LV.api||!LV.api.say){toast('離線中，連上再按');return false}
+ try{await LV.api.say(null,`［老大在逐流按了動作鈕，給你的指示：${body.replace(/[［］]/g,c=>c==='［'?'（':'）').replace(/\n/g,' ')}］\n${shown}`,'peng','lt:'+t.id)}
+ catch(e){toast('沒送出：'+LERR(e));return false}
+ lpAt=0;setTimeout(()=>lpLoad(),600);return true
+}
+const ltBusy=new Set();
+async function ltPlan(id,preference=''){
+ const t=LT(id);if(!t||t.done||ltBusy.has(id))return;
+ if(!globalThis.crypto?.randomUUID){toast('請開啟安全連線再試');return}
+ const ref=crypto.randomUUID(),old=ltAsks[id],free=calFree(14).join('；');
+ ltBusy.add(id);ltAsks[id]={ref,at:Date.now()};LV.sig='';paint();
+ try{
+  const ok=await ltSend(t,`【請朋朋安排】【逐流時段：安排】【時段單：${ref}】待辦「${t.name}」（待辦編號 ${id}）${t.note?'，備註：'+t.note:''}${preference?'，希望的時間：'+preference:''}。請先看我未來 14 天的行事曆空檔，列 2 到 3 個適合的時段給我選（台灣時間）。回覆第一行原樣帶上「【時段單：${ref}】」，每個時段另起一行，格式「時段：YYYY/MM/DD HH:MM～HH:MM」。我選定前先不要訂。要付款一律走逐流付款授權單。我的行事曆（9:00 到 21:00 之間至少 1 小時的空檔）：${free}`,preference?`請依「${preference}」提案，先不要預約`:`請幫我排「${t.name}」的時間`);
+  if(ok){delete LT2.own[id];toast('已請朋朋提案，還沒預約')}else if(old)ltAsks[id]=old;else delete ltAsks[id];
+  try{localStorage.setItem(LTA,JSON.stringify(ltAsks))}catch(e){}
+ }finally{ltBusy.delete(id);LV.sig='';paint()}
+}
+ACT.ltplan=id=>ltPlan(id);
+ACT.ltslot=async v=>{
+ let key;try{key=JSON.parse(v)}catch(e){return}
+ if(!Array.isArray(key)||key.length!==4)return;
+ const [id,rid,ref,slot]=key,t=LT(id);
+ if(!t||t.done||ltBusy.has(id))return;
+ ltBusy.add(id);
+ try{
+  const loaded=await lpLoad(true);
+  const fresh=LT(id),st=fresh&&!fresh.done&&ltSt2(fresh);
+  if(!loaded||st?.k!=='slots'||st.r.id!==rid||st.ref!==ref||!st.slots.includes(slot)){
+   toast('無法確認剛才的時段，請重新看這張待辦');return
+  }
+  if(!globalThis.crypto?.randomUUID){toast('請開啟安全連線再試');return}
+  const next=crypto.randomUUID();
+  const ok=await ltSend(fresh,`【逐流時段：確認】【時段單：${next}】待辦「${fresh.name}」（待辦編號 ${id}）老大選了時段，就這個時段：${slot}（台灣時間，對應提案 ${ref}）。只處理這筆待辦的預約、訂位或訂票。要付款就開付款授權單，不要直接付。回覆第一行原樣帶上「【時段單：${next}】」，再告訴我是否辦成及需要的下一步。`,`就這個時段：${slot}`);
+  if(ok){ltPicks[id]={slot,ref:next,at:Date.now()};try{localStorage.setItem(LTP,JSON.stringify(ltPicks))}catch(e){}delete LT2.own[id];toast('已把所選時段交給朋朋')}
+ }finally{ltBusy.delete(id);LV.sig='';paint()}
+};
 ACT.ltownt=id=>{LT2.own[id]=!LT2.own[id];LV.sig='';paint();if(LT2.own[id])setTimeout(()=>{const x=document.getElementById('lt2In_'+id);if(x)x.focus()},60)};
-ACT.ltown=id=>{const x=document.getElementById('lt2In_'+id),v=x?x.value.trim():'';if(!v){toast('寫一下想要的時間');if(x)x.focus();return}if(x)x.blur();ltPick(id,v.slice(0,60))};
+ACT.ltown=id=>{const x=document.getElementById('lt2In_'+id),v=x?x.value.trim():'';if(!v){toast('寫一下想要的時間');if(x)x.focus();return}if(x)x.blur();ltPlan(id,v.slice(0,60))};
 ACT.ltchat=(id,el)=>openChat('peng','lt:'+id,el,null);
+ACT.ltlegacy=(_,el)=>openChat('peng','',el,null);
 document.addEventListener('keydown',e=>{const t=e.target;if(e.key!=='Enter'||e.isComposing||!t||!t.id||t.id.indexOf('lt2In_')!==0)return;e.preventDefault();ACT.ltown(t.id.slice(6))});
-setInterval(()=>{if(document.hidden||S.tab!=='life'||S.sub.life!=='todo'||S.sheet||!LV.life)return;if(ltodos().some(t=>{if(t.done)return false;const s=ltSt2(t);return s&&(s.k==='wait'||(s.k==='picked'&&!s.r))})){lpAt=0;lpLoad()}},60000);   // 2026-11-24 DB 降載：8 秒改 60 秒
+setInterval(()=>{if(document.hidden||S.tab!=='life'||S.sub.life!=='todo'||S.sheet||!LV.life)return;if(ltodos().some(t=>{if(t.done)return false;const s=ltSt2(t);return s&&(s.k==='wait'||s.k==='slots'||(s.k==='picked'&&!s.r))})){lpAt=0;lpLoad()}},60000);   // 2026-11-24 DB 降載：8 秒改 60 秒
 WRITE.push('ltplan','ltslot','ltown');
 
 // 3 想買詳情重排
@@ -5148,6 +5239,7 @@ window.__zl=Object.assign(window.__zl||{},{LZ,loadZones});
   const cj=(String(w.note.text||'').match(/[㐀-鿿]{2,}/g)||[]).join('');if(cj.length<4)return null;const ch=[];for(let i=0;i+2<=cj.length;i++){const g=cj.slice(i,i+2);if(!GEN.has(g)&&ch.indexOf(g)<0)ch.push(g)}if(ch.length<3)return null;
   let best=null,bs=0;pool.forEach(p=>{const r=p.raw||{},nm=[p.title,p.short].join(' '),tx=[nm,p.next,r.progressNote,r.why,(r.progressSteps||[]).map(x=>x.name).join(' ')].join(' ');const n=ch.filter(c=>tx.indexOf(c)>-1).length,inName=ch.some(c=>nm.indexOf(c)>-1);if(n>=3&&inName&&n>bs){bs=n;best=p}});return best};
  const relOf=w=>{const n=w.note||{};if(n.cardBy==='user'){if(!n.card)return null;const c=cardOf(n.card);return c?Object.assign({},c,{by:'user'}):null}
+  if(n.card&&/^(card:delivery:|card:balance:)/.test(n.src||'')){const c=cardOf(n.card);return c?Object.assign({},c,{by:'auto'}):null}
   if(n.card){const c=cardOf(n.card);if(c){const sc=ckScoreOf(c.ext?{title:c.title,shortTitle:c.short}:{title:c.title,shortTitle:c.short,why:(c.raw||{}).why},n.text);if(sc>=3)return Object.assign({},c,{by:'auto'})}}
   const m=autoMatch(w);return m?Object.assign({},m,{by:'auto'}):null};
  function tideCheck(){if(S.st!=='ok'||E())return '';tlLoad();const n=dayN(),day=ymdT(n);
@@ -5160,7 +5252,22 @@ window.__zl=Object.assign(window.__zl||{},{LZ,loadZones});
   calAll().filter(e=>e.d===n&&!e.cancel&&e.src!=='tide'&&e.src!=='rest'&&!(e.all||!e.t)&&!past(e.e||e.t)).forEach(e=>{const ref='cal:'+e.id,ti=(e.cs?e.cs+'・':'')+e.n;if(have.has(ref)||seen(e.n))return;const r=window.__zl.ceRelated?window.__zl.ceRelated(e):null;miss.push({ref,k:'行事曆',tm:e.t,text:e.t+' '+ti,card:r&&r.id||''})});
   (window.__tideRows||[]).filter(r=>r.at&&tw2(r.at).day===day&&r.kind!=='rest'&&!(n===0&&tw2(r.at).h<nowH)).forEach(r=>{const ti=String(r.title||'').replace(/\s*@Borry/i,'');if(r.kind==='start'){const ref='tide:'+r.id;if(have.has(ref)||seen(ti))return;miss.push({ref,k:'張弛建議',tm:f3(tw2(r.at).h),text:f3(tw2(r.at).h)+' '+ti,card:''})}
    else if(r.kind==='internal_due'||r.kind==='leave'){const ref='tide:'+r.id;if(have.has(ref))return;const v=r.kind==='leave'?(r.verb||'出門'):'內部截止';miss.push({ref,k:v,tm:f3(tw2(r.at).h),text:f3(tw2(r.at).h)+' '+v+'：'+ti,card:''})}});
-  (LV.items||[]).forEach(c=>{if(c.status==='closed'||c.closed)return;const hit=c.deliveryDate===day?'交件':c.finalDue===day?'尾款到期':'';if(!hit)return;const ref='card:'+c.id;if(have.has(ref))return;miss.push({ref,k:'今天到期',tm:'',text:(c.title||'')+' '+hit,card:c.id})});
+  // 同案的交件與確認尾款是兩個建議，只以原建議的種類去重。
+  const oldByCard=new Map();
+  wantsOf(day).forEach(w=>{const note=w.note,ref=String(note.src||'');if(ref.startsWith('card:')&&!ref.startsWith('card:delivery:')&&!ref.startsWith('card:balance:')){
+   const prev=oldByCard.get(ref)||[];prev.push(String(note.text||''));oldByCard.set(ref,prev)
+  }});
+  (LV.items||[]).forEach(c=>{
+   if(!c.id||c.closed||['closed','dropped','expired'].includes(c.status))return;
+   const delivery=c.deliveryDate===day,balance=c.finalDue===day,old=oldByCard.get('card:'+c.id)||[];
+   const legacyKinds=new Set(old.map(t=>/尾款到期\s*$/.test(t)?'balance':/交件\s*$/.test(t)?'delivery':delivery?'delivery':balance?'balance':''));
+   const add=(kind,label)=>{
+    const ref='card:'+kind+':'+c.id;if(have.has(ref)||legacyKinds.has(kind))return;
+    miss.push({ref,k:n?'明天到期':'今天到期',tm:'',text:label+'：'+(c.title||c.shortTitle||'未命名專案'),card:c.id})
+   };
+   if(delivery&&!['delivered','paid'].includes(c.status))add('delivery','交件');
+   if(balance&&c.status!=='paid')add('balance','確認尾款');
+  });
   MISS={};miss.forEach(m=>{MISS[m.ref]=m});
   const done=wants.filter(w=>doneOf(w.id)).length;
   const face=(b,wid,lab)=>`<button class="aif" data-act="ckchat" data-id="${b}|${esc(wid)}" aria-label="${lab}"><span class="bm bf" data-b="${b}" aria-hidden="true"></span></button>`;
@@ -5384,7 +5491,7 @@ ACT.ckrelset=async(wid,val)=>{const w=(TL||[]).find(x=>String(x.id)===String(wid
     li.style.setProperty('--sx',(was?-W:0)+'px');if(!was)li.style.removeProperty('--sx');return}
    if(Math.abs(dx)<50||Math.abs(dy)>Math.abs(dx)*0.7)return;if(tg.closest('input,textarea'))return;shutAll();const n=dayN();if(dx<0&&n===0)ACT.ckday('1');else if(dx>0&&n===1)ACT.ckday('0')},{passive:true});
   document.addEventListener('click',e=>{if(!(e.target.closest&&e.target.closest('.ck.want.swl')))shutAll()},true);}
- const wkey=n=>[n&&n.day,String(n&&n.text||'').replace(/\s+/g,'').toLowerCase(),n&&n.time||''].join('|');   // v191 msg 1169：同一天、同字、同時間算同一件
+ const wkey=n=>[n&&n.day,String(n&&n.text||'').replace(/\s+/g,'').toLowerCase(),n&&n.time||'',/^card:(delivery|balance):/.test(n&&n.src||'')?n.src:''].join('|');   // v191 msg 1169：同一天、同字、同時間算同一件
  async function wantAdd(note,opt){if(!LV.api||!LV.api.tideLogAdd){toast('離線中，連上再加');return false}
   if(!(opt&&opt.force)&&note&&note.type==='want'&&(TL||[]).some(x=>x.note&&x.note.type==='want'&&wstOf(String(x.id))!=='drop'&&wkey(x.note)===wkey(note))){toast('這件已經有了，沒重複加');return 'dup'}
   (TL=TL||[]).unshift({id:'tmp'+Date.now(),kind:'note',note,at:new Date().toISOString()});ckRefresh();
@@ -6306,14 +6413,15 @@ function decFace(d){const q=clip(cleanTxt(d.ask||d.q).replace(/^神將皇后[:�
   return {q:clip(title,26),why,rec:null,btns:`${B('看這張卡 ›','cwview',d.id,'pri big')}${cwAction(d,'ghost')}`,more:''};
  }
  if(d.kind==='talk')return {q,why:decWhy(d),rec:null,btns:decActs(d),more:''};
- const opts=d.opts||[];if(!opts.length&&!String(d.detail||'').trim())return {q,why:decWhy(d),rec:null,btns:'<p class="note dcwait">內容整理中，整理好會出現按鈕。</p>',more:'',wait:1};
+ if(decItems(d).length)return {q,why:decWhy(d),rec:null,btns:`<div class="btns">${B('逐件拍板','decopen',d.id,'pri')}</div>`,more:''};
+ const opts=d.opts||[];if(!opts.length)return {q,why:decWhy(d),rec:null,btns:'<p class="note dcwait">內容整理中，整理好會出現按鈕。</p>',more:'',wait:1};
  const rec=opts.find(o=>o.rec)||opts[0],rest=opts.filter(o=>o!==rec),show=rest.slice(0,2),more=rest.slice(2);
  const btns=rec?`<div class="btns dcb"><button class="btn pri big" data-act="pick" data-id="${esc(d.id)}" data-k="${esc(rec.k)}"><span>${esc(rec.label)}</span><small>建議</small></button>${show.map(o=>`<button class="btn big" data-act="pick" data-id="${esc(d.id)}" data-k="${esc(o.k)}"><span>${esc(o.label)}</span></button>`).join('')}</div>`:'';
  return {q,why:decWhy(d),rec,btns,more:more.length?`<div class="btns">${more.map(o=>`<button class="btn" data-act="pick" data-id="${esc(d.id)}" data-k="${esc(o.k)}">${esc(o.label)}</button>`).join('')}</div>`:'',alt:true}}
 function decCardX(d,slide){const f=decFace(d);
  if(d.kind==='cardwait'&&slide)return `<div class="dslide dcx" data-card="${esc(d.id)}"><div class="bandtop"><span class="lbl who">${bm('daqi','thinking')}<span class="dproj">${esc(d.proj)}</span></span><span class="lbl">${esc(cwTag(d))}</span></div><h3 class="dcq">${esc(f.q)}</h3><p class="dcw">${esc(f.why)}</p>${f.btns}</div>`;
  const det=decFmt(d.detail),open=!!S.open['dcd:'+d.id],alt=f.alt&&(S.more[d.id]?`<label class="f">寫別的做法<textarea rows="2" placeholder="例：先給我聽兩版再說"></textarea></label>${S.err===d.id?'<p class="err" role="alert">▲ 先寫一句你要的做法，再交給大器。</p>':''}<div class="btns">${B('照我寫的做','pickalt',d.id)}</div>`:`<div class="btns dcab">${B('其他做法・自己寫','more',d.id,'dcalt',' aria-expanded="false"')}</div>`);
- return `${slide?`<div class="dslide dcx" data-card="${esc(d.id)}">${mineB('dec:'+d.id,'這件拍板')}<div class="bandtop"><span class="lbl who">${aiF('daqi','dec:'+d.id)}<span class="dproj">${esc(d.proj)}</span></span><span class="lbl">${esc(d.ago||'')}</span></div>`:`<article class="card dcx" data-card="${esc(d.id)}"><div class="meta">${bm('daqi','thinking','sm')}${chip(d.proj)}<span class="lbl">${esc(d.by||'大器')}問・${esc(d.ago||'')}</span></div>`}<h3 class="dcq">${esc(f.q)}</h3><p class="dcw">${esc(f.why)}</p>${f.rec&&f.rec.label?`<p class="dcr"><b>建議</b>：${esc(clip(cleanTxt(f.rec.label),40))}${f.rec.note?'（'+esc(clip(cleanTxt(f.rec.note),30))+'）':''}</p>`:''}${(()=>{try{const L=typeof pcBtns==='function'?pcBtns([d.detail,d.link].join('\n'),'',null).filter(a=>/href="https?:/.test(a)).slice(0,5):[];return L.length?`<div class="pc-tools dsl" aria-label="可以直接打開">${L.join('')}</div>`:''}catch(e){return ''}})()}${f.btns}`   /* v229（msg 1580）：要聽要看的連結直接放卡面，在按鈕上面 */
+ return `${slide?`<div class="dslide dcx" data-card="${esc(d.id)}">${mineB('dec:'+d.id,'這件拍板')}<div class="bandtop"><span class="lbl who">${aiF('daqi','dec:'+d.id)}<span class="dproj">${esc(d.proj)}</span></span><span class="lbl">${esc(d.ago||'')}</span></div>`:`<article class="card dcx" data-card="${esc(d.id)}"><div class="meta">${bm('daqi','thinking','sm')}${chip(d.proj)}<span class="lbl">${esc(d.by||'大器')}問・${esc(d.ago||'')}</span></div>`}<h3 class="dcq">${cgo(esc(f.q),'decopen',d.id)}</h3><p class="dcw">${esc(f.why)}</p>${f.rec&&f.rec.label?`<p class="dcr"><b>建議</b>：${esc(clip(cleanTxt(f.rec.label),40))}${f.rec.note?'（'+esc(clip(cleanTxt(f.rec.note),30))+'）':''}</p>`:''}${(()=>{try{const L=typeof pcBtns==='function'?pcBtns([d.detail,d.link].join('\n'),'',null).filter(a=>/href="https?:/.test(a)).slice(0,5):[];return L.length?`<div class="pc-tools dsl" aria-label="可以直接打開">${L.join('')}</div>`:''}catch(e){return ''}})()}${f.btns}`   /* v229（msg 1580）：要聽要看的連結直接放卡面，在按鈕上面 */
   +(det||f.more||alt?`<button type="button" class="dcdb" data-act="open" data-id="${esc('dcd:'+d.id)}" aria-expanded="${open}">${open?'收起細節':'看細節'} ${open?'⌃':'⌄'}</button>${open?`<div class="dcd">${det||''}${f.more||''}${alt||''}</div>`:''}`:'')
   +(slide?`${aifs([dinB('dec:'+d.id)])}</div>`:`</article>`)}
 decCard=function(d){return decCardX(d)};
@@ -6375,7 +6483,7 @@ document.addEventListener('change',e=>{if(e.target&&(e.target.id==='ceCco'||e.ta
 
 /* v245：不可以／不報的原因格（ACT.ydno 定義在要你做兩段鈕那段），要包在所有詳情卡覆寫之後 */
 {const _s=sheetHTML;sheetHTML=function(){const h=_s();const a=(S.sheet||'').split(':');if(a[0]!=='youdo'||!YDNO||YDNO.id!==a.slice(1).join(':')||Date.now()-YDNO.at>3e5)return h;
- const box=`<div class="card ydwhy"><p class="h4" style="margin-top:0">你選「${esc(YDNO.lab)}」</p><label class="f">原因（一句就好，可以空白）<textarea id="ydWhy" rows="2" maxlength="200" placeholder="例：節奏太慢，第二段再剪短"></textarea></label><div class="btns">${B('送出','ydnosend',YDNO.id+'|'+YDNO.lab,'pri wide')}</div><p class="note">會用總聊天告訴大器，這張卡先留著。</p></div>`;
+ const box=`<div class="card ydwhy"><p class="h4" style="margin-top:0">你選「${esc(YDNO.lab)}」</p><label class="f">原因（一句就好，可以空白）<textarea id="ydWhy" data-card-draft rows="2" maxlength="200" placeholder="例：節奏太慢，第二段再剪短"></textarea></label><div class="btns">${B('把這個原因告訴大器','ydnosend',YDNO.id+'|'+YDNO.lab,'pri wide')}</div><p class="note">會用總聊天告訴大器，這張卡先留著。</p></div>`;
  const k=h.indexOf('</h2>');const e=k>-1?h.indexOf('</div>',k):-1;return e>-1?h.slice(0,e+6)+box+h.slice(e+6):box+h}}
 
 /* ---------- v249 d06（老大 11/30 22:16 同意）：處理過的記號上雲 ----------
@@ -6628,10 +6736,11 @@ repaint();
  {const _md=mapDec;mapDec=function(d){const r=_md(d);if(d&&d.kind==='agree')r.kind='agree';return r}}
  // 要你做主鈕：有入口就固定是入口；打電話沒號碼改「看號碼」
  {const _m=ydMain;ydMain=function(j){if(!AKON())return _m(j);const P=ydPlan(j),bz=YD.busy?' disabled':'';
-  if(P.kind==='call'&&!P.href)return B('看號碼','ydgo',j.id,'pri');
-  if(!akEntry(j))return _m(j);
+  if(P.kind==='call'&&!P.href)return B('看聯絡方式','sheet','youdo:'+j.id,'pri');
+  if(P.reply||!akEntry(j))return _m(j);
   if(P.kind==='run')return B(esc(P.verb),'ydrun',j.id,'pri',bz);
   return `<a class="btn pri" style="text-decoration:none" href="${esc(P.href)}"${P.kind==='link'?' target="_blank" rel="noopener noreferrer"':''} data-act="ydgo" data-id="${esc(j.id)}">${esc(P.verb)} ›</a>`}}
+ cardYouReply=j=>AKON()&&akEntry(j)&&!ydPlan(j).reply?akBar('job',j.id):'';
  const akRowEnd=(h,s,m)=>{let e=h.indexOf('<div class="rowi"',s+m.length);if(e<0)e=h.indexOf('</div></section>',s);return e<0?-1:h.lastIndexOf('</div>',e-1)};
  {const _y=ydSec;ydSec=function(){let h=_y();if(!AKON())return h;const wait=ydJobs();let live=0,minus=0;
   wait.forEach(j=>{const k='job:'+j.id,s=AK[k],m=`<div class="rowi" data-card="${esc(j.id)}">`,a=h.indexOf(m);if(a<0)return;
@@ -6639,7 +6748,7 @@ repaint();
    const c=akRowEnd(h,a,m);if(c<0)return;let row=h.slice(a+m.length,c);
    if(sent){minus++;row=row.replace(/<i>[^<]*在等你・<\/i>/,'<i class="akhd">已回・</i>')}
    else if(j.snoozeBack)row=row.replace(/<i>[^<]*在等你・<\/i>/,'<i class="akhd akback">晚點再看回來了・</i>');
-   h=h.slice(0,a)+m.replace('class="rowi"',`class="rowi akrowi${sent?' aksent':''}"`)+row+(akEntry(j)||sent?akBar('job',j.id):'')+h.slice(c)});
+   h=h.slice(0,a)+m.replace('class="rowi"',`class="rowi akrowi${sent?' aksent':''}"`)+row+((akEntry(j)&&!ydPlan(j).reply)||sent?akBar('job',j.id):'')+h.slice(c)});
   // 10 秒內伺服器先刷新了：卡照樣留在原位到 10 秒滿
   const held=Object.keys(AK).filter(k=>{const s=AK[k];if(!akLive(s))return false;const [t,id]=akSplit(k);return t==='job'?!wait.some(j=>j.id===id)&&!!s.job:!akDecM(id)});
   const heldH=held.map(k=>{const s=AK[k];return `<div class="rowi akrowi aksent" data-card="${esc(s.job?s.job.id:'ak-'+k)}"><div class="rowb"><span class="tx akface"><b>${esc(s.face||'這件')}</b><small class="ydsrc"><i class="akhd">已回・</i></small></span></div>${akDone(k,s)}</div>`}).join('');
@@ -6685,19 +6794,18 @@ function roomOf(n){n=String(n||'').replace(/（示意）\s*$/,'').trim();if(!n)r
 function roomMust(z){const a=[];
  ydJobs().forEach(j=>{if(roomOf(j.project)===z)a.push({k:.5,t:ydFace(j),tag:'等你動手',s:(j.project?j.project+'・':'')+LAGO(j.updatedAt),act:'sheet',id:'youdo:'+j.id})});
  if(z==='proj')projs().forEach(p=>{projMeta(p);if((p.g==='doing'||p.g==='need')&&!p.dwait&&p.dsrc==='欄位'&&p.dn<=3)a.push({k:p.dn,bad:p.dn<0,t:p.short||p.title,tag:p.dn<0?`逾期 ${-p.dn} 天`:p.dn===0?'今天要交':`剩 ${p.dn} 天`,s:p.ask&&p.ask!==(p.short||p.title)?p.ask:p.next,act:'page',id:'proj:'+p.id})});
- if(z==='opp')opps('all').forEach(o=>{if(!o.exp&&o.days>=0&&o.days<=3)a.push({k:o.days,t:o.title,tag:o.due,s:o.amt,act:'sheet',id:'opp:'+o.id})});
+ if(z==='opp')opps('all').forEach(o=>{if(!o.exp&&o.days>=0&&o.days<=3)a.push({k:o.days,t:oppCardTitle(o),tag:o.due,s:o.amt,act:'sheet',id:'opp:'+o.id})});
  if(z==='money'&&LV.mo)manualDue(3).forEach(d=>a.push({k:d.in,bad:d.in<0,t:d.name,tag:manualDueLabel(d),s:`${nt(d.amt)}・${d.due} 截止`,act:'billfocus',id:d.id}));
  if(z==='life')over().forEach(r=>a.push({k:r.cyc-r.ago,t:r.name,tag:r.ago>r.cyc?`超過 ${r.ago-r.cyc} 天`:'今天該做',s:`每 ${r.cyc} 天一次`,act:'mustlife',id:r.id}));
  return a.sort((x,y)=>x.k-y.k)}
 // 只帶你到原帳單，不授權付款；鍵盤與讀屏也從該列開始。
 ACT.billfocus=id=>{const row=document.querySelector(`#secDue [data-manual-bill="${CSS.escape(id)}"]`);if(!row){toast('這筆帳單已不在待繳清單');return}
  row.focus({preventScroll:true});row.scrollIntoView({block:'center',behavior:RM?'auto':'smooth'})};
-ACT.mustlife=id=>{ACT.lifesub('rout');setTimeout(()=>{const r=document.querySelector(`#view [data-card="${CSS.escape(id)}"]`);if(!r)return;for(let d=r.closest('details');d;d=d.parentElement&&d.parentElement.closest('details'))d.open=true;
- r.scrollIntoView({block:'center',behavior:RM?'auto':'smooth'});r.classList.add('flashpick');setTimeout(()=>r.classList.remove('flashpick'),1800)},350)};
+ACT.mustlife=id=>{if(!DB.rout.some(r=>r.id===id)){toast('這項例行已不在清單');return}ACT.sheet('rout:'+id)};
 function mustSlide(a){const m=a[0];
  return {id:'must',name:'必須處理',html:`<p class="cvttl">${esc(clip(cleanTxt(m.t),40))}</p>
  <p class="cvline"><span class="cvst${m.bad?' bad':''}">${m.bad?'▲ ':''}${esc(m.tag)}</span>${m.s?`<span class="cvnx">${esc(clip(cleanTxt(m.s),48))}</span>`:''}</p>
- <p class="mzcmp cvact"><button type="button" class="cvgo" data-act="${m.act}" data-id="${esc(m.id)}">去處理 ›</button>${a.length>1?`<span class="cvmo">另外還有 ${a.length-1} 件</span>`:''}</p>`}}
+ <p class="mzcmp cvact"><button type="button" class="cvgo" data-act="${m.act}" data-id="${esc(m.id)}">${m.act==='billfocus'?'看這筆帳單 ›':m.act==='mustlife'?'看這項例行 ›':m.act==='page'?'看案子進度 ›':m.id.startsWith('opp:')?'看機會資料 ›':'看待辦內容 ›'}</button>${a.length>1?`<span class="cvmo">另外還有 ${a.length-1} 件</span>`:''}</p>`}}
 const CVROOMNAME={proj:'案子',opp:'機會',money:'錢',life:'生活'};
 function roomDecisions(z){return decs().filter(d=>roomOf(d.projFull||d.proj)===z)}
 function roomDecisionRow(d,inSheet){
@@ -6743,11 +6851,36 @@ function progressDoor(){
 {const h=sheetHTML;sheetHTML=function(){
  if(S.sheet!=='progress-home')return h.apply(this,arguments);
  const t=E()?[]:DB.todo,j=progressJobs();
- const active=j.length?'<div class="rows">'+j.map(x=>`<div class="rowi"><button type="button" class="rowb" data-act="sheet" data-id="hjob:${esc(x.id)}"><span class="tx"><b>${esc(x.title)}</b><small>${esc(brief(x.raw&&x.raw.project,x.ago))}</small></span><span class="rt">${chip(x.st,x.wait)}</span></button></div>`).join('')+'</div>':'<p class="note">目前沒有追蹤中的工作。</p>';
+ const active=j.length?'<div class="rows">'+j.map(x=>`<div class="rowi"><button type="button" class="rowb" data-act="sheet" data-id="hjob:${esc(x.id)}"><span class="tx"><b>${esc(jobCardTitle(x.raw||x))}</b><small>${esc(brief(x.raw&&x.raw.project,x.ago))}</small></span><span class="rt">${chip(x.st,x.wait)}</span></button></div>`).join('')+'</div>':'<p class="note">目前沒有追蹤中的工作。</p>';
  return shHead('現在到哪')+(S.st==='offline'?'<p class="note" role="status">離線，以下是上次讀到的進度。</p>':'')+
   `<section class="sec" aria-label="追蹤中的工作">${sh('','追蹤中的工作',j.length+' 件')}${active}</section>`+
   `<section class="sec" aria-label="還沒結案的任務">${sh('','還沒結案的任務',t.length+' 件')}${t.length?'<div class="rows">'+jiaoRows()+'</div>':'<p class="note">目前沒有待辦或執行中的任務。</p>'}</section>`+
   `<section class="sec" aria-label="最近做完">${sh('','最近做完','',moreB('看全部','page','events'))}${evtList(3)}</section>`;
 }}
 
+
+/* 生活：決定何時做與哪裡找分開；只讀原資料及原入口，不增加後端欄位。 */
+function lifeOverview(){
+ const online=!!LV.life&&!E(),todo=ltodos().filter(t=>!t.done),due=over(),buy=tobuy();
+ const picks=[[ 'rout','該做的例行',due.map(t=>t.name),'看例行' ],
+               [ 'todo','還沒做的事',todo.map(t=>t.name),'看待辦' ],
+               [ 'sup','快用完的備品',buy.map(t=>t.name),'看備品' ]];
+ const banner=S.st==='offline'?'離線，顯示上次讀到的生活清單。':!online?'生活清單還沒讀到，先不把它當成沒事。':'';
+ const row=([id,title,names,cta])=>`<article class="card life-summary" aria-label="${title}"><div><h3>${title}</h3><p>${online?(names.length?names.length+' 項 · '+esc(names.slice(0,2).join('、'))+(names.length>2?' 等':''):'目前沒有'):'尚未讀到'}</p></div><button type="button" class="btn ghost" data-act="sub" data-id="life:${id}">${cta}</button></article>`;
+ return `<section class="sec life-queue" aria-label="生活概覽"><div class="life-queue-head"><div><h2>先看要處理的</h2><p class="note">沒寫日期的待辦不當成逾期。</p></div>
+  <button type="button" class="btn pri" data-act="lifeCapture" ${online?'':'disabled'}>新增待辦</button></div>
+  ${banner?`<p class="note" role="status">${banner}</p>`:''}
+  <div class="life-summary-list">${picks.map(row).join('')}</div>
+  <p class="note life-separate">想買的東西和訂單分開看，不混進今天要做的事。</p>
+  </section>`;
+}
+{const renderLife=zoneLife;zoneLife=function(){
+ const own=S.sub.life==='overview',base=renderLife();
+ const tp=document.createElement('template');tp.innerHTML=base;
+ const seg=tp.content.querySelector('[aria-label="生活分類"]');if(!seg)return base;
+ if(own)tp.content.querySelector('.zh[data-z=life]')?.classList.add('life-overview-hero');
+ seg.classList.add('life-nav');seg.insertAdjacentHTML('afterbegin',`<button type="button" aria-pressed="${own}" data-act="sub" data-id="life:overview">概覽</button>`);
+ return tp.innerHTML;
+}}
+ACT.lifeCapture=()=>{ACT.sub('life:todo');requestAnimationFrame(()=>{const f=$('#ltIn');if(f)f.focus();});};
 })();
