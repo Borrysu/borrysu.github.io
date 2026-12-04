@@ -1116,7 +1116,7 @@ routRow=function(r,short){const ov=r.ago>=r.cyc,pct=Math.min(100,Math.round(r.ag
 function wishSt(w){const pk=w.pick!=null&&Array.isArray(w.cmp),f=fin(w),bought=w.st==='bought',p=w.ord&&PAY['p'+w.ord];
  return [aiF('peng','wish:'+w.id,bought?'買了':p?(p.bad?'金額不對':p.st==='paid'?'付好了':'等你付'):''),
   aiF('mon','wish:'+w.id,w.cmp==='run'?'比價中':Array.isArray(w.cmp)&&!pk?'比好了':''),
-  bought?'':aiF('tata','wish:'+w.id,f.k==='ok'?'買得起':f.k==='over'?'超支':'等發薪'),
+  bought?'':aiF('tata','wish:'+w.id,f.k==='ok'?'買得起':f.k==='over'?'超支':f.k==='unknown'?f.t:'等發薪'),
   isBig(w)&&!bought?aiF('kim','wish:'+w.id,w.kim==='run'?'看中':w.kim?w.kim.s:''):'']}
 wishCard=function(w,i,n){
  if(w.load)return `<div class="card" data-card="${esc(w.id)}" aria-busy="true"><div class="wtop"><div class="wimg sk" aria-hidden="true"></div><div class="wtx"><h3>${esc(w.raw)}</h3><p class="wnow">${bm('peng','thinking','sm')}<span><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>找資料中</span></p></div></div></div>`;
@@ -1387,7 +1387,17 @@ const mzmd=a=>(a[1]+1)+'/'+a[2];
 const mzxun=d=>d<=10?'上旬':d<=20?'中旬':'下旬';
 const mzRecv=()=>E()?[]:MZ.recv;
 // 一天一天往後推：只算手上現金，或加上已簽的待收與固定進帳。三個方向共用這一份算法。
-function mzSim(withIn){const ev={},dk=(y,m,d)=>y*10000+m*100+d,put=(k,o)=>(ev[k]=ev[k]||[]).push(o);
+// Overview aggregates have to be present; subscriptions describe only one part of spending.
+function mzNumber(v){return (typeof v==='number'||typeof v==='string'&&/^[+-]?\d+(?:\.\d+)?$/.test(v.trim()))&&Number.isFinite(Number(v))?Number(v):null}
+function mzMissing(){const a=[];
+ if(MZ.cash===null)a.push('缺可動用現金');
+ if(MZ.monthly===null)a.push('缺近三期平均支出');
+ else if(MZ.monthly===0)a.push('近三期平均支出為 0，無法用來估算');
+ return a.join('、')}
+function mzShortfall(reason){return `<p class="mzhl">暫時不能估算</p><p class="mzsay">${esc(reason)}。先到塔塔核對。</p>`}
+function mzSim(withIn){const missing=mzMissing();
+ if(missing)return {mo:null,txt:'—',when:'未估算',months:[],missing};
+ const ev={},dk=(y,m,d)=>y*10000+m*100+d,put=(k,o)=>(ev[k]=ev[k]||[]).push(o);
  MZ.big.forEach(b=>put(dk(...b.date),{s:-1,name:b.name,amt:b.amt,d:mzmd(b.date)}));
  if(withIn)mzRecv().forEach(r=>put(dk(...r.date),{s:1,name:r.proj+' '+r.what,amt:r.amt,d:mzmd(r.date)}));
  const daily=MZ.monthly/30.4,day=new Date(MZT),months=[];let bal=MZ.cash,out=null,m=null;
@@ -1400,18 +1410,18 @@ function mzSim(withIn){const ev={},dk=(y,m,d)=>y*10000+m*100+d,put=(k,o)=>(ev[k]
   m.end=bal;if(bal<0&&!out)out={days:i,date:new Date(day)}}
  const r=out?{mo:out.days/30.4,when:(out.date.getMonth()+1)+' 月'+mzxun(out.date.getDate())}:{mo:13,when:'一年後還有'};
  r.txt=out?r.mo.toFixed(1):'12+';r.months=months.slice(0,3);return r}
-const mzCmp=a=>{const d=a.mo-MZ.safe;return d<0?`▲ 比安全線 ${MZ.safe} 個月少 ${(-d).toFixed(1)} 個月`:`比安全線 ${MZ.safe} 個月多 ${a.mo>=13?'很多':d.toFixed(1)+' 個月'}`};
+const mzCmp=a=>{if(a.missing)return '尚不能和安全線比較';const d=a.mo-MZ.safe;return d<0?`▲ 比安全線 ${MZ.safe} 個月少 ${(-d).toFixed(1)} 個月`:`比安全線 ${MZ.safe} 個月多 ${a.mo>=13?'很多':d.toFixed(1)+' 個月'}`};
 const mzEd=(id,label)=>`<button class="mine mzed" data-act="mine" data-id="${id}" aria-label="${label}"><span aria-hidden="true">⋯</span></button>`;
 
 /* ---------- 大卡三張 ---------- */
-function mzSlideA(a,b){const sc=Math.max(6,MZ.safe,Math.min(b.mo,13))*1.08,w=x=>Math.min(100,x/sc*100).toFixed(1),sl=w(MZ.safe),n=mzRecv().length;
+function mzSlideA(a,b){if(a.missing)return mzShortfall(a.missing);const sc=Math.max(6,MZ.safe,Math.min(b.mo,13))*1.08,w=x=>Math.min(100,x/sc*100).toFixed(1),sl=w(MZ.safe),n=mzRecv().length;
  return `<p class="mzhl">手上的現金還能撐</p><p class="mzbig"><b>${a.txt}</b><span>個月</span><em>到 ${a.when}</em></p>
  <div class="mzrw" role="img" aria-label="只算手上現金 ${a.txt} 個月；${n?'已簽的都收到 '+b.txt+' 個月':'沒有待收款'}；安全線 ${MZ.safe} 個月">
   <div class="mzrr"><span>只算手上</span><div class="mztk"><i style="width:${w(a.mo)}%"></i><u style="left:${sl}%"></u></div><b>${a.txt}</b></div>
   <div class="mzrr"><span>${n?'已簽都收到':'沒有待收'}</span><div class="mztk"><i style="width:${w(b.mo)}%"></i><u style="left:${sl}%"></u></div><b>${b.txt}</b></div>
   <div class="mzrr cap"><span></span><div><span style="left:${sl}%">安全線 ${MZ.safe}</span></div><span></span></div></div>
  <p class="mzcmp"><span>${mzCmp(a)}</span>${mzEd('mz:safe','改安全線')}</p>`}
-function mzSlideB(a,b){const line=MZ.safe*MZ.monthly,ms=b.months,low=ms.find(m=>m.end<line),n=mzRecv().length;
+function mzSlideB(a,b){if(a.missing)return mzShortfall(a.missing);const line=MZ.safe*MZ.monthly,ms=b.months,low=ms.find(m=>m.end<line),n=mzRecv().length;
  const hl=low?`<p class="mzhl">${low.label.replace('到 ','')}${low.label.includes('底')?'':'底'}會低於安全線</p><p class="mzbig"><b>${(Math.round(low.end/1000)/10).toFixed(1)}</b><span>萬</span><em>安全線 ${mzwan(line)}</em></p>`
   :`<p class="mzhl">三個月都在安全線以上</p><p class="mzbig"><b>${(Math.round(ms[2].end/1000)/10).toFixed(1)}</b><span>萬</span><em>${ms[2].label}底</em></p>`;
  const mx=Math.max(...ms.map(m=>m.end),line)*1.05;
@@ -1422,7 +1432,8 @@ function mzSlideC(a){const left=MZ.dec.filter(d=>!MZ.decided[d.id]).length;
  <p class="mzcmp"><span>${mzCmp(a)}${left?`・等你決定 ${left} 件`:'・今天都決定了'}</span>${mzEd('mz:safe','改安全線')}</p>`}
 
 /* ---------- 第二層：跟著大卡換 ---------- */
-function mzCalc(a,b){const sR=mzRecv().reduce((x,r)=>x+r.amt,0),sB=MZ.big.reduce((x,r)=>x+r.amt,0),op=!!S.open.mzcalc;
+function mzCalc(a,b){if(a.missing)return `<div class="card mzcalc"><h3>估算需要的資料</h3><dl class="mzdl"><dt>可動用現金</dt><dd>${MZ.cash===null?'未讀到':nt(MZ.cash)}</dd><dt>近三期平均支出</dt><dd>${MZ.monthly===null?'未讀到':nt(MZ.monthly)}</dd></dl><p class="note">${esc(a.missing)}。不把自付訂閱當成全部月支出。</p></div>`;
+ const sR=mzRecv().reduce((x,r)=>x+r.amt,0),sB=MZ.big.reduce((x,r)=>x+r.amt,0),op=!!S.open.mzcalc;
  return `<div class="rows mzcalc"><div class="rowi"><button class="rowb" data-act="open" data-id="mzcalc" aria-expanded="${op}"><span class="tx"><b>怎麼算的</b></span><span class="rt"><span class="chev" aria-hidden="true">${op?'⌃':'⌄'}</span></span></button></div>
  ${op?`<dl class="mzdl"><dt>可動用現金<small>塔塔 ${MZ.cashAt}，預備金與器材基金帳戶不算</small></dt><dd>${nt(MZ.cash)}</dd><dt>平常一個月花<small>塔塔，近 3 期平均</small></dt><dd>${nt(MZ.monthly)}</dd>
  <dt>90 天內的大筆<small>${MZ.big.length} 筆</small></dt><dd>${nt(sB)}</dd><dt>已簽的待收<small>集集，${mzRecv().length} 筆</small></dt><dd>${nt(sR)}</dd>
@@ -1431,7 +1442,7 @@ function mzKim(){const op=!!S.open.mzkim;
  return `<section class="sec">${sh('','金金怎麼看',MZ.kim.at)}<div class="card mzkimc"><div class="mzkq">${aiF('kim','mkim')}<p>${MZ.kim.say}</p></div>
  <div class="mrow">${mb(op?'收起理由':'理由和建議','open','mzkim',` aria-expanded="${op}"`)}</div>
  ${op?`<ul class="mzwhy">${MZ.kim.why.map(w=>`<li>${w}</li>`).join('')}</ul><p class="note"><b style="color:var(--ink)">建議：</b>${MZ.kim.todo}</p>`:''}</div></section>`}
-function mzMonths(b){const line=MZ.safe*MZ.monthly,ms=b.months,mx=Math.max(...ms.map(m=>Math.max(m.inn,m.out)));
+function mzMonths(b){if(b.missing)return `<section class="sec">${sh('','這三個月')}<div class="card"><p>${esc(b.missing)}，暫不畫預估。</p></div></section>`;const line=MZ.safe*MZ.monthly,ms=b.months,mx=Math.max(...ms.map(m=>Math.max(m.inn,m.out)));
  return `<section class="sec">${sh('','這三個月','照已簽的算')}<div class="rows">${ms.map((m,k)=>{const bad=m.end<line,id='mzm'+k,op=S.open[id]!=null?!!S.open[id]:bad;
   return `<div class="rowi mzmo"><button class="rowb" data-act="mzopen" data-id="${id}" aria-expanded="${op}"><span class="tx"><span class="mzmh"><b>${m.label}</b>${bad?chip('低於安全線',1):''}<span class="mzme">月底剩<b>${mzwan(m.end)}</b></span></span>
   <span class="mzfl"><span>進</span><span class="mzt2"><i class="in" style="width:${(m.inn/mx*100).toFixed(1)}%"></i></span><b>${mzwan(m.inn)}</b></span>
@@ -1521,12 +1532,12 @@ document.addEventListener('change',e=>{const t=e.target;
  if(b==='kim'&&(a[0]==='mkim'||a[0]==='mdec')){
   if(/2 月/.test(text))return{w:'bot',t:MZ.kim.why.slice(0,2).join('')};
   if(/鏡頭/.test(text))return{w:'bot',t:'等 1/20 品牌短片尾款 NT$ 75,000 進來再買，現在買 1 月底會低於安全線。'};
-  if(/少花/.test(text)){const o=MZ.monthly;MZ.monthly=o-5000;const r=mzSim(false);MZ.monthly=o;return{w:'bot',t:`每月少花 5 千，現金撐到 ${r.when}，多 ${(r.mo-mzSim(false).mo).toFixed(1)} 個月。`}}
+  if(/少花/.test(text)){const why=mzMissing();if(why)return{w:'bot',t:why+'，現在不能估。'};const o=MZ.monthly;if(o<=5000)return{w:'bot',t:'近三期平均支出沒有超過五千元，不能照這個減額估。'};MZ.monthly=o-5000;const r=mzSim(false);MZ.monthly=o;return{w:'bot',t:`每月少花 5 千，現金撐到 ${r.when}，多 ${(r.mo-mzSim(false).mo).toFixed(1)} 個月。`}}
   return{w:'bot',t:`${MZ.kim.say}建議：${MZ.kim.todo}`}}
  return _a(b,text,ctx)}}
 
 /* ---------- 首頁錢房間那格：改看撐多久（訂閱是記帳那邊的事） ---------- */
-{const _z=zsum;zsum=function(z){if(z!=='money')return _z(z);const a=mzSim(false),low=a.mo<MZ.safe;
+{const _z=zsum;zsum=function(z){if(z!=='money')return _z(z);const a=mzSim(false);if(a.missing)return {n:'—',sm:0,u:'暫時不能估算',s:a.missing,b:'',none:false,hot:false};const low=a.mo<MZ.safe;
  return {n:a.txt,sm:0,u:'個月現金撐得住',s:`到 ${a.when}${low?`・比安全線少 ${(MZ.safe-a.mo).toFixed(1)}`:''}`,b:`已簽待收 ${mzRecv().length} 筆`,none:false,hot:low}}}
 window.__money=()=>({mz:S.mz,k:MZK[S.mz],safe:MZ.safe,chased:Object.keys(MZ.chased),decided:Object.assign({},MZ.decided),big:MZ.big.map(b=>b.amt),a:mzSim(false).txt,b:mzSim(true).txt});
 
@@ -2362,9 +2373,13 @@ WRITE.push('calmk','evsave','evcancel','evundo','rlsave');
 KIND.other='固定支出';
 const SAFEK='zl_mzsafe';
 function mzArr(iso){const a=String(iso).slice(0,10).split('-').map(Number);return [a[0],a[1]-1,a[2]]}
+function mzBillDate(v){
+ if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v))return '';
+ const t=new Date(v);return Number.isFinite(+t)&&t.toISOString().slice(0,10)===v?v:'';
+}
 function applyMoney(){const m=LV.mo;if(!m){return}
  const t=new Date();t.setHours(0,0,0,0);MZT.setTime(t.getTime());
- MZ.cash=+m.cash||0;MZ.monthly=(+m.burn>0?+m.burn:0)||monthSelf()||1;try{const v=+localStorage.getItem(SAFEK);if(v>0)MZ.safe=v}catch(e){}
+ MZ.cash=mzNumber(m.cash);const burn=mzNumber(m.burn);MZ.monthly=burn!==null&&burn>=0?burn:null;try{const v=+localStorage.getItem(SAFEK);if(v>0)MZ.safe=v}catch(e){}
  MZ.cashAt=(LV.at?LHM(LV.at):'')+' 讀取塔塔記帳';MZ.fixedIn={name:'沒有設定',amt:0,day:0};MZ.quote={proj:'',amt:0,wait:0};   // 報價中那張卡沒有資料來源，mzIn 會拿掉
  MZ.dec=[];MZ.chased={};MZ.decided={};
  MZ.recv=(m.recv||[]).map((r,i)=>{const est=!r.date,dd=r.date?mzArr(r.date):mzArr(ISOD(new Date(Date.now()+30*864e5)));
@@ -2374,7 +2389,8 @@ function applyMoney(){const m=LV.mo;if(!m){return}
  MZ.kim=kv?{at:LAGO(kv.at),say:esc(kv.summary||''),why:[],todo:'有問題點我的臉直接問。'}:{at:'還沒有週報',say:'金金還沒寫這週的週報。點我的臉可以直接問。',why:[],todo:'週報寫好會出現在這裡。'};
  const kd=n=>/房租/.test(n)?'rent':/房貸|貸款|分期/.test(n)?'loan':/保險|壽險/.test(n)?'ins':/稅/.test(n)?'tax':/電|水|瓦斯|電信|網路/.test(n)?'util':'other';
  DB.due=(m.bills||[]).map(b=>{const id='b'+b.id,paid=b.paid?(b.paid_at?LMD(Date.parse(b.paid_at))+' 已繳':'這期已繳'):(LV.duePaid&&LV.duePaid[id]?LV.duePaid[id]:'');
-  const d={id,bid:b.id,kind:b.kind==='card_payment'?'card':kd(b.name||''),name:b.name,amt:+b.amount||0,due:String(b.due_date).slice(5).replace('-','/').replace(/^0/,''),in:+b.days||0,auto:b.auto?1:0,from:b.account||'沒寫帳戶',to:b.account||'對方',paid,self:LV.duePaid&&LV.duePaid[id]?1:0};
+  const iso=mzBillDate(b.due_date),n=mzNumber(b.days),amt=mzNumber(b.amount),days=Number.isInteger(n)?n:null;
+  const d={id,bid:b.id,kind:b.kind==='card_payment'?'card':kd(b.name||''),name:b.name,amt,due:iso?iso.slice(5).replace('-','/').replace(/^0/,''):'',in:iso?days:null,auto:b.auto?1:0,from:b.account||'沒寫帳戶',to:b.account||'對方',paid,self:LV.duePaid&&LV.duePaid[id]?1:0};
   if(!d.auto&&!PAY['d_'+id])payReg('d_'+id,{amt:nt(d.amt),to:d.to,by:'tata',done(){}});return d})}
 {const f=mzHero;mzHero=function(){return LV.mo?DZ.mzHero().replace('・今天都決定了',''):f()}}
 {const f=mzDecs;mzDecs=function(){return MZ.dec.length?f():''}}   // 錢的「等你決定」沒有資料來源（設計稿是示意），沒有就不顯示
@@ -2416,8 +2432,9 @@ function applyLife(){const L=LV.life;if(!L){DB.wish=[];DB.rout=[];DB.sup=[];retu
  DB.sup=it.filter(x=>x.kind==='sup').map(x=>({id:x.id,name:x.name,cat:CLN(x.cat)||'其他',buy:!!x.need,last:x.last_date?gDueTxt(x.last_date):'沒記',raw2:x}));
  DB.orders=[]}
 // 塔塔：買不買得起（現金扣掉安全線還剩多少）
-fin=function(w){if(w.noPrice)return {k:'ok',t:'等朋朋補價格',why:'還沒有價格，朋朋補齊後塔塔才算得出來。'};
- if(!LV.mo)return {k:'ok',t:'看不到錢的資料',why:LV.moErr||'錢總覽讀不到。'};
+fin=function(w){if(w.noPrice)return {k:'unknown',t:'等朋朋補價格',why:'還沒有價格，朋朋補齊後塔塔才算得出來。'};
+ if(!LV.mo)return {k:'unknown',t:'看不到錢的資料',why:LV.moErr||'錢總覽讀不到。'};
+ const missing=mzMissing();if(missing)return {k:'unknown',t:'暫不能判斷',why:missing+'。先到塔塔核對。'};
  const room=MZ.cash-MZ.safe*MZ.monthly,p=w.price;
  return p<=room?{k:'ok',t:'買得起',why:`能花的現金 ${nt(MZ.cash)}，扣掉安全線 ${MZ.safe} 個月（${nt(MZ.safe*MZ.monthly)}）還有 ${nt(room)}，買完剩 ${nt(room-p)}。`}
   :{k:'over',t:'會低於安全線',why:`能花的現金 ${nt(MZ.cash)}，扣掉安全線 ${MZ.safe} 個月後只剩 ${nt(Math.max(0,room))}，買這個會低於安全線。`}};
@@ -2548,12 +2565,12 @@ function hubSheet(t,id){
  if(t==='hedit'){const [k,x]=id.split(/:(.*)/);const r=hubRow(k,x)||((shelfRow(k,x)||{}).row);if(!r)return shHead('這件不在了');
   const F={decision:['問題','question','細節','detail'],job:['在做什麼','title','備註','note'],event:['做完了什麼','summary','檔案或路徑','path']}[k];
   const cur=k==='decision'?(DB.dec.find(d=>d.id===x)||{}).ask:k==='job'?(DB.jobs.find(d=>String(d.id)===x)||{}).ask:(DB.events.find(d=>String(d.id)===x)||{}).ask;
-  return shHead('編輯')+`<label class="f">卡面一句（要你做什麼，約 20 字）<input id="heAsk" maxlength="80" value="${esc(r.ask||'')}" placeholder="${esc(cur||'')}"></label><label class="f">${F[0]}<textarea id="heText" rows="4">${esc(r[F[1]]||'')}</textarea></label><label class="f">${F[2]}<textarea id="heDetail" rows="3">${esc(r[F[3]]||'')}</textarea></label><label class="f">案子<input id="heProj" maxlength="120" value="${esc(r.project||'')}"></label>${S.err==='hedit'?'<p class="err" role="alert">▲ 內容不能空白。</p>':''}<div class="btns">${B('存好','hsave',k+'|'+x,'pri wide')}</div>`}
+  return shHead('編輯')+`<label class="f">卡面一句（要你做什麼，約 20 字）<input id="heAsk" maxlength="80" value="${esc(r.ask||'')}" placeholder="${esc(cur||'')}"></label><label class="f">${F[0]}<textarea id="heText" rows="4">${esc(r[F[1]]||'')}</textarea></label><label class="f">${F[2]}<textarea id="heDetail" rows="3">${esc(r[F[3]]||'')}</textarea></label><label class="f">案子<input id="heProj" maxlength="120" value="${esc(r.project||'')}"></label>${S.err==='hedit'?'<p class="err" role="alert">▲ 內容不能空白。</p>':''}${cardSaveControls('hsave',k+'|'+x)}`}
  if(t==='cview'){const [k,x]=id.split(/:(.*)/);const it=(DB[k]||[]).find(q=>q.id===x);if(!it)return shHead('這件不在了');const c=it.raw||{};
   return shHead(esc(it.ask||it.title))+((c.title||it.title)!==it.ask?`<p class="note">${esc(c.title||it.title)}</p>`:'')+kvs([['狀態',it.st],['截止',c.deadline?LMD(c.deadline):''],['結案',c.closedAt?LMD(c.closedAt):'']])+fullP('說明',c.why||it.next)+fullP('大器寫的進度',c.progressNote)+`<div class="mrow">${k==='todo'&&!it.run?mb('▶ 去執行','run',x):''}${mb('✎ 改卡面一句','sheet','cedit:'+x)}${k==='todo'?mb('🗑 刪掉','tdel',x):mb('↶ 放回進行中','preopen',x)+mb('🗑 徹底刪除','ppurge',x)}</div>`}
  if(t==='cedit'){const c=LV.items.find(q=>q.id===id)||(LV.arch||[]).find(q=>q.id===id);if(!c)return shHead('這張不在了');
   const cur=(DB.opp.find(q=>q.id===id)||DB.proj.find(q=>q.id===id)||DB.todo.find(q=>q.id===id)||DB.arch.find(q=>q.id===id)||{}).ask;
-  return shHead('改卡面')+`<label class="f">卡面一句（要你做什麼，約 20 字）<input id="ceAsk" maxlength="80" value="${esc(c.ask||'')}" placeholder="${esc(cur||'')}"></label><p class="note">留空＝照原文自動摘一句。</p><label class="f">名稱<input id="ceTitle" maxlength="300" value="${esc(c.title||'')}"></label><div class="btns">${B('存好','csave',id,'pri wide')}</div>`}
+  return shHead('改卡面')+`<label class="f">卡面一句（要你做什麼，約 20 字）<input id="ceAsk" maxlength="80" value="${esc(c.ask||'')}" placeholder="${esc(cur||'')}"></label><p class="note">留空＝照原文自動摘一句。</p><label class="f">名稱<input id="ceTitle" maxlength="300" value="${esc(c.title||'')}"></label>${cardSaveControls('csave',id)}`}
  if(t==='shelfv'){const [k,x]=id.split(/:(.*)/);const s=shelfRow(k,x);if(!s)return shHead('這件不在了');const r=s.row,txt=r.question||r.title||r.summary||'';
   return shHead(esc(r.ask||askCut(txt)))+kvs([['狀態',s.gone?'刪掉了（72 小時內可救回）':'封存中'],['案子',r.project],['時間',tstr(Date.parse(s.t))]])+fullP('內容',txt)+fullP('細節',r.detail||r.note||r.path)+`<div class="mrow">${s.gone?mb('↺ 救回來','hshelf',k+'|'+x+'|restore'):mb('↺ 放回','hshelf',k+'|'+x+'|unarchive')+mb('🗑 刪掉','hshelf',k+'|'+x+'|delete')}</div>`}
  return null}
@@ -2582,10 +2599,44 @@ async function loadShelf(){if(!LV.api||!LV.api.shelf)return;try{LV.shelf=await L
 async function hubAfter(){try{LV.hub=await LV.api.hubToday()}catch(e){}await loadShelf();LV.sig='';paint();render('keep')}
 ACT.hshelf=v=>{const [k,id,act]=v.split('|');if(!LV.api.hubShelf)return toast('這個動作還沒接上');
  closeThen(async()=>{try{await LV.api.hubShelf(k,id,act);await hubAfter();toast(SHN[act],async()=>{try{await LV.api.hubShelf(k,id,SHU[act]);await hubAfter();toast('還原了')}catch(e){toast('沒還原：'+hubErr(e))}})}catch(e){toast('沒有成功：'+hubErr(e))}})};
-ACT.hsave=v=>{const [k,id]=v.split('|');const g=s=>{const e=document.getElementById(s);return e?e.value:''};const text=g('heText').trim();if(!text){S.err='hedit';render('keep');return}S.err='';
+// 只在同一次開啟的編輯抽屜回報與關閉；慢回覆不得跳走別張卡。
+const cardSavePending=new Set(),cardSaveFeedback=new WeakMap();
+const cardEditFrame=()=>H[H.length-1];
+const cardEditInputs=(act)=> (act==='hsave'?['heAsk','heText','heDetail','heProj']:['ceAsk','ceTitle']).map(id=>document.getElementById(id)?.value??'');
+function cardSaveControls(act,id){
+ const pending=cardSavePending.has(S.sheet),f=cardSaveFeedback.get(cardEditFrame());
+ const status=pending?'<p class="note" role="status">正在存這張卡…</p>':f?.msg?`<p class="${f.error?'err':'note'}" role="${f.error?'alert':'status'}">${esc(f.msg)}</p>`:'';
+ return status+`<div class="btns">${B(pending?'儲存中…':f?.error?'再存一次':'存好',act,id,'pri wide',pending?' disabled':'')}</div>`;
+}
+async function saveCardDraft(key,act,write,refresh,undo){
+ const frame=cardEditFrame();if(S.sheet!==key||!frame||cardSavePending.has(key))return;
+ const sent=cardEditInputs(act),same=()=>S.sheet===key&&cardEditFrame()===frame;
+ cardSaveFeedback.delete(frame);cardSavePending.add(key);render('keep');
+ let saved=false;
+ try{
+  let receipt;
+  try{receipt=await write();saved=true}
+  catch(e){cardSaveFeedback.set(frame,{error:true,msg:'沒存上：'+hubErr(e)+'。輸入已保留，可以再存一次。'})}
+  if(saved){
+   // 一旦寫入成功，補讀失敗不當成寫入失敗。
+   try{await refresh(receipt)}catch(e){}
+   if(same()){
+    if(cardEditInputs(act).every((v,i)=>v===sent[i]))closeThen(()=>toast('改好了',undo));
+    else cardSaveFeedback.set(frame,{msg:'已存送出時的內容，後來改的還沒存。'});
+   }
+  }
+ }finally{
+  cardSavePending.delete(key);
+  if(S.sheet===key)render('keep');
+ }
+}
+ACT.hsave=v=>{const [k,id]=v.split('|');const key='hedit:'+k+':'+id;if(S.sheet!==key||cardSavePending.has(key))return;
+ const [ask,body,detail,project]=cardEditInputs('hsave'),text=body.trim();if(!text){S.err='hedit';render('keep');return}S.err='';
  const r=hubRow(k,id)||((shelfRow(k,id)||{}).row)||{};const F={decision:['question','detail'],job:['title','note'],event:['summary','path']}[k];
- const patch={ask:g('heAsk').trim(),text,detail:g('heDetail'),project:g('heProj').trim()},old={ask:r.ask||'',text:r[F[0]]||'',detail:r[F[1]]||'',project:r.project||''};
- closeThen(async()=>{try{await LV.api.hubEdit(k,id,patch);await hubAfter();toast('改好了',async()=>{try{await LV.api.hubEdit(k,id,old);await hubAfter();toast('還原了')}catch(e){toast('沒還原：'+hubErr(e))}})}catch(e){toast('沒存上：'+hubErr(e))}})};
+ if(!F||!LV.api?.hubEdit)return toast('這個動作還沒接上');
+ const patch={ask:ask.trim(),text,detail,project:project.trim()},old={ask:r.ask||'',text:r[F[0]]||'',detail:r[F[1]]||'',project:r.project||''};
+ return saveCardDraft(key,'hsave',()=>LV.api.hubEdit(k,id,patch),hubAfter,async()=>{try{await LV.api.hubEdit(k,id,old);await hubAfter();toast('還原了')}catch(e){toast('沒還原：'+hubErr(e))}});
+};
 // 存檔回傳同張卡時立即更新畫面與本機快照。
 function showSavedCard(card) {
  if (!card || !card.id) return;
@@ -2597,9 +2648,12 @@ function showSavedCard(card) {
  if (LV.mode === 'live') snapSave();
  paint('keep');
 }
-ACT.csave=id=>{const g=s=>{const e=document.getElementById(s);return e?e.value:''};const c=LV.items.find(q=>q.id===id)||(LV.arch||[]).find(q=>q.id===id)||{};const patch={ask:g('ceAsk').trim()},t=g('ceTitle').trim();if(t&&t!==c.title){patch.title=t;patch.short_title=null}const old={ask:c.ask||''};if(patch.title){old.title=c.title;old.short_title=c.shortTitle||null}
- if(!LV.api.cardEdit)return toast('這個動作還沒接上');
- closeThen(async()=>{try{showSavedCard(await LV.api.cardEdit(id,patch));if(LV.api.archive){try{const a=await LV.api.archive('',null);LV.arch=a.items||[]}catch(e){}}await reload();toast('改好了',async()=>{try{showSavedCard(await LV.api.cardEdit(id,old));reload();toast('還原了')}catch(e){toast('沒還原：'+hubErr(e))}})}catch(e){toast('沒存上：'+hubErr(e))}})};
+ACT.csave=id=>{const key='cedit:'+id;if(S.sheet!==key||cardSavePending.has(key))return;
+ const [ask,name]=cardEditInputs('csave'),c=LV.items.find(q=>q.id===id)||(LV.arch||[]).find(q=>q.id===id)||{},patch={ask:ask.trim()},t=name.trim();if(t&&t!==c.title){patch.title=t;patch.short_title=null}const old={ask:c.ask||''};if(patch.title){old.title=c.title;old.short_title=c.shortTitle||null}
+ if(!LV.api?.cardEdit)return toast('這個動作還沒接上');
+ const refresh=async card=>{showSavedCard(card);if(LV.api.archive){try{const a=await LV.api.archive('',null);LV.arch=a.items||[]}catch(e){}}await reload()};
+ return saveCardDraft(key,'csave',()=>LV.api.cardEdit(id,patch),refresh,async()=>{try{showSavedCard(await LV.api.cardEdit(id,old));reload();toast('還原了')}catch(e){toast('沒還原：'+hubErr(e))}});
+};
 ACT.tdel=id=>closeThen(async()=>{try{await LV.api.act(id,'deleted');await reload();toast('刪掉了，72 小時內可在「最近刪掉的」救回',()=>ACT.restore(id))}catch(e){toast('沒有成功：'+LERR(e))}});
 ACT.pkill=id=>{const p=DB.proj.find(q=>q.id===id);if(!p)return;let v=null;try{v=prompt('徹底刪除後面板和封存都找不回來（電腦裡的資料夾不會動），只有老大本人的網址能刪。\n要刪就輸入完整案名：\n'+p.title)}catch(e){}if(v==null)return;if(v.trim()!==p.title){toast('案名不對，沒有刪');return}
  closeThen(async()=>{try{await LV.api.act(id,'purge',{confirm:v.trim()});toast('徹底刪除了');reload()}catch(e){toast('沒有刪：'+LERR(e))}})};
@@ -2624,7 +2678,7 @@ WRITE.push('hshelf','hsave','csave','tdel','pkill');
 const PBY={tata:'塔塔',peng:'朋朋',jiji:'集集'};
 const payBill=id=>id.startsWith('d_');
 function payTerms(id){const b=LV.mo?.bills?.find(q=>'d_b'+q.id===id);
- if(!b||b.id==null||b.auto||b.paid||LV.duePaid?.['b'+b.id])return null;
+ if(!b||b.id==null||b.auto||b.paid||LV.duePaid?.['b'+b.id]||!mzBillDate(b.due_date)||!Number.isInteger(mzNumber(b.days)))return null;
  const payee=typeof b.account==='string'?b.account.trim():'',amount=['string','number'].includes(typeof b.amount)?Number(b.amount):NaN;
  if(!payee||!Number.isFinite(amount)||amount<=0)return null;
  const amountText=nt(amount),title=b.name;
@@ -2687,7 +2741,7 @@ const calUpd=()=>{const a=calAgo();return a?`<div class="mrow calupd"><small>行
 
 /* ---------- 開機 ---------- */
 (async()=>{try{
- const A=await import('./adapter.js?v260');LV.A=A;const q=new URLSearchParams(location.search),mf=q.get('mock');
+ const A=await import('./adapter.js?v261');LV.A=A;const q=new URLSearchParams(location.search),mf=q.get('mock');
  LV.forced=mf!==null&&mf!=='0';LV.nokey=!A.hasKey()&&!A.hasSession()&&!LV.forced;
  if(LV.nokey){loginShow();return}   // v60：沒金鑰也沒登入＝登入頁（示範資料改用 ?mock=1 或登入頁的「先看示範」）
  LV.api=await A.createAdapter();LV.mode=LV.api.mode;
@@ -2798,7 +2852,7 @@ function kmNoData(){const car=cvHTML('money',[{id:'K',name:'理財',html:`<p cla
 function kmAssets(){const ac=(LV.mo&&LV.mo.accounts)||[],bal=x=>+x.balance||0,sum=a=>a.reduce((s,x)=>s+bal(x),0);
  const isInv=x=>x.kind==='stock'||x.kind==='investment'||/00\d{3}|證券|ETF|基金|股票|投資/i.test(x.name||''),isDebt=x=>x.kind==='credit_card'||x.kind==='loan_in';
  const cash=ac.filter(x=>x.spendable&&!isDebt(x)&&!isInv(x)),inv=ac.filter(isInv),save=ac.filter(x=>!x.spendable&&!isDebt(x)&&!isInv(x)&&x.kind!=='loan_out'),debt=ac.filter(isDebt);
- const vc=Math.max(0,MZ.cash||sum(cash)),vs=Math.max(0,sum(save)),vi=Math.max(0,sum(inv)),tot=vc+vs+vi,vd=Math.abs(sum(debt)),pc=v=>tot>0?Math.round(v/tot*100):0;
+ const vc=Math.max(0,MZ.cash??sum(cash)),vs=Math.max(0,sum(save)),vi=Math.max(0,sum(inv)),tot=vc+vs+vi,vd=Math.abs(sum(debt)),pc=v=>tot>0?Math.round(v/tot*100):0;
  const row=(name,v,small,has)=>`<div class="rowi"><div class="rowb"><span class="tx"><b>${name}</b><small>${small}</small>${has?`<span class="gbar sm" aria-hidden="true"><u style="width:${pc(v)}%"></u></span>`:''}</span><span class="rt">${has?`<span class="amt">${nt(Math.round(v))}</span><span class="lbl">${pc(v)}%</span>`:'<span class="lbl">還沒接上</span>'}</span></div></div>`;
  return `<section class="sec" id="secAsset">${sh('','資產與配置',tot?'合計 '+nt(Math.round(tot)):'')}<div class="rows kmas">
  ${row('現金（能花的）',vc,`${cash.length} 個帳戶・算撐多久用這個數`,true)}
@@ -2908,11 +2962,16 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')swCloseAll()});
 addEventListener('scroll',()=>{if(!SWD&&document.querySelector('.sw.open'))swCloseAll()},{passive:true,capture:true});
 
 /* ---------- 錢：目標只在大色卡；記帳只留一列入口 ---------- */
-function manualDueLabel(d){return d.in<0?'逾期 '+(-d.in)+' 天':d.in===0?'今天要繳':'剩 '+d.in+' 天'}
-function manualDue(days){return E()?[]:(DB.due||[]).filter(d=>!duePaid(d)&&!d.auto&&d.in<=days).sort((a,b)=>a.in-b.in)}
+function manualDueLabel(d){return d.in==null||!d.due?'到期未確認':d.in<0?'逾期 '+(-d.in)+' 天':d.in===0?'今天要繳':'剩 '+d.in+' 天'}
+function manualDue(days){return E()?[]:(DB.due||[]).filter(d=>!duePaid(d)&&!d.auto&&d.in!=null&&d.due&&d.amt>0&&d.in<=days).sort((a,b)=>a.in-b.in)}
+function kmBillCheck(){
+ if(E()||!LV.mo)return '';
+ const a=(DB.due||[]).filter(d=>!duePaid(d)&&!d.auto&&(d.amt===null||d.amt<0||d.amt!==0&&(d.in==null||!d.due)));
+ return a.length?`<section class="sec" id="secBillCheck">${sh('kim','帳單資料待確認',a.length+' 筆')}<div class="card"><ul>${a.map(d=>`<li>${esc(d.name)}：${d.amt==null||d.amt<0?'金額未確認':nt(d.amt)}${d.in==null||!d.due?'・到期未確認':''}</li>`).join('')}</ul><p class="note">先到下方「打開塔塔記帳」核對。這些不列今天需付款。</p></div></section>`:'';
+}
 function kmPayments(){const hand=manualDue(7);
  return `${hand.length?`<section class="sec" id="secDue">${sh('kim','待付款決定',`${hand.length} 筆要手動繳`)}<div class="stack">${hand.map(d=>`<div class="card dr" data-card="${esc(d.id)}" data-manual-bill="${esc(d.id)}" tabindex="-1"><div class="meta">${chip(`${d.due} 截止・${manualDueLabel(d)}`,d.in<=3)}<span class="lbl">要手動繳</span></div><div class="li"><div><h3>${esc(d.name)}</h3></div><span class="amt">${nt(d.amt)}</span></div>${payHTML('d_'+d.id)}</div>`).join('')}</div></section>`:''}`}
-function kmLedger2(){return `<section class="sec" id="secLedger"><div class="rows mztata"><div class="rowi"><a class="rowb" href="https://borrysu.github.io/kakeibo/" target="_blank" rel="noopener"><span class="tx"><b>打開塔塔記帳</b><small>補記每筆交易、查帳戶與對帳，到塔塔處理。</small></span><span class="rt"><span class="chev" aria-hidden="true">↗</span></span></a></div></div></section>`}
+function kmLedger2(){return kmBillCheck()+`<section class="sec" id="secLedger"><div class="rows mztata"><div class="rowi"><a class="rowb" href="https://borrysu.github.io/kakeibo/" target="_blank" rel="noopener"><span class="tx"><b>打開塔塔記帳</b><small>補記每筆交易、查帳戶與對帳，到塔塔處理。</small></span><span class="rt"><span class="chev" aria-hidden="true">↗</span></span></a></div></div></section>`}
 zoneMoney=function(){if(!LV.mo)return mzHero()+kmPayments()+kmLedger2();
  return mzHero()+`<div id="mz2">${mz2HTML()}</div>`+kmPayments()+kmAssets()+kmBig()+mzIn()+mzOut()+kmLedger2()};
 /* ---------- v54（2026-11-22）：錢頁收支趨勢、負債算進淨資產 ----------
@@ -2964,8 +3023,9 @@ function kmTrend(){if(!LV.mo)return '';
 // 資產與配置：負債放進去、算出淨資產
 {const f=kmAssets;kmAssets=function(){let h=f();const t=LV.mtr;
  const debtRe=/<div class="rowi"><div class="rowb"><span class="tx"><b>負債<\/b>[\s\S]*?<\/span><\/span><\/div><\/div>/;
+ if(LV.mo&&MZ.cash===null)return `<section class="sec">${sh('kim','資產與配置')}<div class="card"><p>可動用現金未確認，先不列合計。</p></div></section>`;
  const ac=(LV.mo&&LV.mo.accounts)||[],isInv=x=>x.kind==='stock'||x.kind==='investment'||/00\d{3}|證券|ETF|基金|股票|投資/i.test(x.name||''),isDebt=x=>x.kind==='credit_card'||x.kind==='loan_in';
- const pos=a=>a.reduce((s,x)=>s+Math.max(0,+x.balance||0),0),tot=Math.max(0,MZ.cash||pos(ac.filter(x=>x.spendable&&!isDebt(x)&&!isInv(x))))+pos(ac.filter(x=>!x.spendable&&!isDebt(x)&&!isInv(x)&&x.kind!=='loan_out'))+pos(ac.filter(isInv));
+ const pos=a=>a.reduce((s,x)=>s+Math.max(0,+x.balance||0),0),tot=Math.max(0,MZ.cash??pos(ac.filter(x=>x.spendable&&!isDebt(x)&&!isInv(x))))+pos(ac.filter(x=>!x.spendable&&!isDebt(x)&&!isInv(x)&&x.kind!=='loan_out'))+pos(ac.filter(isInv));
  let card=0,loan=0,inst=0,instN=0,instOn=0,src='';
  if(t){(t.liab_accounts||[]).forEach(x=>{if(x.kind==='credit_card')card+=+x.amount||0;else loan+=+x.amount||0});(t.installments||[]).forEach(x=>{if(x.on_card)instOn++;else{inst+=+x.amount||0;instN++}})}
  else{ac.filter(isDebt).forEach(x=>{const v=Math.abs(+x.balance||0);if(x.kind==='credit_card')card+=v;else loan+=v});src=LV.mtrNo==='nofn'?'分期還沒算進來（資料庫還沒更新）':''}
@@ -3229,7 +3289,7 @@ ACT.planrun=async v=>{const [b,id]=v.split('|'),t=DB.todo.find(q=>q.id===id);if(
  return h+(st?`<section class="sec"><h3>步驟</h3>${st}</section>`:'')+`<div class="mrow">${mb(bm('din')+'跟定定規劃','ai','din|proj:'+t.id+'||')}${mb(bm('daqi')+'跟大器規劃','ai','daqi|proj:'+t.id+'||')}</div>`}}
 // 首頁：「正在跑」同一條清單加上交辦，標「交辦」，可篩選（全部、交辦、工作）
 S.jf=S.jf||'all';
-function jiaoRows(){return DB.todo.map(t=>`<div class="rowi" data-card="${esc(t.id)}"><div class="rowb">${aiF('daqi','proj:'+t.id,t.run==='running'?'跑中':'')}<button class="tx" data-act="sheet" data-id="cview:todo:${esc(t.id)}" style="min-height:44px;text-align:left"><b>${esc(t.ask||t.title)}</b><small>${esc(t.st)}</small></button><span class="rt">${chip('交辦')}</span></div></div>`).join('')}
+function jiaoRows(act='sheet'){return DB.todo.map(t=>`<div class="rowi" data-card="${esc(t.id)}"><div class="rowb">${aiF('daqi','proj:'+t.id,t.run==='running'?'跑中':'')}<button type="button" class="tx" data-act="${act}" data-id="cview:todo:${esc(t.id)}" style="min-height:44px;text-align:left"><b>${esc(t.ask||t.title)}</b><small>${esc(t.st)}</small></button><span class="rt">${chip('交辦')}</span></div></div>`).join('')}
 {const _h=homeL2;homeL2=function(){const h=_h();if(E()||!DB.todo.length)return h;const i=h.lastIndexOf('<div class="cols">');if(i<0)return h;
  const k=h.indexOf('正在跑',i);if(k<0)return h;const s0=h.lastIndexOf('<section class="sec">',k),e0=h.indexOf('</section>',k);if(s0<0||e0<0)return h;
  const nj=DB.todo.length,nw=jobs().length,f=nw?S.jf:'all';
@@ -3360,7 +3420,7 @@ function TT(raw){let s=String(raw||'').replace(/\s+/g,' ').trim().replace(/^(做
 const TTrow=(raw,meta)=>{const t=TT(raw);return `<b>${esc(t.h)}</b>${t.d?`<small class="d2">${esc(t.d)}</small>`:''}${meta?`<small>${esc(meta)}</small>`:''}`};
 decRow=function(d){return `<div class="rowi" data-card="${esc(d.id)}"><button class="rowb" data-act="decopen" data-id="${esc(d.id)}">${bm('daqi','thinking')}<span class="tx">${TTrow(d.q||d.ask,brief(d.proj,d.ago))}</span><span class="rt"><span class="chev" aria-hidden="true">›</span></span></button></div>`};
 jobList=function(){const j=jobs();if(!j.length)return `<div class="card"><p>現在沒有在跑的工作。</p></div>`;
- return `<div class="rows">`+j.map(x=>`<div class="rowi" data-card="${esc(x.id)}"><div class="rowb">${aiF(x.bot,'job:'+x.id)}<button class="tx" data-act="sheet" data-id="hjob:${esc(x.id)}" style="min-height:44px;text-align:left">${TTrow(x.ask,brief(x.raw&&x.raw.project,x.ago))}</button><span class="rt">${chip(x.st,x.wait)}</span></div></div>`).join('')+`</div>`};
+ return `<div class="rows">`+j.map(x=>`<div class="rowi" data-card="${esc(x.id)}"><div class="rowb">${aiF(x.bot,'job:'+x.id)}<button class="tx" data-act="sheet" data-id="hjob:${esc(x.id)}" style="min-height:44px;text-align:left">${TTrow(jobCardLabel(x.raw||x),brief(x.raw&&x.raw.project,x.ago))}</button><span class="rt">${chip(x.st,x.wait)}</span></div></div>`).join('')+`</div>`};
 evtList=function(n){const e=evts().slice(0,n);if(!e.length)return `<div class="card"><p>還沒有做完的紀錄。</p></div>`;
  return `<div class="rows">`+e.map(x=>{const r=x.raw||{},sum=String(r.summary||'');const left=(sum.match(/還沒做[：:](.+)$/)||[])[1];
   const head=r.ask||(left&&r.path?r.path:sum.replace(/｜?還沒做[：:].+$/,''))||x.ask;
@@ -4105,7 +4165,9 @@ const cardText=t=>cleanTxt(t).trim();
 const cardManage=xs=>xs&&xs.length?`<details class="pc-more card-manage"><summary>管理卡片</summary><div class="mrow">${xs.join('')}</div></details>`:'';
 function cardLinks(source,skip){const direct=[...new Set((String(source||'').match(HTTPS_RE)||[]).map(u=>u.replace(/[.,;]+$/,'')).filter(u=>u!==skip))];
  return direct.slice(0,5).map(u=>{let host;try{host=new URL(u).hostname.replace(/^www\./,'')}catch(e){return ''}return `<a class="btn pc-b" href="${esc(u)}" target="_blank" rel="noopener noreferrer">開啟 ${esc(host)}</a>`}).filter(Boolean)}
-const jobCardTitle=r=>cardText(TT(ydFace(r)).h)||cardText(r.title)||'這件工作';
+// 兩個進度入口和詳情共用卡面一句；舊卡用既有 askJob 整理。
+const jobCardLabel=r=>cardText(askJob({raw:r,who:r.agent||r.who,title:r.title||r.project||'工作'}))||'這件工作';
+const jobCardTitle=r=>TT(jobCardLabel(r)).h;
 const eventCardTitle=r=>cardText(r.ask||askCut(r.summary,40))||'這筆工作紀錄';
 const oppCardTitle=o=>cardText(o.ask||o.title)||o.title;
 function pcView(o){return shHead(esc(o.title||o.kick))+`<div class="pc card-contract">`
@@ -4131,7 +4193,8 @@ function pcJob(r,d){const id=String(r.id),st=r.status||'running',s=JST[st]||['�
   sub='';secs.push(pcSec('目前進度',[p.prog].concat(p.steps).filter(Boolean).join('\n')))}
  if(d)secs.unshift(pcSec('你拍板的問題',d.question));
  let own='';try{const jj=jobs().find(q=>q.id===id)||{raw:r,title:r.title},o=jobOwner(jj);if(o)own=`<div class="mrow">${mb('屬於〈'+esc(o.name)+'〉 ›',o.k==='proj'?'page':'sheet',o.k==='proj'?'proj:'+o.id:'cview:todo:'+o.id)}</div>`}catch(e){}
- const more=kvs([['誰',r.agent],['機器',r.machine],['案子',r.project],['更新',tstr(r.updatedAt)]])+(r.resultPath?`<p class="pc-path">${esc(r.resultPath)}</p>`:'')+own;
+ const original=cardText(r.title);
+ const more=(original&&original!==face?pcSec('工作原文',original):'')+kvs([['誰',r.agent],['機器',r.machine],['案子',r.project],['更新',tstr(r.updatedAt)]])+(r.resultPath?`<p class="pc-path">${esc(r.resultPath)}</p>`:'')+own;
  return pcView({title:d?(cardText(d.ask||d.question)||face):face,kick:(d?'拍板後續・':'')+(PCK[st]||'工作'),now,sub,urg:s[1],chips:[d&&d.answerLabel?['你選：'+d.answerLabel]:null,[r.agent?'負責：'+r.agent:''],[r.project],[LAGO(r.updatedAt)]],acts,extra,
   tools:cardLinks(r.note,st==='waiting_you'?(ydPlan(r).href||r.resultPath):r.resultPath),secs,more,edit:[mb('✎ 改這張','sheet','hedit:job:'+id),mb('▣ 封存','hshelf','job|'+id+'|archive'),mb('🗑 刪掉','hshelf','job|'+id+'|delete')]})}
 function pcEvt(r){const id=String(r.id),face=eventCardTitle(r),bot=LBOT(r.actor),Q=`「${face}」`,pth=r.path||'';
@@ -6436,7 +6499,14 @@ ACT.paskgo=id=>{try{const did=Object.keys(PD).find(k=>PD[k]===id)||((DB.dec||[])
  const pg=document.getElementById('page'),st=pg&&([...pg.querySelectorAll('.pstr')].find(li=>li.dataset.s!=='done'&&li.dataset.s!=='skipped'&&/等你|待老大|你決定|你確認/.test(li.textContent))||pg.querySelector('.pstr:not([data-s="done"]):not([data-s="skipped"])')||pg.querySelector('.pst,.psteps'));
  if(st){st.scrollIntoView({block:'center',behavior:RM?'auto':'smooth'});st.classList.add('flashpick');setTimeout(()=>st.classList.remove('flashpick'),1600)}else toast('這件要你做的事還沒有對應的決定卡或步驟')}catch(e){toast('打不開：'+e.message)}};
 /* v222（msg 1095／1099）：開著卡片或詳情時按左邊房間，先收掉卡片再換房間，一次到位 */
-{const _t=ACT.tab;ACT.tab=function(){if(S.sheet)S.sheet=null;if(S.page&&matchMedia('(min-width:1000px)').matches)S.page=null;return _t.apply(this,arguments)}}
+{const _t=ACT.tab;ACT.tab=function(id,el){
+ const closeSheet=!!S.sheet,closePage=!!S.page&&matchMedia('(min-width:1000px)').matches;
+ const repaint=id===S.tab&&(closeSheet||closePage)&&(!S.page||closePage);
+ const restoreFocus=repaint&&el&&document.activeElement?.closest('#sheet,#page');
+ if(closeSheet)S.sheet=null;
+ if(closePage)S.page=null;
+ if(repaint){render('keep');if(restoreFocus&&el.isConnected)el.focus({preventScroll:true})}
+ return _t.apply(this,arguments)}}
 /* v222（msg 1088②）：步驟展開後，直接點步驟名稱就進編修（只改這一步）；收合時點名稱照舊是展開 */
 document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.target.closest('.pstfold > b');if(!b)return;const f=b.closest('.pstfold');if(!f||f.getAttribute('aria-expanded')!=='true')return;
  const m=/^pst:(.+):(\d+)$/.exec(f.dataset.id||'');if(!m||typeof ACT.pst!=='function')return;e.preventDefault();e.stopPropagation();ACT.pst(m[1]+'|'+m[2]+'|edit')},true);
@@ -6848,13 +6918,17 @@ function progressDoor(){
  if(S.sheet==='progress-home'&&/^(hjob:|cview:todo:|hevt:)/.test(id))return go({sheet:id},'keep');
  return a.apply(this,arguments);
 }}
+// 進度抽屜和首頁是各自的入口，不能讓首頁同名動作把抽屜的按鈕消掉。
+ACT.progressTodo=id=>{
+ if(S.sheet==='progress-home'&&id.startsWith('cview:todo:')&&DB.todo.some(t=>'cview:todo:'+t.id===id))ACT.sheet(id);
+};
 {const h=sheetHTML;sheetHTML=function(){
  if(S.sheet!=='progress-home')return h.apply(this,arguments);
  const t=E()?[]:DB.todo,j=progressJobs();
  const active=j.length?'<div class="rows">'+j.map(x=>`<div class="rowi"><button type="button" class="rowb" data-act="sheet" data-id="hjob:${esc(x.id)}"><span class="tx"><b>${esc(jobCardTitle(x.raw||x))}</b><small>${esc(brief(x.raw&&x.raw.project,x.ago))}</small></span><span class="rt">${chip(x.st,x.wait)}</span></button></div>`).join('')+'</div>':'<p class="note">目前沒有追蹤中的工作。</p>';
  return shHead('現在到哪')+(S.st==='offline'?'<p class="note" role="status">離線，以下是上次讀到的進度。</p>':'')+
   `<section class="sec" aria-label="追蹤中的工作">${sh('','追蹤中的工作',j.length+' 件')}${active}</section>`+
-  `<section class="sec" aria-label="還沒結案的任務">${sh('','還沒結案的任務',t.length+' 件')}${t.length?'<div class="rows">'+jiaoRows()+'</div>':'<p class="note">目前沒有待辦或執行中的任務。</p>'}</section>`+
+  `<section class="sec" aria-label="還沒結案的任務">${sh('','還沒結案的任務',t.length+' 件')}${t.length?'<div class="rows">'+jiaoRows('progressTodo')+'</div>':'<p class="note">目前沒有待辦或執行中的任務。</p>'}</section>`+
   `<section class="sec" aria-label="最近做完">${sh('','最近做完','',moreB('看全部','page','events'))}${evtList(3)}</section>`;
 }}
 

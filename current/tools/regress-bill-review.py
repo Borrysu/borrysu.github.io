@@ -68,7 +68,7 @@ def exercise(b,w,scheme):
         expect(countdown).to_have_count(0)
         expect(button).to_contain_text('NT$ 1,550')
         for change in ({'amount':1600},{'account':'場地 B'},{'due_date':'2026-12-06'},
-                       {'paid':True},{'auto':True},None):
+                       {'paid':True},{'auto':True},{'days':None},None):
             bill({'amount':1550})
             button.click()
             p.clock.run_for(4000)
@@ -78,7 +78,8 @@ def exercise(b,w,scheme):
             expect(countdown).to_have_count(0)
             assert writes()==[],change
         bill({'amount':'缺少金額'})
-        expect(button).to_be_disabled()
+        expect(row).to_have_count(0)
+        expect(p.locator('#secBillCheck')).to_contain_text('金額未確認')
         bill({'account':None})
         expect(button).to_be_disabled()
         bill({'amount':1600,'account':'場地 B'})
@@ -95,7 +96,7 @@ def exercise(b,w,scheme):
         expect(button).to_contain_text('NT$ 1,800 給 場地 C')
         assert p.evaluate("__zl.reviewTest.cancels[0]==='review-1' && __zl.reviewTest.notes[0].includes('NT$ 1,600 給 場地 B')")
         assert not errors and not external_writes,(errors,external_writes)
-        print(f'PASS {w}/{scheme}: refresh, stale button, 5s cancel, six countdown changes, invalid terms, exact authorization and immutable history; no external writes',flush=True)
+        print(f'PASS {w}/{scheme}: refresh, stale button, 5s cancel, seven countdown changes, invalid terms, exact authorization and immutable history; no external writes',flush=True)
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path=os.environ.get('PW_CHROMIUM'),args=['--no-sandbox'])
     for w in (375,1280):
