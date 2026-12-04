@@ -2156,6 +2156,8 @@ function kkApply(){const o=KD.o;if(!o)return;
     return {id:id,rid:x.id,raw:x,name:x.name,amt:Number(x.amount)||0,fx:x.orig_currency&&x.orig_amount!=null?x.orig_currency+' '+x.orig_amount:undefined,cyc:x.billing_cycle==='yearly'?'年':'月',
       due:x.next_charge_date?mdOf(x.next_charge_date):'',rel:x.days_until==null?999:x.days_until,ac:x.account_name||'',co:x.payer==='company',via:x.via||'',note:x.note||'',match:(x.match_names||[]).join('\n'),cancelBy:x.cancel_by?mdOf(x.cancel_by):undefined}});
   S.accts=(o.accounts||[]).filter(a=>!(a.is_system&&Math.abs(Number(a.computed_balance||0))<0.5)).map(a=>mapAcct(a,used));
+  /* kk-v37.9 信用卡帳單的截止日（意見 1784）：card_payment 帳單改成「最近一次結帳日之後的下一個 due_day」，不再用本期起日配 due_day（11/13 其實是 12/13，不是逾期） */
+  BILLS.forEach(b=>{if(!b.raw||b.raw.kind!=='card_payment'||b.paid)return;const ca=ccBillAcct(b);if(!ca||!ca.stmt||!ca.due)return;const iso=cardDueIso(ca.stmt,ca.due,t);if(iso){b.due=mdOf(iso);b.rel=dayDiff(iso,t)}});
   const po=KD.prefs&&KD.prefs.account_order&&KD.prefs.account_order.accounts;
   if(Array.isArray(po)&&po.length){const ids=S.accts.map(a=>a.id),ord=po.map(n=>'a'+n).filter(id=>ids.includes(id));S.aorder=ord.concat(ids.filter(id=>!ord.includes(id)));if(!LS.get('kkD2_order'))S.asort='custom'}
   else if(S.aorder){const ids=S.accts.map(a=>a.id);S.aorder=S.aorder.filter(id=>ids.includes(id)).concat(ids.filter(id=>!S.aorder.includes(id)))}
@@ -3933,7 +3935,7 @@ function updText(name, bal, asof, isCard) { return '[面板請塔塔更新帳戶
 /* ---------- v34.7 手機外殼高度＋除錯讀數 ----------
  不讀螢幕尺寸（不用 screen 物件）。A 模式只在「主畫面模式、100lvh 比視窗多出的高度剛好等於上方安全區」時改用 100lvh 量測值；其他模式照 CSS。
  長按標題 3 秒開關除錯浮層，可切 B／C／D（v34.8 起預設 C，存 localStorage kk_hmode2）。 */
-var KK_VER = 'kk-v37.8', KK_SHELL = '.app', KK_TITLE = '.hd-t h1';
+var KK_VER = 'kk-v37.9', KK_SHELL = '.app', KK_TITLE = '.hd-t h1';
 function kkStandalone() { try { return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches; } catch (e) { return false; } }
 function kkProbe() {
   var d = document.createElement('div');
@@ -4109,9 +4111,29 @@ function kkTidyAbc(root) {
   } catch (e) {}
 }
 /* ---------- v34.1 A/B/C：卡費進下一筆要繳、欠款分期上首頁、訂閱交給塔塔、卡片都能互動 ---------- */
+/* kk-v37.9：card_payment 帳單對應到信用卡帳戶（優先 card_account_id，其次帳戶名／別名，最後同發卡行加金額相同），ccDues 與 BILLS 靠它去重 */
+function ccBillAcct(b) {
+  var raw = b.raw || b, n = String(b.name || '').replace(/\s/g, ''), amt = Number(raw.amount) || 0;
+  return S.accts.filter(function (a) {
+    if (a.k !== 'credit_card' || a.arch) return false;
+    if (raw.card_account_id != null && Number(raw.card_account_id) === Number(a.rid)) return true;
+    var an = String(a.n || '').replace(/\s/g, '');
+    if ((b.ac && a.n === b.ac) || (raw.account && a.n === raw.account) || an === n) return true;
+    if (((a.raw && a.raw.aliases) || []).some(function (x) { return String(x).replace(/\s/g, '') === n; })) return true;
+    return n.length >= 2 && an.indexOf(n.slice(0, 2)) === 0 && a.bal < 0 && Math.abs(-a.bal - amt) < 1;
+  })[0] || null;
+}
+function cardDueIso(stmt, dueDay, t) {
+  var y = +t.slice(0, 4), m = +t.slice(5, 7), d = +t.slice(8, 10), dim = function (Y, M) { return new Date(Y, M, 0).getDate(); };
+  var sd = Math.min(stmt, dim(y, m)); if (d < sd) { m--; if (m < 1) { m = 12; y--; } sd = Math.min(stmt, dim(y, m)); }
+  var dy = y, dm = m, dd = Math.min(dueDay, dim(dy, dm));
+  if (dd <= sd) { dm++; if (dm > 12) { dm = 1; dy++; } dd = Math.min(dueDay, dim(dy, dm)); }
+  return dy + '-' + String(dm).padStart(2, '0') + '-' + String(dd).padStart(2, '0');
+}
 function ccDues() {
   var t = todayISO(), y = +t.slice(0, 4), m = +t.slice(5, 7), dd = +t.slice(8, 10);
-  return S.accts.filter(function (a) { return a.k === 'credit_card' && !a.arch && a.bal < 0 && a.due; }).map(function (a) {
+  var billAccts = {}; BILLS.forEach(function (b) { if (b.raw && b.raw.kind === 'card_payment') { var ca = ccBillAcct(b); if (ca) billAccts[ca.id] = 1; } });
+  return S.accts.filter(function (a) { return a.k === 'credit_card' && !a.arch && a.bal < 0 && a.due && !billAccts[a.id]; }).map(function (a) {
     var Y = y, M = m; if (dd > a.due) { M++; if (M > 12) { M = 1; Y++; } }
     var last = new Date(Y, M, 0).getDate(), iso = Y + '-' + String(M).padStart(2, '0') + '-' + String(Math.min(a.due, last)).padStart(2, '0');
     return { type: 'bill', id: 'cc' + a.rid, name: a.n + ' 卡費', amt: -a.bal, due: mdOf(iso), rel: dayDiff(iso, t), paid: false, card: 1, acId: a.id, ac: a.n, c: '卡費', tata: false };
