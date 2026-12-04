@@ -3432,8 +3432,11 @@ async function repLoad() {
   try { var j = await rpc('kk_reports_list', { p_limit: 10 }); REP = (j || []).map(function (r) { return { id: String(r.id), kind: r.kind, created_at: tpe(r.created_at), request_id: r.request_id, request_text: r.request_text, text: r.text || '', sum: firstLine(r.text) }; }); if (REP_BUSY && REP[0] && REP[0].created_at > (LIVE.busyAt || '')) REP_BUSY = null; renderRep(); if (DET.length) drawDet(true); syncMood(); }
   catch (e) {}
 }
+/* kk-v37.11 收入目標清單只列個人案（意見 1920）：名稱白名單，歸剛先收同音近字 */
+var KK_RCV_PERSONAL = /AA\s*Party|Cosma|木星|歸剛|歸綱|歸崗|龜岡|桂剛|貴剛/i;
+function kkRcvPersonal(x) { return KK_RCV_PERSONAL.test([x.short_title, x.title, x.client, x.client_name].filter(Boolean).join(' ')); }
 async function loadRcv() {
-  try { var j = await rpc('opp_receivables', {}); RCV = ((j && j.items) || []).filter(function (i) { return !i.is_demo; }); OFFLINE = false; }
+  try { var j = await rpc('opp_receivables', {}); RCV = ((j && j.items) || []).filter(function (i) { return !i.is_demo && kkRcvPersonal(i); }); OFFLINE = false; }
   catch (e) { OFFLINE = true; }
   if (DET.length) drawDet(true);
 }
@@ -4428,7 +4431,7 @@ function kkExDecorate() {
   document.querySelectorAll('.cardrow.acr[data-aid]').forEach(function (b) { var a = acctId(b.dataset.aid), box = b.querySelector('div[style*="flex:1"]'); if (a && box) kkExSet(box, KKCF.pdHtml('acct', a.name)); });
   var top = DET[DET.length - 1], ds = document.querySelector('#det .dsum'); if (top && top.t === 'acct' && ds) { var a2 = acctId(top.arg && top.arg.id != null ? top.arg.id : top.arg); if (a2) kkExSet(ds, KKCF.pdHtml('acct', a2.name)); }
 }
-var KK_VER = 'kk-v37.10', KK_SHELL = '#shell', KK_TITLE = '#top h1';
+var KK_VER = 'kk-v37.11', KK_SHELL = '#shell', KK_TITLE = '#top h1';
 function kkStandalone() { try { return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches; } catch (e) { return false; } }
 function kkProbe() {
   var d = document.createElement('div');

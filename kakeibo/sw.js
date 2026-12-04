@@ -1,4 +1,4 @@
-const V='kk-v37.10';
+const V='kk-v37.11';
 const ESSENTIAL=['./','orig.html'];
 const OPTIONAL=['manifest.json','apple-touch-icon.png?v=20261130b','icon-192.png?v=20261130b','icon-512.png?v=20261130b','icon-maskable-512.png?v=20261130b','favicon-32.png?v=20261130b','icon.svg?v=20261130b'];
 // Keep the existing worker/cache until both entry pages download successfully.

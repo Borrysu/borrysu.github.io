@@ -2009,6 +2009,9 @@ let HOLD=[];
 let PEND0=[];
 /* ---------- 單 F2（E2a）：待收款。逐流案子「已交件，等收款」與其他應收；正式版對應 opp_receivables，再併記帳本裡的待入帳收入 ---------- */
 let RCV0=[];
+/* kk-v37.11 收入目標清單只列個人案（意見 1920：不是每個案子跟任務卡都要進來，以我個人案為主：AA party、Cosma、木星、歸剛）。opp_receivables 沒有 basket 欄，先用名稱白名單；「歸剛」在案子卡裡找不到，先收同音近字，找到真名再補 */
+const KK_RCV_PERSONAL=/AA\s*Party|Cosma|木星|歸剛|歸綱|歸崗|龜岡|桂剛|貴剛/i;
+function kkRcvPersonal(x){return KK_RCV_PERSONAL.test([x.short_title,x.title,x.client,x.client_name].filter(Boolean).join(' '))}
 const RCV_X=null;
 const relMD=md=>{const s=isoOfMD(md);return s?dayDiff(s,todayISO()):null};
 function rcvAll(){const L=RCV0.concat(S.rcvX?[RCV_X]:[]).filter(r=>!S.rcvGot.has(r.id)).map(r=>Object.assign({},r));
@@ -2174,7 +2177,7 @@ function kkApply(){const o=KD.o;if(!o)return;
   INSTS=(o.installments||[]).filter(x=>x.active!==false).map(x=>({id:'i'+x.id,n:x.name,per:x.per_period_amount==null?null:Number(x.per_period_amount),left:x.remaining_periods,total:x.total_periods,out:Number(x.outstanding_amount)||0,next:x.next_due_date?mdOf(x.next_due_date):'',ac:x.account_name||'',note:x.note||''}));
   DEBTS=(o.debts||[]).map(x=>({id:'d'+x.id,n:x.name,prin:Number(x.principal)||0,paid:Number(x.repaid)||0,rem:Number(x.remaining)||0}));
   PEND0=(o.pending||[]).map(p=>{const inc=p.type==='income';return {txid:p.id,m:p.merchant||p.project||p.note||'在途',due:p.occurred_at?mdOf(tpDay(p.occurred_at)):'',a:inc||p.type==='transfer'?Math.abs(Number(p.amount)||0):-(Math.abs(Number(p.amount)||0)),note:(inc?'待入帳收入，':p.type==='transfer'?'轉帳在途，':'待扣款，')+(p.account_name||''),inc:inc?1:0}});
-  RCV0=((KD.rcv&&KD.rcv.items)||[]).filter(x=>!x.is_demo).map(x=>{const a=x.outstanding_amount!=null?x.outstanding_amount:x.total_due!=null?x.total_due:x.final_due!=null?x.final_due:x.quote_amount;
+  RCV0=((KD.rcv&&KD.rcv.items)||[]).filter(x=>!x.is_demo&&kkRcvPersonal(x)).map(x=>{const a=x.outstanding_amount!=null?x.outstanding_amount:x.total_due!=null?x.total_due:x.final_due!=null?x.final_due:x.quote_amount;
     return {id:'r:'+x.id,m:x.short_title||x.title,a:a==null?null:Number(a),due:x.expected_pay_date?mdOf(x.expected_pay_date):'',kind:x.status==='doing'?'doing':'wait',signed:x.signed?1:0}});
   TREND=(o.recent_periods||[]).filter(r=>r.period_start!==ps).sort((a,b)=>a.period_start<b.period_start?-1:1).slice(-5).map(r=>[mdShort(r.period_start),Number(r.income)||0,Number(r.expense)||0]);
   REPS=((Array.isArray(KD.reps)?KD.reps:(KD.reps&&KD.reps.items))||[]).slice(0,10).map(r=>[mdOf(tpDay(r.created_at))+' '+tpTime(r.created_at),r.kind==='refresh'?'對帳後':r.request_kind?'你問的':'訊息',String(r.text||'')]);
@@ -3935,7 +3938,7 @@ function updText(name, bal, asof, isCard) { return '[面板請塔塔更新帳戶
 /* ---------- v34.7 手機外殼高度＋除錯讀數 ----------
  不讀螢幕尺寸（不用 screen 物件）。A 模式只在「主畫面模式、100lvh 比視窗多出的高度剛好等於上方安全區」時改用 100lvh 量測值；其他模式照 CSS。
  長按標題 3 秒開關除錯浮層，可切 B／C／D（v34.8 起預設 C，存 localStorage kk_hmode2）。 */
-var KK_VER = 'kk-v37.10', KK_SHELL = '.app', KK_TITLE = '.hd-t h1';
+var KK_VER = 'kk-v37.11', KK_SHELL = '.app', KK_TITLE = '.hd-t h1';
 function kkStandalone() { try { return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches; } catch (e) { return false; } }
 function kkProbe() {
   var d = document.createElement('div');
