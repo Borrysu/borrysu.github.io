@@ -69,7 +69,7 @@
       names: { logged: '辦好一件', over: '卡住了', alert: '要你確認' } },
     // 1122-F 三隻（Grok Bot 本機資料唯讀查到：萌萌 cloud／yellow、定定 hex、金金 star／orange）
     // 定定本機讀到 black，老大 2026-11-22 說「定定是白色的！」，以老大為準：白身體、深色眼睛、淡描邊
-    monmon:  { norm: [1.0971, 0.0027, 0.0154], shape: 'cloud', color: '#FF9800', label: '萌萌',
+    monmon:  { norm: [1.0971, 0.0027, 0.0154], shape: 'cloud', color: '#FF9800', label: '朋朋',
       names: { thinking: '比價中', logged: '比好了', alert: '價格變了' } },
     dinding: { norm: [1.0372, 0.0029, 0.0430], shape: 'hex', color: '#FFFFFF', eye: '#17151E', outline: true, label: '定定',
       names: { thinking: '想一下', logged: '有看法了', alert: '有風險' } },

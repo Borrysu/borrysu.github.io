@@ -45,7 +45,7 @@ window.__bvKick = function (st, fn) {
   'use strict';
 
   var ALIAS = { gig: 'jiji', pompom: 'peng', monmon: 'mon', dinding: 'din', kimkim: 'kim' };
-  var NAMES = { tata: '塔塔', jiji: '集集', peng: '朋朋', mon: '萌萌', din: '定定', kim: '金金', daqi: '大器' };
+  var NAMES = { tata: '塔塔', jiji: '集集', peng: '朋朋', mon: '朋朋', din: '定定', kim: '金金', daqi: '大器' };
   var SITS = ['poke', 'call', 'reply', 'done', 'error', 'sleepy'];
   var CHAT = ['grr1', 'grr2', 'hum'];
   var SIT_NAME = { poke: '被戳', call: '你叫它', reply: '回話了', done: '做完了', error: '出問題了', sleepy: '想睡',
@@ -1190,7 +1190,7 @@ window.__bvKick = function (st, fn) {
   function run() {
     document.querySelectorAll('[data-act="supcmp"]').forEach(function (b) {
       if (b.querySelector('.bm')) return;
-      var f = document.createElement('span'); f.className = 'bm bf'; f.dataset.b = 'mon'; f.setAttribute('aria-hidden', 'true');
+      var f = document.createElement('span'); f.className = 'bm bf'; f.dataset.b = 'peng'; f.setAttribute('aria-hidden', 'true');
       b.insertBefore(f, b.firstChild);
     });
   }

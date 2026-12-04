@@ -481,14 +481,14 @@ window.__faces=()=>({n:FACES.size,live:window.BotFace?BotFace._liveCount():0});
    定定是白色（老大 2026-11-22：「定定是白色的！」），淺底有淡描邊。 */
 if(window.BotFace){Object.assign(BFP,{mon:'monmon',din:'dinding',kim:'kimkim'});Object.assign(BFC,{mon:'#ff9800',din:'#ffffff',kim:'#ff6700'})}
 Object.assign(BOTS,{
- mon:{name:'萌萌',grok:'Mon Mon',mono:'萌',zone:'比價',role:'比價歸我，由朋朋轉給我。',can:'各店價格、運費、到貨時間比一輪，推薦一家',cant:'下單、付款；錢該不該花是金金的事'},
+ mon:{name:'朋朋',grok:'Pom Pom',mono:'朋',zone:'比價',role:'比價已併入朋朋。',can:'各店價格、運費、到貨時間比一輪，推薦一家',cant:'下單、付款；錢該不該花是金金的事',mergedInto:'peng',hidden:1},
  din:{name:'定定',grok:'Din Din',mono:'定',zone:'案子的軍師',role:'我只給判斷，不動手。',can:'看一件事該怎麼選，講建議、理由、風險',cant:'動手做事、對外聯絡、付款；做事交給大器'},
  kim:{name:'金金',grok:'Kim Kim',mono:'金',zone:'錢該不該花',role:'大筆的錢值不值得花，我給一句話。',can:'看一筆錢對工作或生活的幫助，建議買、等、或不買',cant:'付款、記帳；買不買得起是塔塔的事'}});
 /* 老大 2026-11-22：「面板上面可以的話 可以按付款按鈕 我點了就是同意」：各 Bot 的「不做」跟著改 */
 BOTS.daqi.cant='刪檔、對外發訊要你在對話裡親口說；付款要你自己按付款鈕';
 BOTS.jiji.cant='替你送件、付款；領標、報名費由塔塔付，要你按了付款鈕才付';
 BOTS.tata.cant='轉帳、替你取消訂閱；帳單要你按了付款鈕才付';
-BOTS.peng.can='記例行、到期提醒、改備品清單、補齊購物清單、轉給萌萌比價、備訂單';
+BOTS.peng.can='記例行、到期提醒、改備品清單、補齊購物清單、購物比價、備訂單';
 BOTS.peng.cant='你沒按付款鈕就付錢、刪掉你的紀錄';
 BOTS.peng.cmds=['幫我買防曬乳','該做的提醒我','列這週購物清單'];
 BOTS.din.cmds=['現在最該先處理哪一件','這件值不值得接','風險在哪'];
@@ -548,18 +548,18 @@ function fin(w){const p=w.pick!=null&&Array.isArray(w.cmp)?w.cmp[w.pick].total:w
 function wstep(w){
  if(w.st==='bought')return{n:7,who:['peng'],t:w.ord?'已買，到貨進度在「訂單」':'已買'};
  if(w.ord)return{n:6,who:['peng'],t:'朋朋備好訂單了，等你按付款',act:B('看訂單與付款','wishbuy',w.id,'pri')};
- if(w.cmp==='run')return{n:2,who:['mon'],t:'朋朋請萌萌比價中',run:1};
- if(Array.isArray(w.cmp)&&w.pick==null)return{n:2,who:['mon'],t:'萌萌比好了，選一家'};
- if(!w.cmp)return{n:2,who:['mon'],t:'還沒比價',act:B(bm('mon')+'請朋朋找萌萌比價','wishcmp',w.id,'pri')+B('不比了，直接請朋朋買','wishbuy',w.id,'ghost')};
+ if(w.cmp==='run')return{n:2,who:['peng'],t:'朋朋比價中',run:1};
+ if(Array.isArray(w.cmp)&&w.pick==null)return{n:2,who:['peng'],t:'比好了，選一家'};
+ if(!w.cmp)return{n:2,who:['peng'],t:'還沒比價',act:B(bm('peng')+'請朋朋比價','wishcmp',w.id,'pri')+B('不比了，直接請朋朋買','wishbuy',w.id,'ghost')};
  if(w.kim==='run')return{n:4,who:['kim'],t:'金金在看值不值',run:1};
  if(isBig(w)&&!w.kim)return{n:4,who:['kim'],t:`超過 ${nt(BIG)}，可以先問金金值不值`,act:B('請金金看值不值','wishkim',w.id,'pri')+B('先不問，直接請朋朋買','wishbuy',w.id,'ghost')};
  return{n:5,who:w.kim?['kim','peng']:['peng'],t:w.kim?`金金：${w.kim.v}。要買就請朋朋`:'可以請朋朋買了',act:B('請朋朋買','wishbuy',w.id,'pri')}}
-function cmpHTML(w){return `<div class="cmp" role="group" aria-label="萌萌的比價對照">${w.cmp.map((c,i)=>`<div class="cr"${c.rec?' data-rec':''}><div><b>${esc(c.shop)}</b>${c.rec?' <span class="chip urg">'+bm('mon','','sm')+'萌萌推薦</span>':''}<small>商品 ${nt(c.price)}・${c.ship?'運費 '+nt(c.ship):'免運'}・${c.eta}到</small>${c.rec?`<small>理由：${esc(c.why)}</small>`:''}</div><div class="crr"><span class="amt">${nt(c.total)}</span>${w.pick===i?'<span class="lbl">已選這家</span>':w.st==='bought'||w.ord?'':B('選這家','wishpick',w.id+':'+i,c.rec?'pri':'')}</div></div>`).join('')}</div>`}
+function cmpHTML(w){return `<div class="cmp" role="group" aria-label="比價對照">${w.cmp.map((c,i)=>`<div class="cr"${c.rec?' data-rec':''}><div><b>${esc(c.shop)}</b>${c.rec?' <span class="chip urg">'+bm('peng','','sm')+'推薦</span>':''}<small>商品 ${nt(c.price)}・${c.ship?'運費 '+nt(c.ship):'免運'}・${c.eta}到</small>${c.rec?`<small>理由：${esc(c.why)}</small>`:''}</div><div class="crr"><span class="amt">${nt(c.total)}</span>${w.pick===i?'<span class="lbl">已選這家</span>':w.st==='bought'||w.ord?'':B('選這家','wishpick',w.id+':'+i,c.rec?'pri':'')}</div></div>`).join('')}</div>`}
 function wishMore(w,i,n,f){const big=isBig(w),bought=w.st==='bought',st=wstep(w).n;
- const L=[[1,['peng'],'想買：朋朋補齊資料'],[2,['mon'],'比價：朋朋轉給萌萌'],[3,['tata'],'金流：塔塔看買不買得起'],[4,['kim'],'值不值：金金看該不該花'],[5,['peng'],'下訂單：請朋朋買'],[6,[],'付款：你按付款鈕才付']].filter(x=>x[0]!==4||big);
+ const L=[[1,['peng'],'想買：朋朋補齊資料'],[2,['peng'],'比價：朋朋比價'],[3,['tata'],'金流：塔塔看買不買得起'],[4,['kim'],'值不值：金金看該不該花'],[5,['peng'],'下訂單：請朋朋買'],[6,[],'付款：你按付款鈕才付']].filter(x=>x[0]!==4||big);
  return `<div class="fadein"><ol class="flow" aria-label="這件的流程">${L.map(x=>{const dn=x[0]<st||x[0]===3,cu=x[0]===st;return `<li data-s="${cu?'cur':dn?'done':''}"><span class="mk" aria-hidden="true">${cu?'▸':dn?'✓':'○'}</span><span class="who">${x[1].map(b=>bm(b,'','sm')).join('')}</span><span>${x[2]}<span class="vh">${cu?'（現在）':dn?'（做完）':'（還沒）'}</span></span></li>`}).join('')}</ol>
  ${bought?'':`<p class="h4">塔塔怎麼看（只是建議，付不付你決定）</p><p class="wnote">${bm('tata','','sm')}<span>${f.why}</span></p>`}
- ${Array.isArray(w.cmp)&&w.pick!=null?`<p class="h4">${bm('mon','','sm')}萌萌的比價</p>${cmpHTML(w)}`:''}
+ ${Array.isArray(w.cmp)&&w.pick!=null?`<p class="h4">${bm('peng','','sm')}比價</p>${cmpHTML(w)}`:''}
  ${w.kim&&w.kim!=='run'?`<p class="h4">金金怎麼看（只是建議）</p><div class="kcard">${bm('kim','','sm')}<div><b>${esc(w.kim.v)}</b><p>${esc(w.kim.why)}</p><p>建議：${esc(w.kim.todo)}</p></div></div>`:''}
  <p class="h4">這一項</p><p class="note" style="margin-top:0">來源：${esc(w.url)}・${esc(w.spec)}</p>
  <div class="btns">${B('↑ 往上排','wishup',w.id,'',i?'':' disabled')}${B('↓ 往下排','wishdn',w.id,'',i<n-1?'':' disabled')}${B(bought?'改回想買':'標成已買','wishmark',w.id)}${B('從清單刪掉','wishdel',w.id,'ghost')}</div></div>`}
@@ -573,7 +573,7 @@ function wishCard(w,i,n){
  <div class="btns" style="margin-top:6px">${B(op?'收起流程與細節 ⌃':'流程與細節 ⌄','open','w:'+w.id,'ghost',` aria-expanded="${op}"`)}</div>${op?wishMore(w,i,n,f):''}</div>`}
 const lifeTabs=()=>[['wish','想買 '+(E()?0:DB.wish.filter(w=>w.st!=='bought').length)],['ord','訂單 '+(E()?0:DB.orders.length)]];
 function lifeShop(s){
- if(!S.bound)return emptyBox(s==='wish'?'購物清單要先綁定朋朋':'訂單要先綁定朋朋','綁定後，貼網址或打品名，朋朋會補齊資料、找萌萌比價、幫你備訂單；付款要你按付款鈕。',B('綁定朋朋','bindok',null,'pri'));
+ if(!S.bound)return emptyBox(s==='wish'?'購物清單要先綁定朋朋':'訂單要先綁定朋朋','綁定後，貼網址或打品名，朋朋會補齊資料、比價、幫你備訂單；付款要你按付款鈕。',B('綁定朋朋','bindok',null,'pri'));
  if(s==='ord'){const os=E()?[]:DB.orders,T=['已下單','運送中','已到'];
   return os.length?`<section class="sec" style="margin-top:14px"><h2 class="vh">訂單追蹤</h2><div class="stack stg">${os.map(o=>`<div class="card cardx" data-card="${esc(o.id)}">${mineB('ord:'+o.id,o.name)}<div class="li"><div><h3>${esc(o.name)}</h3><p>${esc(o.shop)}・${esc(o.eta)}</p></div><span class="amt">${esc(o.amt)}</span></div><div class="trk" role="img" aria-label="進度：${T[o.st]}">${T.map((t,i)=>`<span${i<=o.st?' data-on':''}>${i===o.st?'▸ ':''}${t}</span>`).join('')}</div>${o.st<2?syncTag('ord:'+o.id,'個人 L.生活（到貨日）'):''}${aifs([aiF('peng','ord:'+o.id)])}</div>`).join('')}</div></section>`
    :emptyBox('還沒有訂單','在「想買」請朋朋買，或在對話裡跟朋朋說要買什麼，付款後訂單會出現在這裡。',aiF('peng','new:buy'))}
@@ -585,7 +585,7 @@ ACT.wishadd=()=>{const t=$('#wishIn'),v=t?t.value.trim():'';if(!v){S.err='wish';
  const url=/^https?:\/\/|^[\w-]+(\.[\w-]+)+\//.test(v),w={id:'w'+(++seq+10),raw:v,load:1,st:'want',col:'#3d5a4a',ch:'新'};DB.wish.unshift(w);render('keep');
  setTimeout(()=>{w.load=0;w.name=(url?'從網址讀到的品名':v.slice(0,24))+'（示意）';w.spec=url?'規格照網址那一款':'朋朋挑了最多人買的一款，規格可以改';w.price=1590;w.shop='示意商城 B';w.url=url?v.replace(/^https?:\/\//,'').slice(0,40):'朋朋搜尋「'+v.slice(0,12)+'」';if(!url)w.ch=v.slice(0,1);
   if(!document.activeElement||document.activeElement.id!=='cText')render('keep');toast('朋朋補齊了：品名、圖片、價格、店家')},RM?500:1500)};
-ACT.wishcmp=id=>{const w=W(id);w.cmp='run';render('keep');setTimeout(()=>{w.cmp=mkCmp(w.price);render('keep');toast('萌萌比好了，朋朋把對照卡放在這張卡上')},RM?500:1600)};
+ACT.wishcmp=id=>{const w=W(id);w.cmp='run';render('keep');setTimeout(()=>{w.cmp=mkCmp(w.price);render('keep');toast('比好了，對照卡放在這張卡上')},RM?500:1600)};
 ACT.wishpick=id=>{const a=id.split(':'),w=W(a[0]),old=w.pick;w.pick=+a[1];render('keep');toast(`選了${w.cmp[+a[1]].shop}`,()=>{w.pick=old;render('keep')})};
 ACT.wishkim=id=>{const w=W(id);w.kim='run';render('keep');setTimeout(()=>{w.kim=w.id==='w2'?{v:'值得，但不急',why:'你每天剪接戴 6 小時，降噪對工作有幫助；可是現在買會壓到 12/10 前的現金。',todo:'等 12/10 發薪後買，或等雙 12 的價格。'}:{v:'可買可不買',why:`${nt(w.price)} 不算小錢，這一樣對工作沒有直接幫助。`,todo:'放 7 天，還想要再買。'};S.open['w:'+id]=true;render('keep')},RM?500:1500)};
 ACT.wishbuy=(id,el)=>{const w=W(id);openChat('peng','wish:'+id,el,w.ord?null:()=>say('peng',`請幫我買「${w.name}」`,'wish:'+id))};
@@ -691,7 +691,7 @@ function answer(b,text,ctx){const a=(ctx||'').split(':');
  if(b==='peng'){if(!S.bound)return{w:'bot',t:'我還沒綁定。先按下面的「綁定朋朋」，我才能幫你記和買。'};
   const w=a[0]==='wish'&&W(a[1]);if(w&&w.ord&&ORD[w.ord])return{w:'bot',t:'訂單卡在上面，你按付款鈕我就去付。'};
   if(w||/買|訂|下單/.test(text))return{w:'bot',k:'order',id:mkOrder(w?w.id:null,text)};
-  if(/比價/.test(text))return{w:'bot',t:'好，我轉給萌萌比價，結果會放在「想買」那張卡上。'}}
+  if(/比價/.test(text))return{w:'bot',t:'好，我來比價，結果會放在「想買」那張卡上。'}}
  if(b==='daqi')return{w:'bot',t:(a[1]&&ctxName(ctx)?`「${ctxName(ctx)}」這件我記下了。`:'收到。')+'我先查，結果回在這裡。'};
  DB.jobs.unshift({id:'c'+(++seq),bot:b,who:BOTS[b].name,title:text.slice(0,40),st:'進行中',ago:'剛剛'});
  return{w:'bot',t:`好，「${text.slice(0,40)}」我去做，做完回在這裡，進度在首頁「正在跑」。`}}
@@ -2177,7 +2177,7 @@ mzOut=function(){return `<section class="sec">${sh('','要出去的大筆')}<div
 
 /* ---------- 對話（v40，2026-11-22）：每隻都接上了。給大器的走櫃台；給其他隻的由 Mac 轉送程式 com.borry.current-bot-relay
    打到那隻的 webhook（集集經資料庫、塔塔直打、朋朋萌萌定定金金經霸霸），回覆用回覆票寫回 opp_msgs（bot 欄）。 ---------- */
-const NAMES={daqi:'大器',jiji:'集集',tata:'塔塔',peng:'朋朋',din:'定定',kim:'金金',mon:'萌萌',baba:'霸霸',jian:'逐流監工'};
+const NAMES={daqi:'大器',jiji:'集集',tata:'塔塔',peng:'朋朋',din:'定定',kim:'金金',mon:'朋朋',baba:'霸霸',jian:'逐流監工'};
 const ctxItem=ctx=>{const a=(ctx||'').split(':');return (a[0]==='proj'||a[0]==='opp')&&LV.items.some(c=>c.id===a[1])?a[1]:null};
 const HI=b=>b==='daqi'?'寫一句，或點下面的指令。只有大器本人回，回覆會出現在這裡。':`寫一句，${NAMES[b]||'它'}收到會回在這裡，通常幾分鐘。`;
 const SEENK='opp_bot_seen';let SEEN=null,CPOLL=0,CPT0=Date.now(),WAITB={};
@@ -2426,7 +2426,7 @@ LV.wishRun={};
 const LCOL=['#5b4a8a','#2f5a7a','#6a4a3a','#3d5a4a','#7a3d5a'];
 function applyLife(){const L=LV.life;if(!L){DB.wish=[];DB.rout=[];DB.sup=[];return}S.bound=true;const it=L.items||[];
  DB.wish=it.filter(x=>x.kind==='wish').map((x,i)=>{const age=(Date.now()-Date.parse(x.created_at||0))/6e4,np=x.price==null;
-  return {id:x.id,name:x.name,raw:x.name,spec:x.note||'',price:np?0:+x.price,noPrice:np,shop:x.shop||(np?'朋朋還沒補價格':''),url:x.url||'',st:x.status==='done'?'bought':'want',cmp:LV.wishRun[x.id]==='mon'?'run':undefined,kim:LV.wishRun[x.id]==='kim'?'run':undefined,
+  return {id:x.id,name:x.name,raw:x.name,spec:x.note||'',price:np?0:+x.price,noPrice:np,shop:x.shop||(np?'朋朋還沒補價格':''),url:x.url||'',st:x.status==='done'?'bought':'want',cmp:(LV.wishRun[x.id]==='mon'||LV.wishRun[x.id]==='peng')?'run':undefined,kim:LV.wishRun[x.id]==='kim'?'run':undefined,
    load:np&&!x.note&&!x.shop&&age<20?1:0,ch:CLN(x.name).slice(0,1)||'買',col:LCOL[i%LCOL.length],raw2:x}});
  DB.rout=it.filter(x=>x.kind==='rout').map(x=>{const cyc=Math.max(1,+x.cycle_days||30),d=DOFF(x.last_date);return {id:x.id,name:x.name,ago:d==null?cyc:Math.max(0,-d),cyc,rem:!!x.remind,last:x.last_date||'',raw2:x}});
  DB.sup=it.filter(x=>x.kind==='sup').map(x=>({id:x.id,name:x.name,cat:CLN(x.cat)||'其他',buy:!!x.need,last:x.last_date?gDueTxt(x.last_date):'沒記',raw2:x}));
@@ -2456,9 +2456,9 @@ ACT.copy=()=>{const t=tobuy().map(u=>'・'+u.name).join('\n');try{navigator.clip
 ACT.wishadd=()=>{const t=$('#wishIn'),v=t?t.value.trim():'';if(!v){S.err='wish';render('keep');const x=$('#wishIn');if(x)x.focus();return}S.err='';
  const url=/^https?:\/\/\S+$/i.test(v),patch=url?{name:v.replace(/^https?:\/\/(www\.)?/i,'').slice(0,40),url:v}:{name:v.slice(0,80)};
  lw(null,'wish',patch,'加進清單了，請朋朋補資料').then(r=>{const x=$('#wishIn');if(x)x.value='';if(r&&r.id)LV.api.say(null,`【購物清單補資料】老大加了「${v}」（清單編號 ${r.id}）。請補品名、規格、價格、店家，補好回一句；要買要等老大說`,'peng').catch(()=>{})})};
-ACT.wishcmp=id=>{const w=W(id);if(!w)return;LV.wishRun[id]='mon';LV.sig='';paint();botAsk('mon',`請比價「${w.name}」${w.url?'（'+w.url+'）':''}，列三家含運總價與到貨時間，推薦一家`,'wish:'+id)};
+ACT.wishcmp=id=>{const w=W(id);if(!w)return;LV.wishRun[id]='peng';LV.sig='';paint();botAsk('peng',`請比價「${w.name}」${w.url?'（'+w.url+'）':''}，列三家含運總價與到貨時間，推薦一家`,'wish:'+id)};
 ACT.wishkim=id=>{const w=W(id);if(!w)return;LV.wishRun[id]='kim';LV.sig='';paint();botAsk('kim',`「${w.name}」${w.noPrice?'':nt(w.price)} 值得現在買嗎？`,'wish:'+id)};
-ACT.wishpick=()=>toast('比價結果在萌萌的對話裡，選好跟朋朋說');
+ACT.wishpick=()=>toast('比價結果在朋朋的對話裡，選好跟朋朋說');
 ACT.wishdel=id=>{const w=W(id);if(!w)return;closeThen(()=>lw(id,'wish',{status:'dropped'},'從購物清單拿掉了',{patch:{status:'active'}}))};
 ACT.wishmark=id=>{const w=W(id);if(!w)return;const b=w.st!=='bought';closeThen(()=>lw(id,'wish',{status:b?'done':'active'},b?'標成已買':'改回想買',{patch:{status:b?'active':'done'}}))};
 ACT.ordgot=ACT.ordback=()=>toast('訂單還沒有後端，朋朋下單後會跟你說');
@@ -2741,7 +2741,7 @@ const calUpd=()=>{const a=calAgo();return a?`<div class="mrow calupd"><small>行
 
 /* ---------- 開機 ---------- */
 (async()=>{try{
- const A=await import('./adapter.js?v261');LV.A=A;const q=new URLSearchParams(location.search),mf=q.get('mock');
+ const A=await import('./adapter.js?v262');LV.A=A;const q=new URLSearchParams(location.search),mf=q.get('mock');
  LV.forced=mf!==null&&mf!=='0';LV.nokey=!A.hasKey()&&!A.hasSession()&&!LV.forced;
  if(LV.nokey){loginShow();return}   // v60：沒金鑰也沒登入＝登入頁（示範資料改用 ?mock=1 或登入頁的「先看示範」）
  LV.api=await A.createAdapter();LV.mode=LV.api.mode;
@@ -2798,10 +2798,10 @@ function todoHTML(){const a=ltodos(),open=a.filter(t=>!t.done),done=a.filter(t=>
  return h}
 // 備品：排進「要買」的那一項請萌萌比價；狀態從萌萌那段對話讀（送出時句子裡帶備品編號）
 function supCmp(u){const ms=LV.monMsgs||[];let q=-1;ms.forEach((m,i)=>{if(m.kind==='user'&&m.body.indexOf('【測試】')!==0&&Date.now()-m.at<14*864e5&&m.body.indexOf('備品編號 '+u.id)>-1)q=i});   // 驗收用的【測試】訊息與兩週前的不算
- if(q<0)return LV.supRun[u.id]?{run:1,t:'萌萌比價中'}:null;
+ if(q<0)return LV.supRun[u.id]?{run:1,t:'比價中'}:null;
  const later=ms.slice(q+1).filter(m=>m.kind!=='user'),r=later.find(m=>m.body.indexOf(u.name)>-1)||later[0];
- return r?{t:'萌萌：'+clip(r.body,34)}:{run:1,t:'萌萌比價中・'+LHM(ms[q].at)+' 送出'}}
-function loadMon(){if(!LV.api||!LV.api.msgs)return Promise.resolve();return LV.api.msgs(null,'mon').then(ms=>{const k=JSON.stringify(ms.map(m=>m.id));if(k!==LV.monKey){LV.monKey=k;LV.monMsgs=ms;LV.sig='';if(S.tab==='life'&&!S.sheet)paint()}}).catch(()=>{})}
+ return r?{t:'朋朋：'+clip(r.body,34)}:{run:1,t:'比價中・'+LHM(ms[q].at)+' 送出'}}
+function loadMon(){if(!LV.api||!LV.api.msgs)return Promise.resolve();const pull=b=>LV.api.msgs(null,b).catch(()=>[]);return Promise.all([pull('peng'),pull('mon')]).then(lists=>{const seen=new Set(),ms=[];lists.flat().forEach(m=>{if(m&&m.id!=null&&!seen.has(m.id)){seen.add(m.id);ms.push(m)}});ms.sort((a,b)=>(a.at||0)-(b.at||0));const k=JSON.stringify(ms.map(m=>m.id));if(k!==LV.monKey){LV.monKey=k;LV.monMsgs=ms;LV.sig='';if(S.tab==='life'&&!S.sheet)paint()}}).catch(()=>{})}
 {const f=zoneLife;zoneLife=function(){const s=S.sub.life,real=s==='todo';if(real)S.sub.life='rout';let h;try{h=f()}finally{if(real)S.sub.life='todo'}
  const a=h.indexOf('<div class="seg" role="group" aria-label="生活分類">');if(a<0)return h;const e=h.indexOf('</div>',a)+6;let seg=h.slice(a,e);
  if(real)seg=seg.replace('aria-pressed="true"','aria-pressed="false"');
@@ -2809,7 +2809,7 @@ function loadMon(){if(!LV.api||!LV.api.msgs)return Promise.resolve();return LV.a
  if(real)return h.slice(0,a)+seg+todoHTML();
  h=h.slice(0,a)+seg+h.slice(e);
  if(s==='sup'&&LV.life)tobuy().forEach(u=>{const st=supCmp(u),old=`<small>${u.cat}・上次買 ${u.last}</small></span><span class="rt">${mb('✓ 買好了','bought',u.id)}</span>`;
-  h=h.replace(old,()=>`<small>${u.cat}・上次買 ${u.last}${st?`<br><span class="cmpst${st.run?' run':''}">${bm('mon',st.run?'thinking':'','sm')}${esc(st.t)}</span>`:''}</small></span><span class="rt supbt">${mb(bm('mon')+(st?(st.run?'看比價進度':'看萌萌比價'):'請萌萌比價'),'supcmp',u.id)}${mb('✓ 買好了','bought',u.id)}</span>`)});
+  h=h.replace(old,()=>`<small>${u.cat}・上次買 ${u.last}${st?`<br><span class="cmpst${st.run?' run':''}">${bm('peng',st.run?'thinking':'','sm')}${esc(st.t)}</span>`:''}</small></span><span class="rt supbt">${mb(bm('peng')+(st?(st.run?'看比價進度':'看比價'):'請朋朋比價'),'supcmp',u.id)}${mb('✓ 買好了','bought',u.id)}</span>`)});
  return h}}
 // 資料庫還不收 todo 時（v50 遷移沒套）記在這支手機一天，免得每次新增都先撞一次錯
 const LTK='zl_todo_legacy';function ltLegacy(){try{return Date.now()-(+localStorage.getItem(LTK)||0)<864e5}catch(e){return false}}
@@ -2823,10 +2823,10 @@ ACT.ltdel=id=>{const t=LT(id);if(!t)return;closeThen(()=>{goneAdd(t);lw(id,null,
 ACT.ltrestore=id=>{LV.api.lifeSet(id,null,{status:'active'}).then(()=>{goneDel(id);if(LV.lifeGone)LV.lifeGone=LV.lifeGone.filter(g=>g.id!==id);toast('救回來了，放回待辦');return reloadLife()}).catch(e=>toast('沒救回：'+LERR(e)))};
 ACT.ltsave=id=>{const t=LT(id);if(!t)return;const v=(($('#ltName')||{}).value||'').trim(),n2=(($('#ltNote')||{}).value||'').trim();if(!v){toast('要寫做什麼');return}
  closeThen(()=>lw(id,null,{name:v.slice(0,200),note:n2.slice(0,500)},'存好了',{patch:{name:t.name,note:t.note}}))};
-ACT.supcmp=(id,el)=>{const u=DB.sup.find(x=>x.id===id);if(!u)return;if(supCmp(u)){openChat('mon','sup:'+id,el,null);return}
+ACT.supcmp=(id,el)=>{const u=DB.sup.find(x=>x.id===id);if(!u)return;if(supCmp(u)){openChat('peng','sup:'+id,el,null);return}
  LV.supRun[id]=1;LV.sig='';
- botAsk('mon',`請比價備品「${u.name}」${u.raw2&&u.raw2.note?'（'+u.raw2.note+'）':''}（備品編號 ${id}），列三家含運總價與到貨時間，推薦一家`,'sup:'+id);setTimeout(loadMon,3000)};
-{const f=ACT.buy;ACT.buy=id=>{const u=DB.sup.find(x=>x.id===id);if(!u)return;lw(id,'sup',{need:true},`${u.name}排進要買，可以請萌萌比價`,{patch:{need:false}})}}
+ botAsk('peng',`請比價備品「${u.name}」${u.raw2&&u.raw2.note?'（'+u.raw2.note+'）':''}（備品編號 ${id}），列三家含運總價與到貨時間，推薦一家`,'sup:'+id);setTimeout(loadMon,3000)};
+{const f=ACT.buy;ACT.buy=id=>{const u=DB.sup.find(x=>x.id===id);if(!u)return;lw(id,'sup',{need:true},`${u.name}排進要買，可以請朋朋比價`,{patch:{need:false}})}}
 {const _s=sheetHTML;sheetHTML=function(){const a=(S.sheet||'').split(':');if(a[0]!=='ltodo')return _s();const t=LT(a[1]);if(!t)return shHead('這項不在了');
  return shHead(esc(clip(t.name,24)))+`<label class="f">要做什麼<input id="ltName" type="text" maxlength="200" autocomplete="off" value="${esc(t.name)}"></label><label class="f">備註<textarea id="ltNote" rows="3" maxlength="500">${esc(t.note)}</textarea></label><p class="note">${t.by&&t.by!=='Borry'?esc(nickOf(t.by))+' 加的・':''}${t.at?LMD(Date.parse(t.at))+' 加入':''}${t.done?'・已做完':''}</p><div class="btns">${B('存好這一項','ltsave',t.id,'pri wide')}</div><div class="mrow">${t.done?mb('改回沒做','ltundo',t.id):mb('✓ 做完','ltdone',t.id)}${mb('🗑 刪掉','ltdel',t.id)}</div>`}}
 {const _n=ctxName;ctxName=function(ctx){const a=(ctx||'').split(':');if(a[0]==='sup'){const u=DB.sup.find(x=>x.id===a[1]);return u?'備品：'+u.name:(a[1]==='cart'?'要買的備品':'')}
@@ -3599,13 +3599,13 @@ window.__zlRC={parse:rcParse};
 const BRANDS=['無印良品','好自在','舒潔','康乃馨','白蘭','好來','黑人','麗仕','多芬','花王','蘭蔻','資生堂','妮維雅','曼秀雷敦','靠得住','蘇菲','佳潔士','高露潔','潘婷','海倫仙度絲','飛利浦','小米','象印','虎牌','大同','日立','三星','蘋果'];
 const hasBrand=u=>{const s=(u.name||'')+' '+((u.raw2&&u.raw2.note)||'');return /[A-Za-z]{2,}|\d{2,}/.test(s)||BRANDS.some(b=>s.includes(b))};
 const NOBR='沒有指定品牌，先問老大需求再推薦';
-ACT.supcmp=(id,el)=>{const u=DB.sup.find(x=>x.id===id);if(!u)return;if(supCmp(u)){openChat('mon','sup:'+id,el,null);return}
+ACT.supcmp=(id,el)=>{const u=DB.sup.find(x=>x.id===id);if(!u)return;if(supCmp(u)){openChat('peng','sup:'+id,el,null);return}
  LV.supRun[id]=1;LV.sig='';const nb=!hasBrand(u);
- botAsk('mon',`請比價備品「${u.name}」${u.raw2&&u.raw2.note?'（'+u.raw2.note+'）':''}（備品編號 ${id}）。${nb?NOBR+'：先問我預算、用途、偏好，我回了你再推薦兩三個品牌，': ''}列三家含運總價與到貨時間，推薦一家`,'sup:'+id);setTimeout(loadMon,3000)};
+ botAsk('peng',`請比價備品「${u.name}」${u.raw2&&u.raw2.note?'（'+u.raw2.note+'）':''}（備品編號 ${id}）。${nb?NOBR+'：先問我預算、用途、偏好，我回了你再推薦兩三個品牌，': ''}列三家含運總價與到貨時間，推薦一家`,'sup:'+id);setTimeout(loadMon,3000)};
 {const f=zoneLife;zoneLife=function(){const h=f();if(S.sub.life!=='sup'||!LV.life)return h;
  const t=document.createElement('template');t.innerHTML=h;let ch=0;
  t.content.querySelectorAll('.rowi[data-card]').forEach(r=>{const b=r.querySelector('[data-act="supcmp"]'),u=b&&DB.sup.find(x=>x.id===r.getAttribute('data-card'));if(!u||supCmp(u)||hasBrand(u))return;
-  const sm=r.querySelector('.tx small');if(sm){sm.insertAdjacentHTML('beforeend','<br><span class="cmpst">沒有品牌，萌萌會先問你需求</span>');ch=1}});
+  const sm=r.querySelector('.tx small');if(sm){sm.insertAdjacentHTML('beforeend','<br><span class="cmpst">沒有品牌，會先問你需求</span>');ch=1}});
  return ch?t.innerHTML:h}}
 /* ---------- v75（2026-11-23）：意見第二批之五，生活待辦「請朋朋安排」 ----------
    老大原話：「我覺得可以多一個按鈕 是請朋朋預約 或訂位 或看我行事曆幫我安排幾個適合的時間 確定時間後朋朋能代辦的就先處理，譬如說預定或購買訂票等等」
@@ -3664,7 +3664,7 @@ const wimgH=(w,big)=>{const f=wfInfo(w);return `<div class="wimg${big?' wbig':''
  h=h.replace(/<div class="wimg"[^>]*>[\s\S]*?<\/div><div class="wtx">/,()=>wimgH(w)+'<div class="wtx">');
  h=h.replace(/^<div class="card cardx" data-card="([^"]*)">/,(m,id)=>`<div class="card cardx" data-card="${id}" data-act="copen" data-id="sheet|wdet:${id}">`);
  const st=w.st!=='bought'?wfReply(w):null,need=w.st!=='bought'&&w.noPrice&&!st&&!Array.isArray(w.cmp);
- const row=need?`<div class="mrow">${mb(bm('mon')+'萌萌先找','wishfind',w.id)}<span class="cmpst">價格、通路、付款方式，沒指定品牌她會先問你</span></div>`:st?`<div class="mrow">${mb(bm('mon',st.run?'thinking':'','sm')+(st.run?'看萌萌找的進度':'看萌萌找到的'),'sheet','wdet:'+w.id)}<span class="cmpst${st.run?' run':''}">${st.run?'萌萌找資料中':'萌萌回了，點開看'}</span></div>`:'';
+ const row=need?`<div class="mrow">${mb(bm('peng')+'先比價','wishfind',w.id)}<span class="cmpst">價格、通路、付款方式，沒指定品牌她會先問你</span></div>`:st?`<div class="mrow">${mb(bm('peng',st.run?'thinking':'','sm')+(st.run?'看找的進度':'看找到的'),'sheet','wdet:'+w.id)}<span class="cmpst${st.run?' run':''}">${st.run?'找資料中':'回了，點開看'}</span></div>`:'';
  wfLoad();return row?h.replace(/<\/div>$/,row+'</div>'):h}}
 {const _s=sheetHTML;sheetHTML=function(){const a=(S.sheet||'').split(':');if(a[0]!=='wdet')return _s();const w=W(a.slice(1).join(':'));if(!w)return shHead('這項不在了');
  const f=wfInfo(w),fr=f.fresh,any=fr.price||fr.shop||fr.pay||fr.url||fr.img;
@@ -3672,11 +3672,11 @@ const wimgH=(w,big)=>{const f=wfInfo(w);return `<div class="wimg${big?' wbig':''
  const link=f.url?`<p class="h4">連結</p><p style="word-break:break-all"><a href="${esc(f.url)}" target="_blank" rel="noopener noreferrer">${esc(f.url)}</a></p>`:'';
  const rp=f.rp;
  return shHead(esc(w.name))+`<div class="wdh">${wimgH(w,1)}<div><p class="amt" style="color:var(--ink);font-size:22px">${esc(f.price||'還沒有價格')}</p><p class="note">${esc(f.shop||'通路還沒找到')}</p></div></div>`+kvs(kv)+link
-  +(rp&&rp.msg?`<p class="h4">${bm('mon','','sm')}萌萌最近回的</p><p style="white-space:pre-wrap;word-break:break-word">${esc(clip(rp.msg.body,600))}</p>`:rp&&rp.run?`<p class="note">萌萌找資料中，回來會出現在這裡。</p>`:`<p class="note">還沒請萌萌找。按下面「萌萌先找」，她會找價格、通路、付款方式；沒指定品牌會先問你需求。</p>`)
-  +`<div class="mrow">${any?B('存到這張卡','wfsave',w.id,'pri'):''}${rp?mb('開萌萌的對話','wfchat',w.id):mb(bm('mon')+'萌萌先找','wishfind',w.id)}${mb('✎ 編輯','ledit',w.id)}</div>${any?'<p class="note">「存到這張卡」會把價格、通路、連結寫進這張卡，付款方式與圖片網址存在備註裡。</p>':''}`}}
-ACT.wfchat=(id,el)=>openChat('mon','wish:'+id,el,null);
-ACT.wishfind=id=>{const w=W(id);if(!w)return;LV.wishRun[id]='mon';LV.sig='';
- botAsk('mon',`【萌萌先找】老大想買「${w.name}」（想買編號 ${id}）${w.url?'，來源 '+w.url:''}${w.spec?'，備註：'+w.spec:''}。先幫我找：價格、通路、付款方式（信用卡、貨到付款、分期、超商等）、商品連結、商品圖片網址。每行一項，格式：\n價格：NT$ …\n通路：…\n付款方式：…\n連結：https://…\n圖片：https://…\n沒有指定品牌的話，先問我預算、用途、偏好，我回了你再推薦。`,'wish:'+id);setTimeout(loadMon,3000)};
+  +(rp&&rp.msg?`<p class="h4">${bm('peng','','sm')}最近回的</p><p style="white-space:pre-wrap;word-break:break-word">${esc(clip(rp.msg.body,600))}</p>`:rp&&rp.run?`<p class="note">找資料中，回來會出現在這裡。</p>`:`<p class="note">還沒比價。按下面「先比價」，會找價格、通路、付款方式；沒指定品牌會先問你需求。</p>`)
+  +`<div class="mrow">${any?B('存到這張卡','wfsave',w.id,'pri'):''}${rp?mb('開朋朋的對話','wfchat',w.id):mb(bm('peng')+'先比價','wishfind',w.id)}${mb('✎ 編輯','ledit',w.id)}</div>${any?'<p class="note">「存到這張卡」會把價格、通路、連結寫進這張卡，付款方式與圖片網址存在備註裡。</p>':''}`}}
+ACT.wfchat=(id,el)=>openChat('peng','wish:'+id,el,null);
+ACT.wishfind=id=>{const w=W(id);if(!w)return;LV.wishRun[id]='peng';LV.sig='';
+ botAsk('peng',`【請比價】老大想買「${w.name}」（想買編號 ${id}）${w.url?'，來源 '+w.url:''}${w.spec?'，備註：'+w.spec:''}。先幫我找：價格、通路、付款方式（信用卡、貨到付款、分期、超商等）、商品連結、商品圖片網址。每行一項，格式：\n價格：NT$ …\n通路：…\n付款方式：…\n連結：https://…\n圖片：https://…\n沒有指定品牌的話，先問我預算、用途、偏好，我回了你再推薦。`,'wish:'+id);setTimeout(loadMon,3000)};
 ACT.wishcmp=ACT.wishfind;
 ACT.wfsave=id=>{const w=W(id);if(!w)return;const f=wfInfo(w),fr=f.fresh,p={},old={},x=w.raw2||{};
  if(fr.price){const n=wfNum(f.rp.info.price);if(n!=null){p.price=n;old.price=x.price==null?null:x.price}}
@@ -3927,7 +3927,7 @@ const PSM={};
 async function pstMsgs(id){if(PSM[id]&&Date.now()-PSM[id].t<60e3)return;PSM[id]={t:Date.now(),a:null};
  try{const ms=await LV.api.msgs(id,'daqi');PSM[id].a=(ms||[]).slice(-3)}catch(e){PSM[id].a=[];PSM[id].err=LERR(e)}if((S.page||'').indexOf(id)>-1)render('keep')}
 function pstMeta(s){const a={},m=SMETA.exec(s.note||'');if(m)m[1].split('｜').forEach(x=>{const j=x.indexOf('：');if(j>0)a[x.slice(0,j)]=x.slice(j+1)});return a}
-function pstInline(p,s,i){const o=stepOf(s),a=pstMeta(s),k=p.id+'|'+i,opt=(xs,v)=>sOpt([...new Set([...xs,v].filter(Boolean))],v),bots=['不指定','大器','逐流監工','霸霸','塔塔','集集','朋朋','金金','萌萌','定定','肉咖'];
+function pstInline(p,s,i){const o=stepOf(s),a=pstMeta(s),k=p.id+'|'+i,opt=(xs,v)=>sOpt([...new Set([...xs,v].filter(Boolean))],v),bots=['不指定','大器','逐流監工','霸霸','塔塔','集集','朋朋','金金','定定','肉咖'];
  const models=[...SMODEL,...(typeof SCLI!=='undefined'?SCLI.flatMap(c=>c.models.map(x=>x[0])):[])];
  return `<div class="pstd pst-inline" id="pstInline"><p class="h4">編輯第 ${i+1} 步</p><label class="f">這步做什麼<input id="pstName" value="${esc(o.name)}" maxlength="120"></label><div class="st3"><label class="f">模型<select id="pstModel">${opt(models,o.model)}</select></label><label class="f">執行方式<select id="pstMode">${opt([...SMODE,'老大'],o.mode)}</select></label><label class="f">CLI<select id="pstCli"><option value="">照預設</option>${SCLIK.map(x=>`<option${x===o.cli?' selected':''}>${esc(x)}</option>`).join('')}</select></label></div><label class="f">技能（@中文或英文，多個以頓號分隔）<input id="pstSkill" value="${esc(o.skill)}" placeholder="@意匠、@耳目"></label><div class="st3"><label class="f">AI 助理<select id="pstAssistant">${opt(bots,a['助理']||'不指定')}</select></label><label class="f">派工對象<select id="pstAssignee">${opt(bots,a['派工']||'不指定')}</select></label></div><div class="st3"><label class="f">預定執行時間<input id="pstWhen" type="datetime-local" value="${esc(a['執行時間']||'')}"></label><label class="f">開始條件<select id="pstAfter"><option value="">隨時可做</option>${i?`<option value="前一步"${a['完成後']==='前一步'?' selected':''}>依序，前一步完成後</option>`:''}${(p.raw.progressSteps||[]).slice(0,i).map((x,j)=>`<option value="${j+1}"${a['完成後']===String(j+1)?' selected':''}>第 ${j+1} 步完成後：${esc(x.name.slice(0,25))}</option>`).join('')}</select></label></div><label class="f">備註<textarea id="pstNote" rows="3">${esc(o.note)}</textarea></label><div class="mrow">${mb('存好這一步','pstsaveone',k)}${mb('問 AI 助理','pstask',k)}${mb('取消','pst',k+'|edit')}</div></div>`}
 ACT.pstsaveone=async v=>{const [id,si]=v.split('|'),i=+si,P=window.__pst,old=P&&P.stepsOf(id);if(!old||!old[i]||!$('#pstInline'))return;
@@ -3948,7 +3948,7 @@ function pstDetail(p,s,i){const c=p.raw||{},o=stepOf(s),tg=stepTags(o),live=s.st
  return `<div class="pstd">${rows||'<p class="note">這步還沒有更多資料。按「✎ 改」可以補備註、模型與技能。</p>'}${msg}</div>`}
 // 步驟列已在主模板內提供唯一收合按鈕；不再包第二層按鈕。
 ACT.pstask=v=>{const [id,i]=v.split('|'),p=DB.proj.find(q=>q.id===id),s=p&&p.raw&&(p.raw.progressSteps||[])[+i];if(!s)return;
- const names={'大器':'daqi','逐流監工':'jian','霸霸':'baba','塔塔':'tata','集集':'jiji','朋朋':'peng','金金':'kim','萌萌':'mon','定定':'din','肉咖':'rouka'},a=pstMeta(s),sel=$('#pstAssistant'),bot=names[sel?sel.value:a['助理']]||'daqi'; openChat(BOTS[bot]?bot:'daqi','proj:'+id,null,()=>{const t=$('#cText');if(t){t.value=`第 ${+i+1} 步「${s.name}」現在做到哪？`;t.focus()}})};
+ const names={'大器':'daqi','逐流監工':'jian','霸霸':'baba','塔塔':'tata','集集':'jiji','朋朋':'peng','金金':'kim','萌萌':'peng','定定':'din','肉咖':'rouka'},a=pstMeta(s),sel=$('#pstAssistant'),bot=names[sel?sel.value:a['助理']]||'daqi'; openChat(BOTS[bot]?bot:'daqi','proj:'+id,null,()=>{const t=$('#cText');if(t){t.value=`第 ${+i+1} 步「${s.name}」現在做到哪？`;t.focus()}})};
 /* ---------- v84（2026-11-23）：老大面板意見 msg 245、253（先做的部分） ----------
    245「編修按鈕在卡片點開之後沒辦法顯示，就改不到卡片裡面」→ 詳情頁、彈出卡打開時，右下角浮一顆「✎ 編修」，一樣能進編修模式。
    253「應該要是可以展延的內容而不是自己省略！」→ 清單的標題與小字不再用「…」截斷，整句顯示。
@@ -4137,7 +4137,7 @@ ACT.jtoproj=id=>jConvert(id,'');ACT.jtoco=id=>jConvert(id,'company');
    2 等你、卡住、等 Mac 的卡一定有往前推的鈕。3 案子步驟每步「▶ 執行這步」。4 詳情區改成卡片格。5 「要你看」加說明與每張卡為什麼在這裡。 */
 const PC_TOOLS=[[/Notion/i,'Notion','https://www.notion.so/'],[/Higgsfield/i,'Higgsfield','https://higgsfield.ai/'],[/雲端硬碟|Google ?Drive|雲端/i,'雲端硬碟','https://drive.google.com/'],[/Gmail/i,'Gmail','https://mail.google.com/'],[/行事曆|Calendar/i,'行事曆','https://calendar.google.com/'],[/GitHub/i,'GitHub','https://github.com/']];
 const PC_APPS=[[/Premiere/i,'Premiere'],[/DaVinci|達文西/i,'DaVinci'],[/ComfyUI/i,'ComfyUI'],[/Finder/i,'Finder']];
-const PC_BOTS=[['jiji',/集集|Gig ?Gig/i],['tata',/塔塔/],['peng',/朋朋/],['mon',/萌萌/],['din',/定定/],['kim',/金金/]];
+const PC_BOTS=[['jiji',/集集|Gig ?Gig/i],['tata',/塔塔/],['peng',/朋朋|萌萌|Mon ?Mon/i],['din',/定定/],['kim',/金金/]];
 const PC_PATH=/(?:~|\/Users|\/Volumes)\/[^\s<>"'，。、；）)」』｜]+/g,PC_WIN=/【(?:監工|子|總控|機會雷達|櫃台|櫃檯)】[^\s，。、；｜|「」]{1,24}/g;
 function pcBtns(txt,about,skip){txt=String(txt||'');const out=[],seen={},add=(k,h)=>{if(seen[k]||(skip&&skip===k))return;seen[k]=1;out.push(h)},a=String(about||'這件');
  (txt.match(HTTPS_RE)||[]).forEach(u=>{u=u.replace(/[.,;]+$/,'');let h='';try{h=new URL(u).hostname.replace(/^www\./,'')}catch(e){return}
@@ -4557,13 +4557,14 @@ ACT.jtobaba=id=>{const t=DB.todo.find(q=>q.id===id),c=t&&t.raw;if(!c)return;if(t
 WRITE.push('jtobaba');
 
 // 5 機器人中文名、按鈕用詞：畫面層統一換（不改上百個呼叫點）
-const ZHN={gig:'集集',tal:'塔塔',pom:'朋朋',mon:'萌萌',din:'定定',kim:'金金',bot:'霸霸',pix:'皮皮',tom:'通通',zap:'渣渣',dom:'當當',zom:'鬆鬆',bon:'幫幫'};
+const ZHN={gig:'集集',tal:'塔塔',pom:'朋朋',mon:'朋朋',din:'定定',kim:'金金',bot:'霸霸',pix:'皮皮',tom:'通通',zap:'渣渣',dom:'當當',zom:'鬆鬆',bon:'幫幫'};
 const ZH_RE=/\b(Gig|Tal|Pom|Mon|Din|Kim|Bot|Pix|Tom|Zap|Dom|Zom|Bon) ?\1\b(?:\s*[（(](集集|塔塔|朋朋|萌萌|定定|金金|霸霸|皮皮|通通|渣渣|當當|鬆鬆|幫幫)[）)])?/gi;
 const CJK=/[　-〿一-鿿＀-￯]/;
-function zhName(s){if(s==null)return s;s=String(s);if(!/(Gig|Tal|Pom|Mon|Din|Kim|Bot|Pix|Tom|Zap|Dom|Zom|Bon) ?\1/i.test(s))return s;
- return s.replace(ZH_RE,(m,a,cn,off,all)=>{const zh=ZHN[a.toLowerCase()];return zh}).replace(/([一-鿿，。：「]) (集集|塔塔|朋朋|萌萌|定定|金金|霸霸|皮皮|通通|渣渣|當當|鬆鬆|幫幫)/g,'$1$2').replace(/(集集|塔塔|朋朋|萌萌|定定|金金|霸霸|皮皮|通通|渣渣|當當|鬆鬆|幫幫) (?=[一-鿿，。：])/g,'$1')}
+function hideMon(s){return String(s==null?'':s).replace(/Mon\s*Mon/gi,'朋朋').replace(/MonMon/gi,'朋朋').replace(/萌萌/g,'朋朋')}
+function zhName(s){if(s==null)return s;s=String(s);if(/(Gig|Tal|Pom|Mon|Din|Kim|Bot|Pix|Tom|Zap|Dom|Zom|Bon) ?\1/i.test(s))s=s.replace(ZH_RE,(m,a,cn,off,all)=>{const zh=ZHN[a.toLowerCase()];return zh}).replace(/([一-鿿，。：「]) (集集|塔塔|朋朋|萌萌|定定|金金|霸霸|皮皮|通通|渣渣|當當|鬆鬆|幫幫)/g,'$1$2').replace(/(集集|塔塔|朋朋|萌萌|定定|金金|霸霸|皮皮|通通|渣渣|當當|鬆鬆|幫幫) (?=[一-鿿，。：])/g,'$1');
+ return hideMon(s)}
 window.zhName=zhName;
-Object.assign(WHN,{'Bot Bot':'霸霸','Din Din':'定定','Mon Mon':'萌萌','Zom Zom':'鬆鬆','Pix Pix':'皮皮','Zap Zap':'渣渣','Dom Dom':'當當','Bon Bon':'幫幫'});
+Object.assign(WHN,{'Bot Bot':'霸霸','Din Din':'定定','Mon Mon':'朋朋','Zom Zom':'鬆鬆','Pix Pix':'皮皮','Zap Zap':'渣渣','Dom Dom':'當當','Bon Bon':'幫幫'});
 const WORDX=[[/交給 AI 做（變成工作）/g,'交給大器做'],[/交給 AI 做/g,'交給大器做'],[/去執行/g,'交給大器做']];
 // 6 來源那行：白話一句＋可展開原文
 const SRC_RE=/來源：\s*(\S+)\s+(\S+)\s+(\d{1,2}\/\d{1,2})(?:\s+\d{1,2}:\d{2})?\s*「([^」]*)」?/;
@@ -4574,14 +4575,14 @@ function srcSay(m){const [,grp,who,date,q]=m;const us=q.match(/https?:\/\/[^\s�
  const site=us.length?siteName(us[0]):'';const sum=txt&&site?`${txt}（附 ${site} 連結）`:txt||(site?`${site} 連結`:'（沒有內容）');
  return {line:`${zhName(who)} ${date} 在${grp}說：${clip(sum,48)}`,orig:q}}
 function textSwap(root){if(!root||!root.querySelectorAll)return;const SKIP=/^(TEXTAREA|INPUT|SCRIPT|STYLE|SELECT)$/;
- const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>{const p=n.parentNode;if(!p||SKIP.test(p.nodeName)||(p.closest&&p.closest('.srcw,[contenteditable="true"]')))return NodeFilter.FILTER_REJECT;const v=n.nodeValue;return /(Gig|Tal|Pom|Mon|Din|Kim|Bot|Pix|Tom|Zap|Dom|Zom|Bon) ?\1|去執行|交給 AI 做|來源：/i.test(v)?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_SKIP}});
+ const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>{const p=n.parentNode;if(!p||SKIP.test(p.nodeName)||(p.closest&&p.closest('.srcw,[contenteditable="true"]')))return NodeFilter.FILTER_REJECT;const v=n.nodeValue;return /(Gig|Tal|Pom|Mon|Din|Kim|Bot|Pix|Tom|Zap|Dom|Zom|Bon) ?\1|去執行|交給 AI 做|來源：|萌萌|Mon\s*Mon/i.test(v)?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_SKIP}});
  const ns=[];while(w.nextNode())ns.push(w.currentNode);
  ns.forEach(n=>{let v=n.nodeValue;const sm=n.parentNode.closest&&n.parentNode.closest('#sheet,#page')?SRC_RE.exec(v):null;
   if(sm){const o=srcSay(sm),pre=v.slice(0,sm.index).replace(/來源：\s*$/,''),post=v.slice(sm.index+sm[0].length);const box=document.createElement('span');box.className='srcw';
    box.innerHTML=`<span class="srcw-t">${esc(o.line)}</span><button type="button" class="srcx" aria-expanded="false">看原文</button><span class="srco" hidden>${esc(o.orig)}</span>`;
    const f=document.createDocumentFragment();if(pre)f.appendChild(document.createTextNode(zhName(pre)));f.appendChild(box);if(post)f.appendChild(document.createTextNode(zhName(post)));n.parentNode.replaceChild(f,n);return}
   let x=zhName(v);if(n.parentNode.closest&&n.parentNode.closest('button,.mb,.btn,.note,p,small,.jsug-t'))WORDX.forEach(([r,t])=>{x=x.replace(r,t)});if(x!==v)n.nodeValue=x});
- root.querySelectorAll('[aria-label],[title]').forEach(e=>['aria-label','title'].forEach(a=>{const v=e.getAttribute(a);if(v&&/(Gig|Tal|Pom|Mon|Din|Kim|Bot) ?\1|去執行|交給 AI 做/i.test(v)){let x=zhName(v);WORDX.forEach(([r,t])=>{x=x.replace(r,t)});e.setAttribute(a,x)}}))}
+ root.querySelectorAll('[aria-label],[title]').forEach(e=>['aria-label','title'].forEach(a=>{const v=e.getAttribute(a);if(v&&/(Gig|Tal|Pom|Mon|Din|Kim|Bot) ?\1|去執行|交給 AI 做|萌萌|Mon\s*Mon/i.test(v)){let x=zhName(v);WORDX.forEach(([r,t])=>{x=x.replace(r,t)});e.setAttribute(a,x)}}))}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.srcx');if(!b)return;e.stopPropagation();const o=b.nextElementSibling;if(!o)return;const on=o.hidden;o.hidden=!on;b.setAttribute('aria-expanded',String(on));b.textContent=on?'收起原文':'看原文'},true);
 {const _r=render;render=function(d){_r(d);textSwap(document.getElementById('app'))}}
 {const _t=toast;toast=function(msg,fn){return _t(typeof msg==='string'?zhName(msg).replace(/交給 AI 做/g,'交給大器做'):msg,fn)}}
@@ -4622,7 +4623,7 @@ WRITE.push('blksave','blkdone','blkhand');
  const sec=cb.closest('section');let asked=false;try{const c=JSON.parse(localStorage.getItem('zl_cart_ask')||'null');asked=!!(c&&Date.now()-c.at<3*864e5)}catch(e){}
  const nb=document.createElement('template');nb.innerHTML=`<button class="cartf" data-act="cartbuy" aria-label="請朋朋買這幾樣" title="請朋朋買">${bm('peng',asked?'thinking':'')}</button>`;cb.replaceWith(nb.content);
  if(sec){sec.querySelectorAll('.aifs').forEach(x=>x.remove());sec.querySelectorAll('.rowi .bm,.cartst .bm').forEach(x=>x.remove());
-  sec.querySelectorAll('[data-act="supcmp"]').forEach(b=>{b.textContent=b.textContent.replace(/請萌萌比價/,'比價').trim()})}
+  sec.querySelectorAll('[data-act="supcmp"]').forEach(b=>{b.textContent=b.textContent.replace(/請(?:萌萌|朋朋)比價/,'比價').trim()})}
  return tp.innerHTML}}
 
 // 2 待辦：朋朋安排就地選時段
@@ -4726,7 +4727,7 @@ WRITE.push('ltplan','ltslot','ltown');
 // 3 想買詳情重排
 {const _s=sheetHTML;sheetHTML=function(){const a=(S.sheet||'').split(':');if(a[0]!=='wdet')return _s();const w=W(a.slice(1).join(':'));if(!w)return shHead('這項不在了');
  const f=wfInfo(w),fr=f.fresh,any=fr.price||fr.shop||fr.pay||fr.url||fr.img,rp=f.rp;
- const st=rp&&rp.msg?`<p class="wd2-st">${bm('mon','','sm')}<span>萌萌回了・${LMD(rp.msg.at)} ${LHM(rp.msg.at)}</span></p>`:rp&&rp.run?`<p class="wd2-st run">${bm('mon','thinking','sm')}<span>萌萌找資料中・${LHM(rp.at)} 送出，回來會出現在這裡</span></p>`:`<p class="wd2-st dim">${bm('mon','','sm')}<span>還沒請萌萌找</span></p>`;
+ const st=rp&&rp.msg?`<p class="wd2-st">${bm('peng','','sm')}<span>朋朋回了・${LMD(rp.msg.at)} ${LHM(rp.msg.at)}</span></p>`:rp&&rp.run?`<p class="wd2-st run">${bm('peng','thinking','sm')}<span>找資料中・${LHM(rp.at)} 送出，回來會出現在這裡</span></p>`:`<p class="wd2-st dim">${bm('peng','','sm')}<span>還沒比價</span></p>`;
  const cell=(l,v,nw)=>`<div class="wd2-c${v?'':' none'}"><small>${l}${nw?'<i>新</i>':''}</small><b>${esc(v||'還沒找到')}</b></div>`;
  const KEY=/^(價格|通路|付款方式|付費方式|連結|網址|圖片)\s*[：:]/;
  const rest=rp&&rp.msg?String(rp.msg.body).replace(/^［[^］]*］\s*/,'').split(/\n+/).map(l=>l.trim()).filter(l=>l&&!KEY.test(l.replace(/^[\-•*\d.、)）]+\s*/,''))):[];
@@ -4734,10 +4735,10 @@ WRITE.push('ltplan','ltslot','ltown');
  return shHead(esc(w.name))
   +`<div class="wd2-hero">${wimgH(w,1)}<div class="wd2-hm"><p class="wd2-p">${esc(f.price||'還沒有價格')}</p><p class="wd2-s">${esc(f.shop||'通路還沒找到')}</p>${f.url?`<a class="wd2-l" href="${esc(f.url)}" target="_blank" rel="noopener noreferrer">${esc(site||'商品頁')} ↗</a>`:''}</div></div>`
   +st+`<div class="wd2-g">${cell('價格',f.price,fr.price)}${cell('通路',f.shop,fr.shop)}${cell('付款方式',f.pay,fr.pay)}</div>`
-  +(rest.length?`<div class="wd2-rp"><p class="wd2-rh">萌萌說</p>${rest.slice(0,12).map(l=>`<p>${esc(clip(l,160))}</p>`).join('')}</div>`:'')
-  +(!rp?`<p class="note">按「萌萌先找」，她會找價格、通路、付款方式；沒指定品牌會先問你需求。</p>`:'')
+  +(rest.length?`<div class="wd2-rp"><p class="wd2-rh">朋朋說</p>${rest.slice(0,12).map(l=>`<p>${esc(clip(l,160))}</p>`).join('')}</div>`:'')
+  +(!rp?`<p class="note">按「先比價」，會找價格、通路、付款方式；沒指定品牌會先問你需求。</p>`:'')
   +(any?`<div class="btns">${B('把新找到的存到這張卡','wfsave',w.id,'pri wide')}</div>`:'')
-  +`<div class="wd2-a">${rp?mb('開萌萌的對話','wfchat',w.id):B(bm('mon','','sm')+'萌萌先找','wishfind',w.id,'pri')}${mb('✎ 編輯','ledit',w.id)}</div>`}}
+  +`<div class="wd2-a">${rp?mb('開朋朋的對話','wfchat',w.id):B(bm('peng','','sm')+'先比價','wishfind',w.id,'pri')}${mb('✎ 編輯','ledit',w.id)}</div>`}}
 
 // 4 步驟卡：寬裕＋選 CLI（2026-11-24 現查：agy models、cursor-agent --list-models、codex debug models、grok models）
 const SCLI=[
@@ -4877,7 +4878,7 @@ function wcSegs(body){const out=[];out.gen=[];
  return out}
 function wcPlans(w){const rp=wfReply(w);let ps=[],gen=[];
  if(rp&&rp.msg){ps=wcSegs(rp.msg.body);gen=ps.gen.filter(l=>!/^（示範回覆）$/.test(l));
-  if(!ps.length){const i=wfParse(rp.msg.body);if(i.price||i.shop)ps=[{name:i.shop||'萌萌找到的',price:i.price,pay:i.pay,url:i.url,img:i.img,shop:i.shop,old:1,more:String(rp.msg.body).replace(/^［[^］]*］\s*/,'').split(/\n+/).map(l=>l.trim()).filter(l=>l&&!WCRE.test(l.replace(/^[\-•*\d.、)）]+\s*/,'')))}];gen=[]}}
+  if(!ps.length){const i=wfParse(rp.msg.body);if(i.price||i.shop)ps=[{name:i.shop||'找到的',price:i.price,pay:i.pay,url:i.url,img:i.img,shop:i.shop,old:1,more:String(rp.msg.body).replace(/^［[^］]*］\s*/,'').split(/\n+/).map(l=>l.trim()).filter(l=>l&&!WCRE.test(l.replace(/^[\-•*\d.、)）]+\s*/,'')))}];gen=[]}}
  if(!ps.length&&!w.noPrice&&w.price){const n0=wfNote((w.raw2||{}).note);ps=[{name:w.shop&&!/還沒補/.test(w.shop)?w.shop:'這張卡存的',price:nt(w.price),pay:n0.pay,url:w.url,img:n0.img,saved:1}]}
  ps=ps.slice(0,4);ps.forEach(p=>{p.url=wcUrl(p.url);p.img=okImg(wcUrl(p.img))?wcUrl(p.img):'';p.n=wfNum(p.price)});
  const nums=ps.filter(p=>p.n!=null);if(ps.length>1&&nums.length){const lo=Math.min(...nums.map(p=>p.n));const c=nums.find(p=>p.n===lo);if(nums.filter(p=>p.n===lo).length<ps.length)c.cheap=1}
@@ -4901,20 +4902,20 @@ function wcDet(w,p,i){let site='';try{site=p.url?new URL(p.url).hostname.replace
  return `<div class="wc-det" role="region" aria-label="${esc(p.name)}的細節"><p class="wc-dh">${esc(p.name)}${p.cheap?' <span class="wc-tag cheap">最划算</span>':''}${p.best?' <span class="wc-tag spec">規格最好</span>':''}</p>`
   +(kv.length?`<dl class="wc-kv">${kv.map(x=>`<dt>${x[0]}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl>`:'')
   +(p.url?`<a class="wc-lk" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">${esc(site||'商品頁')} ↗</a>`:'')
-  +(said.length&&!p.saved?`<p class="wc-rh">萌萌另外說</p><div class="wc-raw">${said.slice(0,14).map(l=>`<p>${esc(clip(l,200))}</p>`).join('')}</div>`:'')
+  +(said.length&&!p.saved?`<p class="wc-rh">另外說</p><div class="wc-raw">${said.slice(0,14).map(l=>`<p>${esc(clip(l,200))}</p>`).join('')}</div>`:'')
   +(!p.saved?`<div class="btns">${B('存這個方案到這張卡','wcsave',w.id+'|'+i,'pri wide')}</div>`:'')+`</div>`}
 {const _s=sheetHTML;sheetHTML=function(){const a=(S.sheet||'').split(':');if(a[0]!=='wdet')return _s();const w=W(a.slice(1).join(':'));if(!w)return shHead('這項不在了');
  const {ps,rp,gen}=wcPlans(w);let sel=LV.wcSel[w.id];if(sel!=null&&!ps[sel])sel=null;
- const st=rp&&rp.msg?`<p class="wd2-st">${bm('mon','','sm')}<span>萌萌回了・${LMD(rp.msg.at)} ${LHM(rp.msg.at)}${ps.length>1?`・比了 ${ps.length} 個方案`:''}</span></p>`:rp&&rp.run?`<p class="wd2-st run">${bm('mon','thinking','sm')}<span>萌萌比價中・${LHM(rp.at)} 送出，比好會變成比較卡</span></p>`:`<p class="wd2-st dim">${bm('mon','','sm')}<span>還沒請萌萌比</span></p>`;
+ const st=rp&&rp.msg?`<p class="wd2-st">${bm('peng','','sm')}<span>朋朋回了・${LMD(rp.msg.at)} ${LHM(rp.msg.at)}${ps.length>1?`・比了 ${ps.length} 個方案`:''}</span></p>`:rp&&rp.run?`<p class="wd2-st run">${bm('peng','thinking','sm')}<span>比價中・${LHM(rp.at)} 送出，比好會變成比較卡</span></p>`:`<p class="wd2-st dim">${bm('peng','','sm')}<span>還沒比價</span></p>`;
  const ch=ps.find(p=>p.cheap),top=ch||ps[0];
  const sum=top?(ch?`最划算 ${wcPrice(ch).big}・${esc(clip(ch.name,16))}`:`${esc(wcPrice(top).big)}・${esc(clip(top.name,16))}`):'還沒有價格';
  const cols=ps.length<=3?ps.length:2;
  const save=ps.length&&!(ps.length===1&&ps[0].saved)?(()=>{const k=sel!=null?sel:Math.max(0,ps.indexOf(ch));const p=ps[k];return p&&!p.saved?`<div class="btns">${B(`存「${esc(clip(p.name,12))}」到這張卡`,'wcsave',w.id+'|'+k,'pri wide')}</div>`:''})():'';
  return shHead(esc(w.name))
   +`<div class="wc-hero">${wimgH(w,1)}<div class="wc-hm"><p class="wc-sum">${sum}</p>${w.spec?`<p class="wc-note">${esc(clip(wfStrip(w.spec),60))}</p>`:''}</div></div>`+st
-  +(ps.length?`<div class="wc-row" style="--wc-cols:${cols}">${ps.map((p,i)=>wcCard(w,p,i,sel)).join('')}</div>${ps.length>1?'<p class="wc-hint">點一張看細節</p>':''}${gen.length?`<div class="wc-raw wc-gen"><p class="wc-rh">${bm('mon','','sm')}萌萌說</p>${gen.slice(0,4).map(l=>`<p>${esc(clip(l.replace(/^（示範回覆）/,''),160))}</p>`).join('')}</div>`:''}`:(!rp?`<p class="note">按「萌萌先比」，她會找 2 到 4 個方案（不同通路或規格），變成比較卡；沒指定品牌會先問你需求。</p>`:''))
+  +(ps.length?`<div class="wc-row" style="--wc-cols:${cols}">${ps.map((p,i)=>wcCard(w,p,i,sel)).join('')}</div>${ps.length>1?'<p class="wc-hint">點一張看細節</p>':''}${gen.length?`<div class="wc-raw wc-gen"><p class="wc-rh">${bm('peng','','sm')}朋朋說</p>${gen.slice(0,4).map(l=>`<p>${esc(clip(l.replace(/^（示範回覆）/,''),160))}</p>`).join('')}</div>`:''}`:(!rp?`<p class="note">按「先比價」，會找 2 到 4 個方案（不同通路或規格），變成比較卡；沒指定品牌會先問你需求。</p>`:''))
   +(sel!=null?wcDet(w,ps[sel],sel):'')+(sel==null?save:'')
-  +`<div class="wd2-a">${rp?mb('開萌萌的對話','wfchat',w.id)+mb(bm('mon','','sm')+'請萌萌再比一次','wishfind',w.id):B(bm('mon','','sm')+'萌萌先比','wishfind',w.id,'pri')}${mb('✎ 編輯','ledit',w.id)}</div>`}}
+  +`<div class="wd2-a">${rp?mb('開朋朋的對話','wfchat',w.id)+mb(bm('peng','','sm')+'再比一次','wishfind',w.id):B(bm('peng','','sm')+'先比價','wishfind',w.id,'pri')}${mb('✎ 編輯','ledit',w.id)}</div>`}}
 ACT.wcpick=v=>{const s=String(v),k=s.lastIndexOf('|'),id=s.slice(0,k),i=+s.slice(k+1);LV.wcSel[id]=LV.wcSel[id]===i?null:i;render('keep');
  setTimeout(()=>{const d=document.querySelector('#sheet .wc-det');if(d)d.scrollIntoView({behavior:RM?'auto':'smooth',block:'nearest'})},60)};
 ACT.wcsave=v=>{const s=String(v),k=s.lastIndexOf('|'),id=s.slice(0,k),w=W(id);if(!w)return;const p=wcPlans(w).ps[+s.slice(k+1)];if(!p||p.saved){toast('沒有新的資料可存');return}
@@ -4925,8 +4926,8 @@ ACT.wcsave=v=>{const s=String(v),k=s.lastIndexOf('|'),id=s.slice(0,k),w=W(id);if
  const n0=wfNote(x.note),pay=p.pay||n0.pay,img=p.img||n0.img;if((p.pay&&p.pay!==n0.pay)||(p.img&&p.img!==n0.img)){pt.note=(wfStrip(x.note)+(pay?'\n付款方式：'+pay:'')+(img?'\n圖片：'+img:'')).trim();old.note=x.note||''}
  if(!Object.keys(pt).length){toast('這個方案已經存在卡上了');return}
  delete LV.wcSel[id];closeThen(()=>lw(id,'wish',pt,`存了「${clip(p.name,12)}」`,{patch:old}))};
-const WC_ASK=(w,id)=>`【萌萌先找】老大想買「${w.name}」（想買編號 ${id}）${w.url?'，來源 '+w.url:''}${w.spec?'，備註：'+wfStrip(w.spec).replace(/\n/g,' '):''}。請比 2 到 4 個方案（同一商品不同通路，或不同規格），逐流會把每個方案變成一張比較卡。一個方案一段，段和段之間空一行，每段固定這幾行：\n方案：<通路或規格名>\n價格：NT$ …（含運總價）\n規格：<重點 2～3 項，用頓號分開>\n運費：…\n付款方式：…\n連結：https://…\n圖片：https://…\n查核：YYYY-MM-DD\n規格最好的那段多加一行「標記：規格最好」。價格一定寫含運總價的數字。沒有指定品牌的話，先問我預算、用途、偏好，我回了你再比。`;
-ACT.wishfind=id=>{const w=W(id);if(!w)return;LV.wishRun[id]='mon';LV.sig='';delete LV.wcSel[id];botAsk('mon',WC_ASK(w,id),'wish:'+id);setTimeout(loadMon,3000)};
+const WC_ASK=(w,id)=>`【請比價】老大想買「${w.name}」（想買編號 ${id}）${w.url?'，來源 '+w.url:''}${w.spec?'，備註：'+wfStrip(w.spec).replace(/\n/g,' '):''}。請比 2 到 4 個方案（同一商品不同通路，或不同規格），逐流會把每個方案變成一張比較卡。一個方案一段，段和段之間空一行，每段固定這幾行：\n方案：<通路或規格名>\n價格：NT$ …（含運總價）\n規格：<重點 2～3 項，用頓號分開>\n運費：…\n付款方式：…\n連結：https://…\n圖片：https://…\n查核：YYYY-MM-DD\n規格最好的那段多加一行「標記：規格最好」。價格一定寫含運總價的數字。沒有指定品牌的話，先問我預算、用途、偏好，我回了你再比。`;
+ACT.wishfind=id=>{const w=W(id);if(!w)return;LV.wishRun[id]='peng';LV.sig='';delete LV.wcSel[id];botAsk('peng',WC_ASK(w,id),'wish:'+id);setTimeout(loadMon,3000)};
 ACT.wishcmp=ACT.wishfind;
 WRITE.push('wcsave');
 window.__zlWC={segs:wcSegs,plans:wcPlans};
@@ -6689,7 +6690,7 @@ repaint();
  const AK={},WK={},AKS='zl_ask10',UNDO=10e3,KEEP=30*60e3;
  try{const o=JSON.parse(localStorage.getItem(AKS)||'{}'),t=Date.now();Object.keys(o).forEach(k=>{if(o[k]&&t-o[k].at<KEEP)AK[k]=o[k]})}catch(e){}
  const akSave=()=>{try{const o={};Object.keys(AK).forEach(k=>{if(AK[k].st==='sent')o[k]=AK[k]});localStorage.setItem(AKS,JSON.stringify(o))}catch(e){}};
- const AKB={daqi:'大器',baba:'霸霸',din:'定定',jiji:'集集',tata:'塔塔',peng:'朋朋',mon:'萌萌',kim:'金金'};
+ const AKB={daqi:'大器',baba:'霸霸',din:'定定',jiji:'集集',tata:'塔塔',peng:'朋朋',mon:'朋朋',kim:'金金'};
  const AKW={done:'我做好了',later:'晚點再看',give:'交派',ok:'好',back:'退回'};
  const ICO={done:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"/></svg>',
   later:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>',back:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7L4 12l5 5M4 12h11a5 5 0 010 10h-2"/></svg>',
@@ -6957,4 +6958,6 @@ function lifeOverview(){
  return tp.innerHTML;
 }}
 ACT.lifeCapture=()=>{ACT.sub('life:todo');requestAnimationFrame(()=>{const f=$('#ltIn');if(f)f.focus();});};
+{const _oc=openChat;openChat=function(b,ctx,el,auto){return _oc(b==='mon'?'peng':b,ctx,el,auto)}}
+{const _sa=say;say=function(b,text,ctx){return _sa(b==='mon'?'peng':b,text,ctx)}}
 })();
