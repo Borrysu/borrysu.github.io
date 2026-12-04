@@ -3935,7 +3935,7 @@ function updText(name, bal, asof, isCard) { return '[面板請塔塔更新帳戶
 /* ---------- v34.7 手機外殼高度＋除錯讀數 ----------
  不讀螢幕尺寸（不用 screen 物件）。A 模式只在「主畫面模式、100lvh 比視窗多出的高度剛好等於上方安全區」時改用 100lvh 量測值；其他模式照 CSS。
  長按標題 3 秒開關除錯浮層，可切 B／C／D（v34.8 起預設 C，存 localStorage kk_hmode2）。 */
-var KK_VER = 'kk-v37.9', KK_SHELL = '.app', KK_TITLE = '.hd-t h1';
+var KK_VER = 'kk-v37.10', KK_SHELL = '.app', KK_TITLE = '.hd-t h1';
 function kkStandalone() { try { return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches; } catch (e) { return false; } }
 function kkProbe() {
   var d = document.createElement('div');
@@ -5384,7 +5384,7 @@ details.kk-more[open]>summary .kk-dots{background:var(--ink2);color:var(--surfac
       '.kkdt-x{min-height:44px;min-width:44px;border-radius:12px;border:1.5px solid var(--line,#bbb);background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer}' +
       '.kkdt-lead{margin:0 0 10px;font-size:15px}.kkdt h4{margin:12px 0 4px;font-size:13px;color:var(--muted,#666)}.kkdt ul{margin:0;padding-left:18px}.kkdt li{margin:2px 0}' +
       '.kkdt dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:14px}.kkdt dt{color:var(--muted,#666)}.kkdt dd{margin:0;word-break:break-word}' +
-      '.kkdt-note{white-space:pre-wrap;word-break:break-word;font-size:14px;margin:0}.kkdt-askgo{border-style:solid;opacity:1;cursor:pointer}.kkdt-ask{display:block;width:100%;min-height:44px;margin-top:12px;border-radius:12px;border:1.5px dashed var(--line,#bbb);background:transparent;color:inherit;font:inherit;font-weight:700;opacity:.6}.kkdt-w{color:var(--muted,#666);margin:6px 0}';
+      '.kkdt-note{white-space:pre-wrap;word-break:break-word;font-size:14px;margin:0}.kkdt-qn{display:block;width:100%;box-sizing:border-box;min-height:44px;padding:0 12px;border-radius:12px;border:1.5px solid var(--line,#bbb);background:transparent;color:inherit;font:inherit;font-size:16px}.kkdt-qnst{min-height:1.2em;margin:4px 0 0;font-size:12px}.kkdt-askgo{border-style:solid;opacity:1;cursor:pointer}.kkdt-ask{display:block;width:100%;min-height:44px;margin-top:12px;border-radius:12px;border:1.5px dashed var(--line,#bbb);background:transparent;color:inherit;font:inherit;font-weight:700;opacity:.6}.kkdt-w{color:var(--muted,#666);margin:6px 0}';
     (document.head || document.documentElement).appendChild(st);
   })();
   function dtSrc(c) { return DTSRC[c.source_kind] || (c.evidence_type ? c.evidence_type + '資料' : '通知'); }
@@ -5413,6 +5413,7 @@ details.kk-more[open]>summary .kk-dots{background:var(--ink2);color:var(--surfac
     if (!c) return '<p class="kkdt-w">讀取中…</p>';
     if (!c.found) return '<p class="kkdt-w">找不到這筆（可能已作廢）。重新整理看看。</p>';
     h += '<p class="kkdt-lead">' + esc(dtHuman(c, it)) + '</p>';
+    h += '<h4>快速備註</h4><input type="text" class="kkdt-qn" data-dtqn="1" maxlength="80" enterkeyhint="done" autocomplete="off" placeholder="買什麼或做什麼，一句話就好" value="' + esc(dtQnVal(it, c)) + '" data-orig="' + esc(dtQnVal(it, c)) + '"><p class="kkdt-w kkdt-qnst" data-dtqnst="1"></p>';
     h += '<h4>為什麼要你確認</h4><ul>' + dtWhy(c).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>';
     var amt = Number(c.amount) || 0;
     h += '<h4>這筆資料</h4><dl><dt>類型</dt><dd>' + typeChip(c.type, c.account_name, it && it.to) + '</dd><dt>日期</dt><dd>' + esc(md(c.occurred_at)) + '</dd><dt>店家</dt><dd>' + esc(c.merchant || '（沒寫）') + '</dd><dt>金額</dt><dd>' + esc(amtTxt(c.type, amt)) + '</dd><dt>帳戶</dt><dd>' + esc(c.account_name || '') + '</dd>' +
@@ -5459,6 +5460,27 @@ details.kk-more[open]>summary .kk-dots{background:var(--ink2);color:var(--surfac
       if (btn) { btn.disabled = false; btn.textContent = '請塔塔查這筆'; }
     }
   }
+  /* kk-v37.10 確認清單詳情的快速備註（意見 1919：點開可以讓我快速備註是買啥或幹啥，跟塔塔備註分開）：停 0.7 秒、離開輸入框都自動存，走 update_transaction 的 p_quick_note */
+  function dtQnVal(it, c) {
+    if (c && c.quick_note != null) return String(c.quick_note);
+    try { var t = (typeof TX !== 'undefined' ? TX : []).filter(function (x) { return String(x.rid) === String(it.rid); })[0]; if (t && t.qnote) return String(t.qnote); } catch (e) {}
+    try { var u = (typeof TXALL !== 'undefined' ? TXALL : []).filter(function (x) { return String(x.id) === String(it.rid); })[0]; if (u && u.quick_note) return String(u.quick_note); } catch (e) {}
+    return '';
+  }
+  var dtQnBusy = false;
+  async function dtQnSave(it, inp) {
+    if (!inp || dtQnBusy) return; var v = inp.value.trim(), st = inp.parentNode.querySelector('[data-dtqnst]');
+    if (v === (inp.getAttribute('data-orig') || '')) return;
+    dtQnBusy = true; if (st) st.textContent = '正在存…';
+    try {
+      await rpc('update_transaction', { p_id: it.rid, p_quick_note: v });
+      inp.setAttribute('data-orig', v); if (st) st.textContent = '已存';
+      try { (typeof TX !== 'undefined' ? TX : []).forEach(function (x) { if (String(x.rid) === String(it.rid)) { x.qnote = v; if (x.raw) x.raw.quick_note = v || null; } }); } catch (e) {}
+      try { (typeof TXALL !== 'undefined' ? TXALL : []).forEach(function (x) { if (String(x.id) === String(it.rid)) x.quick_note = v; }); } catch (e) {}
+      if (DT[it.rid]) DT[it.rid].quick_note = v;
+    } catch (e) { if (st) st.textContent = (e && e.message) || '沒存到，再試一次'; }
+    finally { dtQnBusy = false; }
+  }
   function closeDetail() { var o = document.querySelector('.kkdt'); if (o) o.remove(); document.removeEventListener('keydown', dtKey, true); }
   function dtKey(e) { if (e.key === 'Escape') closeDetail(); }
   async function openDetail(it) {
@@ -5466,6 +5488,9 @@ details.kk-more[open]>summary .kk-dots{background:var(--ink2);color:var(--surfac
     ov.className = 'kkdt'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', '這筆的詳情');
     ov.innerHTML = '<div class="kkdt-p"><div class="kkdt-h"><b>' + (it.chip || '') + esc(it.title) + '</b><button type="button" class="kkdt-x" data-dtx="1">關閉</button></div><div class="kkdt-c"></div></div>';
     var cont = ov.querySelector('.kkdt-c'), draw = function (c, err) { cont.innerHTML = dtBody(it, c, err); };
+    var qnT = null; ov.addEventListener('input', function (e) { if (e.target.matches && e.target.matches('[data-dtqn]')) { clearTimeout(qnT); qnT = setTimeout(function () { dtQnSave(it, e.target); }, 700); } });
+    ov.addEventListener('focusout', function (e) { if (e.target.matches && e.target.matches('[data-dtqn]')) { clearTimeout(qnT); dtQnSave(it, e.target); } });
+    ov.addEventListener('change', function (e) { if (e.target.matches && e.target.matches('[data-dtqn]')) { clearTimeout(qnT); dtQnSave(it, e.target); } });
     ov.addEventListener('click', function (e) { var ab = e.target.closest && e.target.closest('[data-dtask]'); if (ab) { askTata(it, DT[id], ab); return; } if (e.target === ov || (e.target.closest && e.target.closest('[data-dtx]'))) closeDetail(); });
     ov.addEventListener('touchend', function (e) { if (e.target === ov || (e.target.closest && e.target.closest('[data-dtx]'))) { e.preventDefault(); closeDetail(); } }, { passive: false });
     document.addEventListener('keydown', dtKey, true); document.body.appendChild(ov);
