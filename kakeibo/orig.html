@@ -4428,7 +4428,7 @@ function kkExDecorate() {
   document.querySelectorAll('.cardrow.acr[data-aid]').forEach(function (b) { var a = acctId(b.dataset.aid), box = b.querySelector('div[style*="flex:1"]'); if (a && box) kkExSet(box, KKCF.pdHtml('acct', a.name)); });
   var top = DET[DET.length - 1], ds = document.querySelector('#det .dsum'); if (top && top.t === 'acct' && ds) { var a2 = acctId(top.arg && top.arg.id != null ? top.arg.id : top.arg); if (a2) kkExSet(ds, KKCF.pdHtml('acct', a2.name)); }
 }
-var KK_VER = 'kk-v37.7', KK_SHELL = '#shell', KK_TITLE = '#top h1';
+var KK_VER = 'kk-v37.8', KK_SHELL = '#shell', KK_TITLE = '#top h1';
 function kkStandalone() { try { return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches; } catch (e) { return false; } }
 function kkProbe() {
   var d = document.createElement('div');
@@ -5413,7 +5413,10 @@ details.kk-more[open]>summary .kk-dots{background:var(--ink2);color:var(--solid)
         var rows = [].slice.call(host.querySelectorAll('.kkcf-i')).filter(function (r) { return ids.indexOf(r.getAttribute('data-cfk')) >= 0; });
         rows.forEach(function (r) { r.classList.add('hit'); });
         var go = function () { var h2 = document.querySelector('.kkcf:not(.kkcf-sheet)'); if (!h2) return; var r2 = h2.querySelector('.kkcf-i.hit') || h2; scrollIn(r2); };
-        go(); setTimeout(go, 400); setTimeout(go, 900); /* 換分頁時原本會還原上次捲動位置，等它還原完再捲一次 */
+        /* kk-v37.8：換分頁時原本會還原上次捲動位置，所以 400／900 ms 再捲一次；但老大一碰畫面（touchstart／pointerdown／wheel／keydown）就取消，不再把畫面拉走（意見 1783「點一下就跳到頁面下面」） */
+        var t1, t2, off = function () { clearTimeout(t1); clearTimeout(t2); ['touchstart', 'pointerdown', 'wheel', 'keydown'].forEach(function (e) { document.removeEventListener(e, off, true); }); };
+        ['touchstart', 'pointerdown', 'wheel', 'keydown'].forEach(function (e) { document.addEventListener(e, off, { capture: true, passive: true }); });
+        go(); t1 = setTimeout(go, 400); t2 = setTimeout(function () { go(); off(); }, 900);
         if (!rows.length) C('toast', ['待確認的那幾筆都處理過了，剩下的在這裡']);
       }
     }, 150);

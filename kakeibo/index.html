@@ -3933,7 +3933,7 @@ function updText(name, bal, asof, isCard) { return '[面板請塔塔更新帳戶
 /* ---------- v34.7 手機外殼高度＋除錯讀數 ----------
  不讀螢幕尺寸（不用 screen 物件）。A 模式只在「主畫面模式、100lvh 比視窗多出的高度剛好等於上方安全區」時改用 100lvh 量測值；其他模式照 CSS。
  長按標題 3 秒開關除錯浮層，可切 B／C／D（v34.8 起預設 C，存 localStorage kk_hmode2）。 */
-var KK_VER = 'kk-v37.7', KK_SHELL = '.app', KK_TITLE = '.hd-t h1';
+var KK_VER = 'kk-v37.8', KK_SHELL = '.app', KK_TITLE = '.hd-t h1';
 function kkStandalone() { try { return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches; } catch (e) { return false; } }
 function kkProbe() {
   var d = document.createElement('div');
@@ -5568,7 +5568,10 @@ details.kk-more[open]>summary .kk-dots{background:var(--ink2);color:var(--surfac
         var rows = [].slice.call(host.querySelectorAll('.kkcf-i')).filter(function (r) { return ids.indexOf(r.getAttribute('data-cfk')) >= 0; });
         rows.forEach(function (r) { r.classList.add('hit'); });
         var go = function () { var h2 = document.querySelector('.kkcf:not(.kkcf-sheet)'); if (!h2) return; var r2 = h2.querySelector('.kkcf-i.hit') || h2; scrollIn(r2); };
-        go(); setTimeout(go, 400); setTimeout(go, 900); /* 換分頁時原本會還原上次捲動位置，等它還原完再捲一次 */
+        /* kk-v37.8：換分頁時原本會還原上次捲動位置，所以 400／900 ms 再捲一次；但老大一碰畫面（touchstart／pointerdown／wheel／keydown）就取消，不再把畫面拉走（意見 1783「點一下就跳到頁面下面」） */
+        var t1, t2, off = function () { clearTimeout(t1); clearTimeout(t2); ['touchstart', 'pointerdown', 'wheel', 'keydown'].forEach(function (e) { document.removeEventListener(e, off, true); }); };
+        ['touchstart', 'pointerdown', 'wheel', 'keydown'].forEach(function (e) { document.addEventListener(e, off, { capture: true, passive: true }); });
+        go(); t1 = setTimeout(go, 400); t2 = setTimeout(function () { go(); off(); }, 900);
         if (!rows.length) C('toast', ['待確認的那幾筆都處理過了，剩下的在這裡']);
       }
     }, 150);
