@@ -114,9 +114,19 @@ const pgOf=p=>{if(p.g!=='doing')return p.g;try{if(typeof cardPending==='function
 const projs=g=>E()?[]:DB.proj.filter(p=>!g||pgOf(p)===g);
 const opps=f=>{if(E())return[];let a=DB.opp.filter(o=>!o.gone);if(f==='snoozed')return a.filter(o=>o.st==='snoozed');a=a.filter(o=>o.st!=='snoozed');if(f&&f!=='all')a=a.filter(o=>o.b===f);return a.sort((x,y)=>x.days-y.days)};
 const subs=()=>E()?[]:DB.subs;
-const routs=()=>E()?[]:DB.rout.slice().sort((a,b)=>(b.ago/b.cyc)-(a.ago/a.cyc));
+const routKnown=r=>Number.isInteger(r.ago)&&r.ago>=0&&Number.isInteger(r.cyc)&&r.cyc>0;
+const routRank=r=>routKnown(r)?r.ago/r.cyc:-1;
+const routDue=r=>routKnown(r)&&r.ago>=r.cyc;
+const routs=()=>E()?[]:DB.rout.slice().sort((a,b)=>routRank(b)-routRank(a));
 const sups=()=>E()?[]:DB.sup;
-const over=()=>routs().filter(r=>r.ago>=r.cyc);
+function routCaption(r){
+ const at=r.ago==null?'未記上次完成日期':r.ago===0?'今天做過':'上次 '+r.ago+' 天前';
+ const cyc=r.cyc==null?'未設定週期':'每 '+r.cyc+' 天一次';
+ const due=routDue(r)?(r.ago===r.cyc?'今天該做':'超過 '+(r.ago-r.cyc)+' 天')+'・':'';
+ return due+at+'・'+cyc;
+}
+const supDateLabel=u=>u.last?'上次買 '+u.last:'未記上次購買日';
+const over=()=>routs().filter(routDue);
 const tobuy=()=>sups().filter(u=>u.buy);
 const due7=()=>subs().filter(s=>s.in<=7&&s.payer==='自付');
 const nt=n=>'NT$ '+Number(n).toLocaleString('en-US');
@@ -170,10 +180,10 @@ function zsum(z){
  if(z==='proj'){const p=projs(),u=urgentProj();return {n:projs('need').length,u:'件要你看',s:u?`${u.short}${u.due}`:'沒有急件',b:`進行中 ${projs('doing').length}・等收款 ${projs('delivered').length}`,none:!p.length,hot:projs('need').length>0}}
  if(z==='opp'){const a=opps('all');return {n:a.length,u:'張待看',s:a.length?`最急：${a[0].org}，${a[0].due}`:'現在沒有新機會',b:'比昨天多 2 張',none:!a.length,hot:a.some(o=>o.days<=3)}}
  if(z==='money'){const d=due7();return {n:nt(monthSelf()),sm:1,u:'本月固定支出',s:d.length?`7 天內扣 ${d.length} 筆`:'7 天內沒有要扣的',b:'上月 NT$ 890，少 150',none:!subs().length,hot:subs().some(x=>x.cancel&&x.in<=3)}}
- const o=over(),t=tobuy();return {n:o.length+t.length,u:'件該顧了',s:o.length?`${o[0].name}超過 ${o[0].ago-o[0].cyc} 天`:'例行都顧好了',b:`${t.length} 樣要買・例行 ${routs().length} 項`,none:!routs().length,hot:o.length>0}}
+ const o=over(),t=tobuy();return {n:o.length+t.length,u:'件該顧了',s:o.length?`${o[0].name}${o[0].ago===o[0].cyc?'今天該做':'超過 '+(o[0].ago-o[0].cyc)+' 天'}`:routs().some(r=>!routKnown(r))?'有例行缺少日期或週期':'沒有到期的例行',b:`${t.length} 樣要買・例行 ${routs().length} 項`,none:!routs().length,hot:o.length>0}}
 function oppRow(o){return `<div class="rowi" data-card="${esc(o.id)}"><button class="rowb" data-act="sheet" data-id="opp:${o.id}">${bm('jiji')}<span class="tx"><b>${esc(o.title)}</b><small>${esc(o.amt)}・${BASK[o.b]}</small></span><span class="rt">${chip(o.due,o.days<=4)}<span class="chev" aria-hidden="true">›</span></span></button></div>`}
-function routRow(r,short){const ov=r.ago>=r.cyc,pct=Math.min(100,Math.round(r.ago/r.cyc*100));
- return `<div class="rowi" data-card="${esc(r.id)}"><div class="rowb" style="align-items:flex-start"><button class="tx" data-act="sheet" data-id="rout:${r.id}" style="min-height:44px"><b>${esc(r.name)}　<span class="num">${r.ago}</span> 天前</b><small>${ov?`▲ 超過 ${r.ago-r.cyc} 天・`:''}每 ${r.cyc} 天一次${short?'':'・點這裡改日期'}</small><span class="bar${ov?' over':''}"><i style="width:${pct}%"></i></span></button><span class="rt">${B('剛做完','done',r.id,ov?'pri':'')}</span></div></div>`}
+function routRow(r,short){const ov=routDue(r),pct=routKnown(r)?Math.min(100,Math.round(r.ago/r.cyc*100)):null;
+ return `<div class="rowi" data-card="${esc(r.id)}"><div class="rowb" style="align-items:flex-start"><button class="tx" data-act="sheet" data-id="rout:${esc(r.id)}" style="min-height:44px"><b>${esc(r.name)}</b><small>${routCaption(r)}${short?'':'・點這裡改日期'}</small>${pct===null?'':`<span class="bar${ov?' over':''}" aria-hidden="true"><i style="width:${pct}%"></i></span>`}</button><span class="rt">${B('剛做完','done',r.id,ov?'pri':'')}</span></div></div>`}
 
 /* ---------- 版面 1：晨報長流 ---------- */
 function homeL1(){const d=decs(),p=projs().filter(x=>x.g==='need'||x.g==='doing').slice(0,2),o=opps('all'),m=zsum('money'),ov=routs().slice(0,1),tb=tobuy();
@@ -262,16 +272,16 @@ function zoneMoney(){const ss=subs(),d=due7();let h=zoneHead('money',ss.length?`
  h+=`<section class="sec"><div class="rows"><div class="rowi"><button class="rowb" data-act="open" data-id="subs" aria-expanded="${op}"><span class="tx"><b>全部訂閱 ${ss.length} 筆</b><small>自付 ${ss.filter(s=>s.payer==='自付').length}・公司付 ${ss.filter(s=>s.payer!=='自付').length}${ss.some(s=>s.cancel)?'・▲ 1 筆想取消':''}</small></span><span class="rt"><span class="chev" aria-hidden="true">${op?'⌃':'⌄'}</span></span></button></div>${op?ss.map(s=>`<div class="rowi"><button class="rowb" data-act="sheet" data-id="sub:${s.id}"><span class="tx"><b>${esc(s.name)}</b><small>${s.cancel?'▲ '+esc(s.cancel)+'・':''}${esc(s.cyc)}・${s.payer}・${s.in} 天後扣</small></span><span class="rt"><span class="amt" style="color:var(--ink)">${nt(s.amt)}</span><span class="chev" aria-hidden="true">›</span></span></button></div>`).join(''):''}</div></section>`;
  h+=`<section class="sec">${sh('','待收款','1 筆')}<div class="card"><div class="li"><div><h3>AI 影片比賽代製（示意）</h3><p>已交件 2 天，約定 11/30 前付</p></div><span class="amt">${nt(30000)}</span></div>${aifs([aiF('tata','recv:p2',S.recvRem?'會提醒':'')])}</div></section>`;
  return h}
-function zoneLife(){const s=S.sub.life,rs=routs(),o=over(),tb=tobuy();let h=zoneHead('life',(o.length||tb.length)?`${o.length} 件該做了，${tb.length} 樣要買`:(rs.length?'都顧好了':'還沒有例行事項'));
+function zoneLife(){const s=S.sub.life,rs=routs(),o=over(),tb=tobuy();let h=zoneHead('life',(o.length||tb.length)?`${o.length} 件該做了，${tb.length} 樣要買`:(!LV.life?'生活清單還沒讀到':rs.some(r=>!routKnown(r))?'有例行缺少日期或週期':rs.length?'沒有到期的例行':'還沒有例行事項'));
  if(!S.bound)h+=`<div class="card" style="margin-top:14px;border-style:dashed"><h3 aria-level="2">朋朋還沒綁定</h3><div class="btns">${B('綁定朋朋','bindok',null,'pri')}</div></div>`;
  h+=`<div class="seg" role="group" aria-label="生活分類">${[['rout','例行 '+rs.length],['sup','備品 '+sups().length]].concat(lifeTabs()).map(x=>`<button aria-pressed="${s===x[0]}" data-act="sub" data-id="life:${x[0]}">${x[1]}</button>`).join('')}</div>`;
  if(s==='overview')return h+lifeOverview();
  if(s==='wish'||s==='ord')return h+lifeShop(s);
  if(s==='rout'){h+=rs.length?`<section class="sec" style="margin-top:14px"><h2 class="vh">例行，最該做的在上面</h2><div class="rows stg">${rs.map(r=>routRow(r)).join('')}</div><div class="mrow">${mb('＋ 新增','add')}</div></section>`:emptyBox('還沒有例行事項','加第一項，例如澆花、剪頭髮，之後點一下就歸零。',B('新增第一項例行','add',null,'pri'))}
  else{const ss=sups();if(!ss.length)return h+emptyBox('還沒有備品清單','把常用的東西加進來，快用完時點一下，就會排進購物清單。',B('新增第一樣備品','add',null,'pri'));
-  h+=`<section class="sec" style="margin-top:14px">${sh('','要買',tb.length+' 樣',tb.length?`<button class="more" data-act="copy">複製購物清單</button>`:'')}${tb.length?`<div class="rows">${tb.map(u=>`<div class="rowi" data-card="${esc(u.id)}"><div class="rowb"><span class="tx"><b>${esc(u.name)}</b><small>${u.cat}・上次買 ${u.last}</small></span><span class="rt">${mb('✓ 買好了','bought',u.id)}</span></div></div>`).join('')}</div>${S.bound?aifs([aiF('peng','sup:cart',S.cart?'放好了':'')]):''}`:`<div class="card"><p>沒有要買的。</p></div>`}</section>`;
+  h+=`<section class="sec" style="margin-top:14px">${sh('','要買',tb.length+' 樣',tb.length?`<button class="more" data-act="copy">複製購物清單</button>`:'')}${tb.length?`<div class="rows">${tb.map(u=>`<div class="rowi" data-card="${esc(u.id)}"><div class="rowb"><button type="button" class="tx" data-act="sheet" data-id="supply-row:${esc(u.id)}" style="min-height:44px"><b>${esc(u.name)}</b><small>${esc(u.cat)}・${supDateLabel(u)}</small></button><span class="rt">${mb('✓ 買好了','bought',u.id)}</span></div></div>`).join('')}</div>${S.bound?aifs([aiF('peng','sup:cart',S.cart?'放好了':'')]):''}`:`<div class="card"><p>沒有要買的。</p></div>`}</section>`;
   const cats=[...new Set(ss.filter(u=>!u.buy).map(u=>u.cat))];
-  h+=`<section class="sec">${sh('','家裡還有的')}<div class="rows">${cats.map(c=>{const a=ss.filter(u=>!u.buy&&u.cat===c),op=!!S.open['c'+c];return `<div class="rowi"><button class="rowb" data-act="open" data-id="c${c}" aria-expanded="${op}"><span class="tx"><b>${c}</b><small>${a.length} 樣</small></span><span class="rt"><span class="chev" aria-hidden="true">${op?'⌃':'⌄'}</span></span></button></div>${op?a.map(u=>`<div class="rowi" data-card="${esc(u.id)}"><div class="rowb"><span class="tx"><b style="font-weight:500">${esc(u.name)}</b><small>上次買 ${u.last}</small></span><span class="rt">${mb('快用完了','buy',u.id)}</span></div></div>`).join(''):''}`}).join('')}</div></section>`}
+  h+=`<section class="sec">${sh('','家裡還有的')}<div class="rows">${cats.map(c=>{const a=ss.filter(u=>!u.buy&&u.cat===c),op=!!S.open['c'+c];return `<div class="rowi"><button class="rowb" data-act="open" data-id="c${c}" aria-expanded="${op}"><span class="tx"><b>${c}</b><small>${a.length} 樣</small></span><span class="rt"><span class="chev" aria-hidden="true">${op?'⌃':'⌄'}</span></span></button></div>${op?a.map(u=>`<div class="rowi" data-card="${esc(u.id)}"><div class="rowb"><button type="button" class="tx" data-act="sheet" data-id="supply-row:${esc(u.id)}" style="min-height:44px"><b style="font-weight:500">${esc(u.name)}</b><small>${supDateLabel(u)}</small></button><span class="rt">${mb('快用完了','buy',u.id)}</span></div></div>`).join(''):''}`}).join('')}</div></section>`}
  return h}
 const zonePage=z=>({proj:zoneProj,opp:zoneOpp,money:zoneMoney,life:zoneLife,daqi:daqiPage}[z]());
 
@@ -1111,8 +1121,8 @@ scanRow=function(){const on=!!S.scan,turn=on&&Date.now()-(S.scanAt||0)<900;
  return `<div class="scanrow"><span class="lbl">${on?'集集掃描中，約 5～15 分鐘':'上次 8:00 掃描，新增 2 張'}</span><button class="scan${turn?' turn':''}" data-act="scan"${on?' aria-disabled="true"':''} aria-label="${on?'掃描中':'立即掃描'}"><span class="ri" aria-hidden="true">↻</span></button></div>`};
 
 /* ---------- 生活 ---------- */
-routRow=function(r,short){const ov=r.ago>=r.cyc,pct=Math.min(100,Math.round(r.ago/r.cyc*100));
- return `<div class="rowi" data-card="${esc(r.id)}"><div class="rowb" style="align-items:flex-start"><button class="tx" data-act="sheet" data-id="rout:${r.id}" style="min-height:44px"><b>${esc(r.name)}　<span class="num">${r.ago}</span> 天前</b><small>${ov?`▲ 超過 ${r.ago-r.cyc} 天・`:''}每 ${r.cyc} 天一次${r.rem?'・朋朋會提醒':''}</small><span class="bar${ov?' over':''}"><i style="width:${pct}%"></i></span></button><span class="rt">${mb('✓ 做完','done',r.id)}</span></div></div>`};
+routRow=function(r,short){const ov=routDue(r),pct=routKnown(r)?Math.min(100,Math.round(r.ago/r.cyc*100)):null;
+ return `<div class="rowi" data-card="${esc(r.id)}"><div class="rowb" style="align-items:flex-start"><button class="tx" data-act="sheet" data-id="rout:${esc(r.id)}" style="min-height:44px"><b>${esc(r.name)}</b><small>${routCaption(r)}${r.rem?'・朋朋會提醒':''}</small>${pct===null?'':`<span class="bar${ov?' over':''}" aria-hidden="true"><i style="width:${pct}%"></i></span>`}</button><span class="rt">${mb('✓ 做完','done',r.id)}</span></div></div>`};
 function wishSt(w){const pk=w.pick!=null&&Array.isArray(w.cmp),f=fin(w),bought=w.st==='bought',p=w.ord&&PAY['p'+w.ord];
  return [aiF('peng','wish:'+w.id,bought?'買了':p?(p.bad?'金額不對':p.st==='paid'?'付好了':'等你付'):''),
   aiF('mon','wish:'+w.id,w.cmp==='run'?'比價中':Array.isArray(w.cmp)&&!pk?'比好了':''),
@@ -2424,12 +2434,27 @@ WRITE.push('kkadd','duepaid','dueundo');
    訂單沒有後端，顯示空狀態。塔塔「買不買得起」改用錢總覽的現金與安全線算（看不到錢就寫看不到）。 */
 LV.wishRun={};
 const LCOL=['#5b4a8a','#2f5a7a','#6a4a3a','#3d5a4a','#7a3d5a'];
+function lifeRealDate(value,end){
+ if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value)||value>end)return '';
+ const day=new Date(value+'T00:00:00Z');
+ return Number.isFinite(+day)&&day.toISOString().slice(0,10)===value?value:'';
+}
+function lifeBaseDay(){return new Date(Date.now()+8*3600000).toISOString().slice(0,10);}
 function applyLife(){const L=LV.life;if(!L){DB.wish=[];DB.rout=[];DB.sup=[];return}S.bound=true;const it=L.items||[];
  DB.wish=it.filter(x=>x.kind==='wish').map((x,i)=>{const age=(Date.now()-Date.parse(x.created_at||0))/6e4,np=x.price==null;
   return {id:x.id,name:x.name,raw:x.name,spec:x.note||'',price:np?0:+x.price,noPrice:np,shop:x.shop||(np?'朋朋還沒補價格':''),url:x.url||'',st:x.status==='done'?'bought':'want',cmp:(LV.wishRun[x.id]==='mon'||LV.wishRun[x.id]==='peng')?'run':undefined,kim:LV.wishRun[x.id]==='kim'?'run':undefined,
    load:np&&!x.note&&!x.shop&&age<20?1:0,ch:CLN(x.name).slice(0,1)||'買',col:LCOL[i%LCOL.length],raw2:x}});
- DB.rout=it.filter(x=>x.kind==='rout').map(x=>{const cyc=Math.max(1,+x.cycle_days||30),d=DOFF(x.last_date);return {id:x.id,name:x.name,ago:d==null?cyc:Math.max(0,-d),cyc,rem:!!x.remind,last:x.last_date||'',raw2:x}});
- DB.sup=it.filter(x=>x.kind==='sup').map(x=>({id:x.id,name:x.name,cat:CLN(x.cat)||'其他',buy:!!x.need,last:x.last_date?gDueTxt(x.last_date):'沒記',raw2:x}));
+ const base=lifeBaseDay();
+ DB.rout=it.filter(x=>x.kind==='rout').map(x=>{
+  const value=Number(x.cycle_days),cyc=Number.isSafeInteger(value)&&value>0?value:null;
+  const last=lifeRealDate(x.last_date,base);
+  const ago=last?(Date.parse(base)-Date.parse(last))/86400000:null;
+  return {id:x.id,name:x.name,ago,cyc,rem:!!x.remind,last,sourceLast:x.last_date||'',sourceCycle:x.cycle_days,raw2:x};
+ });
+ DB.sup=it.filter(x=>x.kind==='sup').map(x=>{
+  const day=lifeRealDate(x.last_date,base);
+  return {id:x.id,name:x.name,cat:CLN(x.cat)||'其他',buy:!!x.need,last:day?gDueTxt(day):'',raw2:x};
+ });
  DB.orders=[]}
 // 塔塔：買不買得起（現金扣掉安全線還剩多少）
 fin=function(w){if(w.noPrice)return {k:'unknown',t:'等朋朋補價格',why:'還沒有價格，朋朋補齊後塔塔才算得出來。'};
@@ -2446,9 +2471,12 @@ ACT.bindok=()=>toast(LV.life?'朋朋已經接上了':'生活讀不到，重新�
 ACT.add=()=>{const k=S.sub.life==='sup'?'sup':'rout';let n=null;try{n=prompt(k==='rout'?'新增例行事項（例：澆花）':'新增備品（例：防曬乳）')}catch(e){}if(!n||!n.trim())return;
  let extra={};if(k==='rout'){let c=null;try{c=prompt('多久一次（天）',k==='rout'?'14':'')}catch(e){}const v=Math.max(1,+c||14);extra={cycle_days:v,last_date:today()}}else{let c=null;try{c=prompt('分類（例：保養、超市補貨）','其他')}catch(e){}extra={cat:(c||'其他').trim(),last_date:today()}}
  lw(null,k,Object.assign({name:n.trim()},extra),'加好了：'+n.trim())};
-ACT.done=id=>{const r=DB.rout.find(x=>x.id===id);if(!r)return;lw(id,'rout',{last_date:today()},`${r.name}做完了，從今天重新算`,{patch:{last_date:r.last||''}})};
-ACT.saverout=id=>{const r=DB.rout.find(x=>x.id===id);if(!r)return;const d=($('#rDate')||{}).value,c=+(($('#rCyc')||{}).value);if(!(c>0)){toast('多久一次要寫天數');return}
- closeThen(()=>lw(id,'rout',{last_date:d||'',cycle_days:c},'存好了',{patch:{last_date:r.last||'',cycle_days:r.cyc}}))};
+ACT.done=id=>{const r=DB.rout.find(x=>x.id===id);if(!r)return;lw(id,'rout',{last_date:today()},`${r.name}做完了，從今天重新算`,{patch:{last_date:r.sourceLast||''}})};
+ACT.saverout=id=>{const r=DB.rout.find(x=>x.id===id);if(!r)return;const d=($('#rDate')||{}).value,c=+(($('#rCyc')||{}).value),patch={},undo={};
+ if(d!==r.last){if(d&&!lifeRealDate(d,lifeBaseDay())){toast('請填今天或更早的有效日期');return;}patch.last_date=d||'';undo.last_date=r.sourceLast;}
+ if(c!==Number(r.cyc)){if(!Number.isSafeInteger(c)||c<1){toast('多久一次要寫大於 0 的整數天數');return;}patch.cycle_days=c;undo.cycle_days=r.sourceCycle;}
+ if(!Object.keys(patch).length){toast('沒有更改');return;}
+ closeThen(()=>lw(id,'rout',patch,'存好了',{patch:undo}))};
 ACT.routdel=id=>{const r=DB.rout.find(x=>x.id===id);if(!r)return;closeThen(()=>lw(id,'rout',{status:'dropped'},'拿掉了：'+r.name,{patch:{status:'active'}}))};
 ACT.buy=id=>{const u=DB.sup.find(x=>x.id===id);if(!u)return;lw(id,'sup',{need:true},`${u.name}排進購物清單`,{patch:{need:false}})};
 ACT.bought=id=>{const u=DB.sup.find(x=>x.id===id);if(!u)return;lw(id,'sup',{need:false,last_date:today()},`${u.name}買好了`,{patch:{need:true,last_date:u.raw2.last_date||''}})};
@@ -2463,8 +2491,12 @@ ACT.wishdel=id=>{const w=W(id);if(!w)return;closeThen(()=>lw(id,'wish',{status:'
 ACT.wishmark=id=>{const w=W(id);if(!w)return;const b=w.st!=='bought';closeThen(()=>lw(id,'wish',{status:b?'done':'active'},b?'標成已買':'改回想買',{patch:{status:b?'active':'done'}}))};
 ACT.ordgot=ACT.ordback=()=>toast('訂單還沒有後端，朋朋下單後會跟你說');
 // 例行的抽屜：設計稿的日期是寫死的，換成真的上次日期，欄位加 id 才存得回去
-{const _s=sheetHTML;sheetHTML=function(){const a=(S.sheet||'').split(':');if(a[0]!=='rout'||!LV.life)return _s();const r=DB.rout.find(x=>x.id===a[1]);if(!r)return shHead('這項不在了');
- return shHead(esc(r.name))+`<p style="margin-top:8px">上次是 <b>${r.ago} 天前</b>，每 ${r.cyc} 天一次。</p><label class="f">上次做的日期<input id="rDate" type="date" value="${esc(r.last)}" max="${today()}"></label><label class="f">多久一次（天）<input id="rCyc" type="number" inputmode="numeric" min="1" value="${r.cyc}"></label><div class="btns">${B('存好這一項','saverout',r.id,'pri wide')}</div><div class="mrow">${mb('✓ 剛做完','done',r.id)}${mb('拿掉這一項','routdel',r.id)}</div>`}}
+{const _s=sheetHTML;sheetHTML=function(){const a=(S.sheet||'').split(':');if(a[0]==='supply-row'&&LV.life){
+ const u=DB.sup.find(x=>String(x.id)===a[1]);
+ if(!u)return shHead('這項備品不在清單');
+ return shHead(esc(u.name))+`<p class="note">${esc(u.cat)}・${u.buy?'需要補貨':'未標記需要補貨'}</p><p>${supDateLabel(u)}</p>`;
+ }if(a[0]!=='rout'||!LV.life)return _s();const r=DB.rout.find(x=>x.id===a[1]);if(!r)return shHead('這項不在了');
+ return shHead(esc(r.name))+`<p style="margin-top:8px">${routCaption(r)}</p><label class="f">上次做的日期<input id="rDate" type="date" value="${esc(r.last)}" max="${lifeBaseDay()}"></label><label class="f">多久一次（天）<input id="rCyc" type="number" inputmode="numeric" min="1" value="${r.cyc??''}"></label><div class="btns">${B('存好這一項','saverout',r.id,'pri wide')}</div><div class="mrow">${mb('✓ 剛做完','done',r.id)}${mb('拿掉這一項','routdel',r.id)}</div>`}}
 {const f=wishCard;wishCard=function(){const h=f.apply(this,arguments);return LV.life?h.replace('<small>示意圖</small>',''):h}}   // 真資料的縮圖是品名首字，不是示意圖
 WRITE.push('add','done','saverout','routdel','buy','bought','wishadd','wishdel','wishmark');
 
@@ -2808,8 +2840,8 @@ function loadMon(){if(!LV.api||!LV.api.msgs)return Promise.resolve();const pull=
  seg=seg.replace(/(<button[^>]*data-id="life:sup"[^>]*>[^<]*<\/button>)/,(m)=>m+`<button aria-pressed="${real}" data-act="sub" data-id="life:todo">待辦 ${ltodos().filter(t=>!t.done).length}</button>`);
  if(real)return h.slice(0,a)+seg+todoHTML();
  h=h.slice(0,a)+seg+h.slice(e);
- if(s==='sup'&&LV.life)tobuy().forEach(u=>{const st=supCmp(u),old=`<small>${u.cat}・上次買 ${u.last}</small></span><span class="rt">${mb('✓ 買好了','bought',u.id)}</span>`;
-  h=h.replace(old,()=>`<small>${u.cat}・上次買 ${u.last}${st?`<br><span class="cmpst${st.run?' run':''}">${bm('peng',st.run?'thinking':'','sm')}${esc(st.t)}</span>`:''}</small></span><span class="rt supbt">${mb(bm('peng')+(st?(st.run?'看比價進度':'看比價'):'請朋朋比價'),'supcmp',u.id)}${mb('✓ 買好了','bought',u.id)}</span>`)});
+ if(s==='sup'&&LV.life)tobuy().forEach(u=>{const st=supCmp(u),old=`<small>${esc(u.cat)}・${supDateLabel(u)}</small></button><span class="rt">${mb('✓ 買好了','bought',u.id)}</span>`;
+  h=h.replace(old,()=>`<small>${esc(u.cat)}・${supDateLabel(u)}${st?`<br><span class="cmpst${st.run?' run':''}">${bm('peng',st.run?'thinking':'','sm')}${esc(st.t)}</span>`:''}</small></button><span class="rt supbt">${mb(bm('peng')+(st?(st.run?'看比價進度':'看比價'):'請朋朋比價'),'supcmp',u.id)}${mb('✓ 買好了','bought',u.id)}</span>`)});
  return h}}
 // 資料庫還不收 todo 時（v50 遷移沒套）記在這支手機一天，免得每次新增都先撞一次錯
 const LTK='zl_todo_legacy';function ltLegacy(){try{return Date.now()-(+localStorage.getItem(LTK)||0)<864e5}catch(e){return false}}
@@ -3567,7 +3599,7 @@ function rcReply(){const ask=+(()=>{try{return localStorage.getItem(RCA)}catch(e
  rows.forEach(r=>{const x=byId[r.getAttribute('data-card')],c=x?rcat(x):'其他';if(!g[c]){g[c]=[];cats.push(c)}g[c].push({el:r,x})});
  cats.sort((a,b)=>(a==='其他')-(b==='其他'));
  const none=(g['其他']||[]).length,grouped=cats.length>1||cats[0]!=='其他';
- if(grouped){box.innerHTML='';cats.forEach(c=>{const a=g[c],open=!RC.has(c),ov=a.filter(o=>o.x&&o.x.ago>=o.x.cyc).length;
+ if(grouped){box.innerHTML='';cats.forEach(c=>{const a=g[c],open=!RC.has(c),ov=a.filter(o=>o.x&&routDue(o.x)).length;
   box.insertAdjacentHTML('beforeend',`<div class="rowi rcat"><button class="rowb" data-act="rcoll" data-id="${esc(c)}" aria-expanded="${open}"><span class="tx"><b>${esc(c)}</b><small>${a.length} 項${ov?`・${ov} 項該做了`:''}</small></span><span class="rt"><span class="chev" aria-hidden="true">${open?'⌃':'⌄'}</span></span></button></div>`);
   if(open)a.forEach(o=>box.appendChild(o.el))})}
  const rp=rcReply();let bar='';
@@ -6941,7 +6973,7 @@ function lifeOverview(){
                [ 'todo','還沒做的事',todo.map(t=>t.name),'看待辦' ],
                [ 'sup','快用完的備品',buy.map(t=>t.name),'看備品' ]];
  const banner=S.st==='offline'?'離線，顯示上次讀到的生活清單。':!online?'生活清單還沒讀到，先不把它當成沒事。':'';
- const row=([id,title,names,cta])=>`<article class="card life-summary" aria-label="${title}"><div><h3>${title}</h3><p>${online?(names.length?names.length+' 項 · '+esc(names.slice(0,2).join('、'))+(names.length>2?' 等':''):'目前沒有'):'尚未讀到'}</p></div><button type="button" class="btn ghost" data-act="sub" data-id="life:${id}">${cta}</button></article>`;
+ const row=([id,title,names,cta])=>`<article class="card life-summary" aria-label="${title}"><div><h3>${title}</h3><p>${online?(names.length?names.length+' 項 · '+esc(names.slice(0,2).join('、'))+(names.length>2?' 等':''):(id==='rout'&&routs().some(r=>!routKnown(r))?'沒有已知到期；有資料待補':'目前沒有')):'尚未讀到'}</p></div><button type="button" class="btn ghost" data-act="sub" data-id="life:${id}">${cta}</button></article>`;
  return `<section class="sec life-queue" aria-label="生活概覽"><div class="life-queue-head"><div><h2>先看要處理的</h2><p class="note">沒寫日期的待辦不當成逾期。</p></div>
   <button type="button" class="btn pri" data-act="lifeCapture" ${online?'':'disabled'}>新增待辦</button></div>
   ${banner?`<p class="note" role="status">${banner}</p>`:''}
