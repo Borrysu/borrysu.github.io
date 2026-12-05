@@ -185,7 +185,7 @@ function homeL1(){const d=decs(),p=projs().filter(x=>x.g==='need'||x.g==='doing'
  <section class="sec">${sh('jiji','新機會',FRESH.jiji,moreB('看全部 '+o.length,'tab','opp'))}${o.length?`<div class="rows">${o.slice(0,3).map(oppRow).join('')}</div>`:emptyBox('現在沒有新機會','集集每 3 小時掃一次，也可以現在叫它。',aiF('jiji','','',{do:'cmd',arg:'jiji:立即掃描新機會'}))}</section>
  <section class="sec">${sh('tata','本月的錢',FRESH.tata,moreB('看全部','tab','money'))}${m.none?emptyBox('還沒有訂閱資料','請塔塔把訂閱匯進來，之後每筆扣款前會先提醒。',aiF('tata','','',{do:'cmd',arg:'tata:匯入訂閱'})):`<div class="card"><div class="kline"><b>${m.n}</b><span>${m.u}・${m.b}</span></div><p>${m.s}${due7().length?'：'+due7().map(s=>`${esc(s.name)} ${s.in} 天後 ${nt(s.amt)}`).join('、'):''}</p></div>`}</section>
  <section class="sec">${sh('peng','生活',S.bound?FRESH.peng:'還沒綁定朋朋',moreB('看全部','tab','life'))}${ov.length?`<div class="rows">${ov.map(r=>routRow(r,1)).join('')}${tb.length?`<div class="rowi"><button class="rowb" data-act="lifesub" data-id="sup">${bm('peng')}<span class="tx"><b>${tb.length} 樣要買</b><small>${tb.map(u=>esc(u.name)).join('、')}</small></span><span class="rt"><span class="chev" aria-hidden="true">›</span></span></button></div>`:''}</div>`:emptyBox('還沒有例行事項','加第一項，例如澆花、剪頭髮，之後點一下就歸零。',B('新增第一項例行','add',null,'pri'))}</section>
- <section class="sec">${sh('','最近做完','',moreB('看全部','page','events'))}${evtList(2)}</section>
+ <section class="sec">${sh('','最近有紀錄','',moreB('看全部','page','events'))}${evtList(2)}</section>
  </div></div>`}
 
 /* ---------- 版面 2：四個房間 ---------- */
@@ -198,7 +198,7 @@ function homeL2(){const d=decs(),f=d[0],l=late().length;let band;
  return `<div class="zh" data-z="today" style="background:none;padding:14px 2px 0;color:var(--ink)"><p class="lbl">11 月 22 日　週日</p><h1 style="margin-top:4px">午安，老大</h1></div>${band}${todayStrip()}
  <div class="btns" style="margin-top:8px"><button class="btn${l?' warn':' ghost'} wide" data-act="sheet" data-id="beats" style="justify-content:space-between"><span>${l?`▲ <b>${l} 支</b>程式沒報到`:'● 程式都正常報到'}</span><span>看燈號 ›</span></button></div>
  <div class="wall stg">${rooms}</div>
- <div class="cols"><section class="sec">${sh('','正在跑',jobs().length+' 件')}${jobList()}</section><section class="sec">${sh('','最近做完','',moreB('看全部','page','events'))}${evtList(2)}</section></div>`}
+ <div class="cols"><section class="sec">${sh('','正在跑',jobs().length+' 件')}${jobList()}</section><section class="sec">${sh('','最近有紀錄','',moreB('看全部','page','events'))}${evtList(2)}</section></div>`}
 
 /* ---------- 版面 3：一條河 ---------- */
 function riverItems(){const a=[];
@@ -311,7 +311,7 @@ function sheetHTML(){const [t,id]=S.sheet.split(':');const head=(title)=>`<div c
 function pageHTML(){const [t,id,sub]=S.page.split(':');const back=S.layout===3&&t==='zone'?'回河':'返回';
  let h=`<div class="page-in"><div class="phead">${B('‹ '+back,'back',null,'ghost',' id="pBack"')}</div>`;
  if(t==='zone')h+=S.st==='loading'?skeleton():S.st==='error'?errorBox(id):zonePage(id);
- else if(t==='events')h+=`<h1 class="pt">最近做完</h1><div style="margin-top:14px">${evtList(99)}</div>`;
+ else if(t==='events')h+=`<h1 class="pt">最近有紀錄</h1><div style="margin-top:14px">${evtList(99)}</div>`;
  else if(t==='deleted'){const a=DB.deleted;h+=`<h1 class="pt">最近刪掉的</h1><p class="note">刪掉的機會留 72 小時，之後才真的收走。</p>${a.length?`<div class="rows" style="margin-top:14px">${a.map(o=>`<div class="rowi"><div class="rowb"><span class="tx"><b>${esc(o.title)}</b><small>${esc(o.amt)}・剛剛刪掉</small></span><span class="rt">${B('救回來','restore',o.id)}</span></div></div>`).join('')}</div>`:emptyBox('沒有刪掉的機會','在機會卡片按「刪掉」，72 小時內都能在這裡救回來。',B('回機會清單','back',null,'pri'))}`}
  else if(t==='oppfull'){const o=DB.opp.find(x=>x.id===id);h+=`<div class="meta" style="margin-top:8px">${chip(o.due,o.days<=4)}<span class="lbl">${BASK[o.b]}・${esc(o.org)}</span></div><h1 class="pt">${esc(o.title)}</h1><dl class="kv"><div><dt>金額</dt><dd>${esc(o.amt)}</dd></div><div><dt>時間</dt><dd>${esc(o.due)}</dd></div></dl><p class="h4">集集整理的完整公告（示意）</p><ul class="ul">${o.facts.concat(o.warn).map(f=>`<li>${esc(f)}</li>`).join('')}</ul><p class="h4">紀錄</p><ul class="tl"><li>今天 8:00　集集：找到，放進${BASK[o.b]}</li><li>今天 8:02　集集：讀完公告，AI 自查完成，等你決定</li></ul><div class="btns">${B('打開官方公告 ↗','ext',o.id)}</div>${aifs([aiF('jiji','opp:'+o.id,o.took?'建好了':'')])}`}
  return h+`</div>`}
@@ -1072,14 +1072,14 @@ homeL2=function(){const d=decs(),f=d[0],l=late().length;let band;
  return `<div class="zh" data-z="today" style="background:none;padding:14px 2px 0;color:var(--ink)"><p class="lbl">11 月 22 日　週日</p><h1 style="margin-top:4px">午安，老大</h1></div>${band}${todayStrip()}
  <div class="wall stg">${rooms}</div>
  <div class="btns" style="margin-top:12px"><button class="btn${l?' warn':' ghost'} wide" data-act="sheet" data-id="beats" style="justify-content:space-between"><span>${l?`▲ <b>${l} 支</b>程式沒報到`:'● 程式都正常報到'}</span><span aria-hidden="true">›</span></button></div>
- <div class="cols"><section class="sec">${sh('','正在跑',jobs().length+' 件')}${jobList()}</section><section class="sec">${sh('','最近做完','',moreB('看全部','page','events'))}${evtList(2)}</section></div>`};
+ <div class="cols"><section class="sec">${sh('','正在跑',jobs().length+' 件')}${jobList()}</section><section class="sec">${sh('','最近有紀錄','',moreB('看全部','page','events'))}${evtList(2)}</section></div>`};
 
 /* 房間最上面那張房間色大卡：大大的反黑臉，超出邊緣被裁掉；點臉＝戳它 */
 zoneHead=function(z,sum){const b=ZONE[z].b,bot=BOTS[b];
  const st=b==='peng'&&!S.bound?'還沒綁定':FRESH[b];
  return `<div class="zh zhx" data-z="${z}"><div class="zht"><h1>${ZONE[z].n}</h1><p class="zown">${bot.name}的房間・${st}</p><p class="sum">${sum}</p></div>${bigF(b,z)}</div>`};
 
-/* ---------- 拍板、正在跑、最近做完 ---------- */
+/* ---------- 拍板、正在跑、最近有紀錄 ---------- */
 decActs=function(d){
  if(d.kind==='talk')return `<p class="note">這件要你本人處理；開啟外部頁面不會代你送出。</p><div class="btns">${LWEB(d.link)?B('開啟外部頁面','ext',d.id,'pri'):''}${mb('記錄我已完成','pick',d.id,' data-k="_done"')}</div>`;
  const rec=d.opts.find(o=>o.rec)||d.opts[0],rest=d.opts.filter(o=>o!==rec);
@@ -1093,7 +1093,7 @@ decCard=function(d){return `<article class="card cardx" data-card="${esc(d.id)}"
 ACT.decopen=id=>{S.more[id]=true;ACT.sheet('dec:'+id)};
 jobList=function(){const j=jobs();if(!j.length)return `<div class="card"><p>現在沒有在跑的工作。</p></div>`;
  return `<div class="rows">`+j.map(x=>`<div class="rowi"><div class="rowb">${aiF(x.bot,'job:'+x.id)}<span class="tx"><b>${esc(x.title)}</b><small>${esc(x.who)}・${esc(x.ago)}</small></span><span class="rt">${chip(x.st,x.wait)}</span></div></div>`).join('')+`</div>`};
-// v37：最近做完只留一句話（老大 2026-11-22：「最近做完那些文字也太亂」），全文在「看全部」頁點開
+// v37：最近有紀錄只留一句話（老大 2026-11-22：「最近有紀錄那些文字也太亂」），全文在「看全部」頁點開
 const evtShort=t=>{let a=String(t||'').split('｜').map(x=>x.trim()).filter(Boolean);if(a.length>1&&/^[^：]{0,30}（[^）]*）$/.test(a[0]))a=a.slice(1);
  let s=(a[0]||'').replace(/^(狀態|結果)：/,'');const m=s.search(/[；。]/);if(m>8)s=s.slice(0,m);return s.length>48?s.slice(0,46)+'…':s};
 evtList=function(n){const e=evts().slice(0,n);if(!e.length)return `<div class="card"><p>還沒有做完的紀錄。</p></div>`;const full=n>=99;
@@ -1921,7 +1921,7 @@ function mapDec(d){let opts=d.options.map(o=>({k:o.key,label:o.label,note:o.note
  const kind=d.kind==='talk'?'talk':opts.length?'choice':'pending';
  return {id:d.id,ask:d.ask||'',proj:d.project||'大器',q:d.question,detail:d.detail,kind,by:d.askedBy||'大器',origin:d.origin||'大器',ago:LAGO(d.createdAt),link:LWEB(d.link),opts}}
 const JST={queued:['排隊中',0],running:['進行中',0],waiting_mac:['等 Mac 開機',1],waiting_you:['等你',1],failed:['失敗',1],done:['做完',0]};
-function mapJob(j){const s=JST[j.status]||['進行中',0];return {id:j.id,bot:LBOT(j.agent),who:j.agent||'大器',title:j.title||j.project||'工作',st:s[0],wait:!!s[1],ago:LAGO(j.updatedAt)}}
+function mapJob(j){const s=Object.hasOwn(JST,j.status)?JST[j.status]:['狀態待確認',1];return {id:j.id,bot:LBOT(j.agent),who:j.agent||'大器',title:j.title||j.project||'工作',st:s[0],wait:!!s[1],ago:LAGO(j.updatedAt)}}
 function mapEvt(e){return {at:LAGO(e.at),who:e.actor||'系統',bot:LBOT(e.actor),text:(e.project?e.project+'：':'')+e.summary}}
 // v199（msg 1206）：燈號每一列點開看白話說明：它是做什麼的、現在狀態代表什麼、異常時要做什麼
 const BEAT_HELP={
@@ -2529,7 +2529,7 @@ const brief=(a,b)=>[a,b].filter(Boolean).join('・');
 {const _s=decSlide;decSlide=function(d,n){const r=_s(d,n);r.html=r.html.replace(/<h2 class="dq"([^>]*)>[\s\S]*?<\/h2>/,`<h2 class="dq"$1>${esc(d.ask)}</h2>`);return r}}
 decCard=function(d){return `<article class="card cardx" data-card="${esc(d.id)}">${mineB('dec:'+d.id,'這件拍板')}<div class="meta">${aiF('daqi','dec:'+d.id)}${chip(d.proj)}<span class="lbl">${esc(d.ago)}</span></div><h3>${cgo(esc(d.ask),'decopen',d.id)}</h3>${decActs(d)}${aifs([dinB('dec:'+d.id)])}</article>`};
 decRow=function(d){return `<div class="rowi" data-card="${esc(d.id)}"><button class="rowb" data-act="decopen" data-id="${esc(d.id)}">${bm('daqi','thinking')}<span class="tx"><b>${esc(d.ask)}</b><small>${esc(brief(d.proj,d.ago))}</small></span><span class="rt"><span class="chev" aria-hidden="true">›</span></span></button></div>`};
-// 正在跑、最近做完：一句話，點開看全文
+// 正在跑、最近有紀錄：一句話，點開看全文
 jobList=function(){const j=jobs();if(!j.length)return `<div class="card"><p>現在沒有在跑的工作。</p></div>`;
  return `<div class="rows">`+j.map(x=>`<div class="rowi" data-card="${esc(x.id)}"><div class="rowb">${aiF(x.bot,'job:'+x.id)}<button class="tx" data-act="sheet" data-id="hjob:${esc(x.id)}" style="min-height:44px;text-align:left"><b>${esc(jobCardTitle(x.raw||x))}</b><small>${esc(brief(x.raw&&x.raw.project,x.ago))}</small></button><span class="rt">${chip(x.st,x.wait)}</span></div></div>`).join('')+`</div>`};
 evtList=function(n){const e=evts().slice(0,n);if(!e.length)return `<div class="card"><p>還沒有做完的紀錄。</p></div>`;
@@ -2659,16 +2659,16 @@ ACT.pkill=id=>{const p=DB.proj.find(q=>q.id===id);if(!p)return;let v=null;try{v=
  closeThen(async()=>{try{await LV.api.act(id,'purge',{confirm:v.trim()});toast('徹底刪除了');reload()}catch(e){toast('沒有刪：'+LERR(e))}})};
 WRITE.push('hshelf','hsave','csave','tdel','pkill');
 
-// 最近刪掉的：待辦也列進來；封存與刪掉的（拍板、正在跑、最近做完）
+// 最近刪掉的：待辦也列進來；封存與刪掉的（拍板、正在跑、最近有紀錄）
 {const _ad=applyData;applyData=function(){_ad();DB.deleted=DB.deleted.concat(LV.items.filter(c=>c.basket==='todo'&&(c.status==='dropped'||c.status==='expired')&&!DB.deleted.some(d=>d.id===c.id)).map(c=>({id:c.id,title:c.title,amt:'待辦'})))}}
 {const _p=pageHTML;pageHTML=function(){if(S.page!=='shelf'){const h=_p();if(S.page==='events')return h.replace(/<\/div>$/,`<div class="btns" style="margin-top:20px">${mb('封存與刪掉的 ›','page','shelf')}</div></div>`);return h}
  if(LV.shelf===undefined&&LV.api&&!LV.shelfLoading){LV.shelfLoading=1;loadShelf().then(()=>{LV.shelfLoading=0;render('keep')})}
- const a=LV.shelf||[];let h=`<div class="page-in"><div class="phead">${B('‹ 返回','back',null,'ghost',' id="pBack"')}</div><h1 class="pt">封存與刪掉的</h1><p class="note">拍板、正在跑、最近做完收起來的都在這裡。刪掉的留 72 小時，之後才真的收走。</p>`;
+ const a=LV.shelf||[];let h=`<div class="page-in"><div class="phead">${B('‹ 返回','back',null,'ghost',' id="pBack"')}</div><h1 class="pt">封存與刪掉的</h1><p class="note">拍板、正在跑、最近有紀錄收起來的都在這裡。刪掉的留 72 小時，之後才真的收走。</p>`;
  if(LV.shelfNo===1)return h+emptyBox('資料庫還沒更新','封存與刪除要等資料庫更新後才能用。')+'</div>';
  const KN={decision:'拍板',job:'正在跑',event:'做完'};
  return h+(a.length?`<div class="rows" style="margin-top:14px">${a.map(s=>{const r=s.row,txt=r.ask||askCut(r.question||r.title||r.summary);return `<div class="rowi"><button class="rowb" data-act="sheet" data-id="shelfv:${s.kind}:${esc(r.id)}"><span class="tx"><b>${esc(txt)}</b><small>${KN[s.kind]}・${s.gone?'刪掉了':'封存'}・${esc(tstr(Date.parse(s.t)))}</small></span><span class="rt"><span class="chev" aria-hidden="true">›</span></span></button></div>`}).join('')}</div>`:emptyBox('這裡是空的','在卡片點開按「封存」或「刪掉」，就會收到這裡。'))+'</div>'}}
 {const _pg=ACT.page;ACT.page=function(id){const r=_pg.apply(this,arguments);if(id==='shelf')loadShelf().then(()=>render('keep'));return r}}
-{const _h=homeL2;homeL2=function(){return _h().replace(/(<section class="sec">[^]*?最近做完[^]*?)(<\/section><\/div>)$/,`$1<div class="mrow">${mb('封存與刪掉的 ›','page','shelf')}</div>$2`)}}
+{const _h=homeL2;homeL2=function(){return _h().replace(/(<section class="sec">[^]*?最近有紀錄[^]*?)(<\/section><\/div>)$/,`$1<div class="mrow">${mb('封存與刪掉的 ›','page','shelf')}</div>$2`)}}
 
 /* ---------- v48（2026-11-22）：付款鈕＝授權單、行事曆近即時 ----------
    老大原話：「付款後端當然要接啊！通常按下去是授權讓朋朋或塔塔去付款啦所以他們要知道」
@@ -4166,7 +4166,7 @@ const cardManage=xs=>xs&&xs.length?`<details class="pc-more card-manage"><summar
 function cardLinks(source,skip){const direct=[...new Set((String(source||'').match(HTTPS_RE)||[]).map(u=>u.replace(/[.,;]+$/,'')).filter(u=>u!==skip))];
  return direct.slice(0,5).map(u=>{let host;try{host=new URL(u).hostname.replace(/^www\./,'')}catch(e){return ''}return `<a class="btn pc-b" href="${esc(u)}" target="_blank" rel="noopener noreferrer">開啟 ${esc(host)}</a>`}).filter(Boolean)}
 // 兩個進度入口和詳情共用卡面一句；舊卡用既有 askJob 整理。
-const jobCardLabel=r=>cardText(askJob({raw:r,who:r.agent||r.who,title:r.title||r.project||'工作'}))||'這件工作';
+const jobCardLabel=r=>!Object.hasOwn(JST,r.status)?(cardText(r.title||r.project)||'這件工作'):cardText(askJob({raw:r,who:r.agent||r.who,title:r.title||r.project||'工作'}))||'這件工作';
 const jobCardTitle=r=>TT(jobCardLabel(r)).h;
 const eventCardTitle=r=>cardText(r.ask||askCut(r.summary,40))||'這筆工作紀錄';
 const oppCardTitle=o=>cardText(o.ask||o.title)||o.title;
@@ -4177,7 +4177,7 @@ function pcView(o){return shHead(esc(o.title||o.kick))+`<div class="pc card-cont
  +(o.secs||[]).join('')+(o.more?`<details class="pc-more"><summary>來源與欄位</summary>${o.more}</details>`:'')
  +cardManage(o.edit)+'</div>'}
 const PCK={waiting_you:'要你做',running:'AI 在做',queued:'排隊中',waiting_mac:'等 Mac',failed:'卡住了',done:'做完了'};
-function pcJob(r,d){const id=String(r.id),st=r.status||'running',s=JST[st]||['進行中',0],p=ydParse(r),bot=LBOT(r.agent),bz=YD.busy?' disabled':'';
+function pcJob(r,d){const id=String(r.id),st=r.status||'unknown',s=Object.hasOwn(JST,st)?JST[st]:['狀態待確認',1],p=ydParse(r),bot=LBOT(r.agent),bz=YD.busy?' disabled':'';
  const face=jobCardTitle(r),Q=`「${face}」`;
  let now,sub='',acts=[],extra='',secs=[];
  if(st==='waiting_you'){const act=TT(ydFace(r)).d;now=p.prog||act||'等你完成這一步';sub=p.prog&&act?act:'';
@@ -4188,19 +4188,20 @@ function pcJob(r,d){const id=String(r.id),st=r.status||'running',s=JST[st]||['�
   secs.push(pcSec('怎麼做',p.steps.filter(line=>!/^\s*本機檔[：:]/.test(line)).join('\n'),true))}
  else{if(st==='failed'){now='卡住了，選一個處理方式';acts=[B(bm('daqi')+'交給大器重跑','ydhand','daqi|'+id,'pri pc-main'),B('問怎麼了','pcsay',`${bot}|${Q}卡在哪？要我做什麼？`),B('我自己來','pcsay',`daqi|${Q}我自己處理，你先停。`),B('▣ 收起來','hshelf','job|'+id+'|archive')]}
   else if(st==='waiting_mac'){now='等 Mac 開機，開了會自動接著跑';acts=[B('請大器看 Mac','pcsay',`daqi|${Q}一直在等 Mac，幫我看 Mac 有沒有醒著。`,'pri pc-main'),B('開對話問進度','pcsay',`${bot}|${Q}現在做到哪？`),B('開對話談改期','pcsay',`daqi|${Q}改到＿＿再做。`)]}
-  else if(st==='done'){now='做完了'+(r.resultPath?'，成果在下面':'');acts=[r.resultPath?(/^https:\/\//.test(r.resultPath)?`<a class="btn pri pc-main" href="${esc(r.resultPath)}" target="_blank" rel="noopener noreferrer">↗ 打開成果</a>`:B('📁 複製成果位置','pccopy',r.resultPath,'pri pc-main')):'',B('開對話問這件','pcsay',`${bot}|關於${Q}：`),B('開對話交代下一步','pcsay',`daqi|${Q}做完了，下一步請：`),B('▣ 收起來','hshelf','job|'+id+'|archive')].filter(Boolean)}
+  else if(st==='done'){now='做完了'+(r.resultPath?'，成果在下面':'');acts=[r.resultPath?(/^https:\/\//.test(r.resultPath)?`<a class="btn pri pc-main" href="${esc(r.resultPath)}" target="_blank" rel="noopener noreferrer">↗ 打開成果</a>`:B('📁 複製成果位置','pccopy',r.resultPath,'pri pc-main')):'',B('開對話問這件','pcsay',`${bot}|關於${Q}：`),B('開對話交代下一步','pcsay',`daqi|關於${Q}，下一步請：`),B('▣ 收起來','hshelf','job|'+id+'|archive')].filter(Boolean)}
+  else if(!Object.hasOwn(JST,st)){now='狀態待確認，來源沒有可辨認的進度';acts=[B('開對話問進度','pcsay',`${bot}|${Q}目前是哪個狀態？`,'pri pc-main')]}
   else{now='不用你動，'+(r.agent||'大器')+'在做';acts=[B('開對話問進度','pcsay',`${bot}|${Q}現在做到哪？`,'pri pc-main'),B('補一句','pcsay',`${bot}|關於${Q}，補充：`)]}
   sub='';secs.push(pcSec('目前進度',[p.prog].concat(p.steps).filter(Boolean).join('\n')))}
  if(d)secs.unshift(pcSec('你拍板的問題',d.question));
  let own='';try{const jj=jobs().find(q=>q.id===id)||{raw:r,title:r.title},o=jobOwner(jj);if(o)own=`<div class="mrow">${mb('屬於〈'+esc(o.name)+'〉 ›',o.k==='proj'?'page':'sheet',o.k==='proj'?'proj:'+o.id:'cview:todo:'+o.id)}</div>`}catch(e){}
  const original=cardText(r.title);
  const more=(original&&original!==face?pcSec('工作原文',original):'')+kvs([['誰',r.agent],['機器',r.machine],['案子',r.project],['更新',tstr(r.updatedAt)]])+(r.resultPath?`<p class="pc-path">${esc(r.resultPath)}</p>`:'')+own;
- return pcView({title:d?(cardText(d.ask||d.question)||face):face,kick:(d?'拍板後續・':'')+(PCK[st]||'工作'),now,sub,urg:s[1],chips:[d&&d.answerLabel?['你選：'+d.answerLabel]:null,[r.agent?'負責：'+r.agent:''],[r.project],[LAGO(r.updatedAt)]],acts,extra,
+ return pcView({title:d?(cardText(d.ask||d.question)||face):face,kick:(d?'拍板後續・':'')+(Object.hasOwn(PCK,st)?PCK[st]:'狀態待確認'),now,sub,urg:s[1],chips:[d&&d.answerLabel?['你選：'+d.answerLabel]:null,[r.agent?'負責：'+r.agent:''],[r.project],[LAGO(r.updatedAt)]],acts,extra,
   tools:cardLinks(r.note,st==='waiting_you'?(ydPlan(r).href||r.resultPath):r.resultPath),secs,more,edit:[mb('✎ 改這張','sheet','hedit:job:'+id),mb('▣ 封存','hshelf','job|'+id+'|archive'),mb('🗑 刪掉','hshelf','job|'+id+'|delete')]})}
 function pcEvt(r){const id=String(r.id),face=eventCardTitle(r),bot=LBOT(r.actor),Q=`「${face}」`,pth=r.path||'';
- return pcView({title:face,kick:'已完成・工作紀錄',chips:[[r.actor?'完成：'+r.actor:''],[r.project],[tstr(r.at)]],
+ return pcView({title:face,kick:'工作紀錄',chips:[[r.actor?'記錄：'+r.actor:''],[r.project],[tstr(r.at)]],
   acts:[pth?(/^https:\/\//.test(pth)?`<a class="btn pri pc-main" href="${esc(pth)}" target="_blank" rel="noopener noreferrer">↗ 打開成果</a>`:B('📁 複製檔案位置','pccopy',pth,'pri pc-main')):'',B('開對話問這件','pcsay',`${bot}|關於${Q}：`),B('開對話交代下一步','pcsay',`daqi|${Q}做完了，下一步請：`)].filter(Boolean),
-  tools:cardLinks(r.summary,pth),secs:[cardText(r.summary)!==face?pcSec('完成內容',r.summary):''],more:pth?`<p class="pc-path">${esc(pth)}</p>`:'',
+  tools:cardLinks(r.summary,pth),secs:[cardText(r.summary)!==face?pcSec('紀錄內容',r.summary):''],more:pth?`<p class="pc-path">${esc(pth)}</p>`:'',
   edit:[mb('✎ 改這張','sheet','hedit:event:'+id),mb('▣ 封存','hshelf','event|'+id+'|archive'),mb('🗑 刪掉','hshelf','event|'+id+'|delete')]})}
 {const _s=sheetHTML;sheetHTML=function(){const a=(S.sheet||'').split(':'),t=a[0],id=a.slice(1).join(':');
  if(t==='hjob'||t==='youdo'){const r=hubRow('job',id)||((DB.jobs.find(x=>String(x.id)===id)||{}).raw);if(r)return pcJob(r)}
@@ -6511,7 +6512,7 @@ ACT.paskgo=id=>{try{const did=Object.keys(PD).find(k=>PD[k]===id)||((DB.dec||[])
 /* v222（msg 1088②）：步驟展開後，直接點步驟名稱就進編修（只改這一步）；收合時點名稱照舊是展開 */
 document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.target.closest('.pstfold > b');if(!b)return;const f=b.closest('.pstfold');if(!f||f.getAttribute('aria-expanded')!=='true')return;
  const m=/^pst:(.+):(\d+)$/.exec(f.dataset.id||'');if(!m||typeof ACT.pst!=='function')return;e.preventDefault();e.stopPropagation();ACT.pst(m[1]+'|'+m[2]+'|edit')},true);
-/* v222（C 組）：首頁「最近做完」不顯示本機路徑（老大手機點不開） */
+/* v222（C 組）：首頁「最近有紀錄」不顯示本機路徑（老大手機點不開） */
 {const _m=mapEvt;mapEvt=function(r){const x=_m(r);try{if(x.text)x.text=cleanTxt(x.text);if(x.ask&&typeof x.ask==='string')x.ask=cleanTxt(x.ask)}catch(e){}return x}}
 /* v222（msg 1492）：一張決定卡裡有好幾件（細節寫「1. …：建議X（另一選項：Y）」），每件各給兩顆鈕直接點，不用打字；預設全選建議，按「照我選的送出」 */
 const DPK={};
@@ -6678,7 +6679,7 @@ window.__ZL_SPEC_V1=1;
 repaint();
 }
 
-/* ---------- v255 d10（皮皮第五輪 12/01 05:25：去重時間是數字直接用、案名要一樣、容許縮到 15 秒）／v254 d10（皮皮第四輪 12/01 05:05：前端補的做完先跟事件去重；抽屜沒案名只寫回到要你做）／v253 d10（皮皮第三輪 12/01 04:40：晚點再看不先改本機狀態、卡留原位，抽屜從 AK 列剛按的那件；沒案名做完補進最近做完；段尾目的地跟之後在一致；之後在改短）／v252 d10（皮皮第二輪 12/01 04:10：晚點再看 10 秒內抽屜就有那件、之後在帶回來時間、沒案名的做完跳最近做完）／v251 d10（2026-11-30 22:44 皮皮依手冊 v1.1 第 124、132～139、191～194、345～366 行定案；23:46 驗收第一輪退件後改；draft） ----------
+/* ---------- v255 d10（皮皮第五輪 12/01 05:25：去重時間是數字直接用、案名要一樣、容許縮到 15 秒）／v254 d10（皮皮第四輪 12/01 05:05：前端補的做完先跟事件去重；抽屜沒案名只寫回到要你做）／v253 d10（皮皮第三輪 12/01 04:40：晚點再看不先改本機狀態、卡留原位，抽屜從 AK 列剛按的那件；沒案名做完補進最近有紀錄；段尾目的地跟之後在一致；之後在改短）／v252 d10（皮皮第二輪 12/01 04:10：晚點再看 10 秒內抽屜就有那件、之後在帶回來時間、沒案名的做完跳最近有紀錄）／v251 d10（2026-11-30 22:44 皮皮依手冊 v1.1 第 124、132～139、191～194、345～366 行定案；23:46 驗收第一輪退件後改；draft） ----------
    按鈕要對題：要你做＝入口主鈕＋我做好了／晚點再看／交派（沒有入口的卡不開回覆列）；同意題（kind=agree，沒有就看「只有一個做法」）＝好／退回／交派；選擇題照 d02。
    案子、機會、帳單、生活不放回覆列（next_ux.js 那段關掉）。全部送 hub_ask_reply。
    按下去立刻兩行：「已回：〔按鈕字〕　復原 10」＋「之後在：案子 › 〔案名〕　去看 ›」（沒有案名＝任務 › 正在跑；晚點再看＝要你做底下的晚點再看）。
@@ -6712,7 +6713,7 @@ repaint();
   const t=new Date(n);t.setDate(n.getDate()+1);return d.toDateString()===n.toDateString()?tm:d.toDateString()===t.toDateString()?'明天 '+tm:`${d.getMonth()+1}/${d.getDate()} ${tm}`};
  const akB=(label,act,id,cls,x)=>`<button type="button" class="nab ${cls||''}" data-act="${act}" data-id="${esc(id)}"${x||''}>${label}</button>`;
  const akLab=s=>s.r==='give'?`交派給${s.to}`:s.r==='back'?`退回給${s.to}`:AKW[s.r]||s.r;
- const akWhere=s=>s.r==='later'?`晚點再看${s.until?'（'+hm(s.until)+' 回來）':''}`:s.pid?`案子 › ${s.pname}`:s.r==='done'?'任務 › 最近做完':'任務 › 正在跑';   // v252：晚點再看帶回來時間；沒案名的做完跳最近做完
+ const akWhere=s=>s.r==='later'?`晚點再看${s.until?'（'+hm(s.until)+' 回來）':''}`:s.pid?`案子 › ${s.pname}`:s.r==='done'?'任務 › 最近有紀錄':'任務 › 正在跑';   // v252：晚點再看帶回來時間；沒案名的做完跳最近有紀錄
  const akCat=s=>s.r==='later'?'later':s.pid?'proj':s.r==='done'?'recent':'run';   // v253：段尾目的地跟「之後在」同一套
  const akLeft=s=>Math.max(0,Math.ceil((s.at+UNDO-Date.now())/1e3));
  const akLive=s=>s&&s.st==='sent'&&akLeft(s)>0;
@@ -6754,12 +6755,12 @@ repaint();
   if(S.sheet)back();
   if(s.r==='later')return ACT.sheet('aklater');
   if(s.pid){ACT.tab('proj');return akSeek(()=>document.querySelector(`#view [data-card="${CSS.escape(s.pid)}"]`),25)}
-  if(s.r==='done'&&s.t==='job'&&s.job)return akSec(/最近做完/,s.job.id);
-  akSec(s.r==='done'?/最近做完/:/正在跑/)}
+  if(s.r==='done'&&s.t==='job'&&s.job)return akSec(/最近有紀錄/,s.job.id);
+  akSec(s.r==='done'?/最近有紀錄/:/正在跑/)}
  function akSec(re,jid){if(S.sheet)back();ACT.tab('today');akSeek(()=>{const r=jid&&document.querySelector(`#view [data-card="akdone-${CSS.escape(jid)}"]`);if(r)return r;const h=[...document.querySelectorAll('#view .sh h2')].find(x=>re.test(x.textContent));return h&&(h.closest('section')||h.parentNode)},25)}
- ACT.akrecent=()=>{const ks=akRecentDone();akSec(/最近做完/,ks.length?AK[ks[0]].job.id:null)};   // v253：段尾跳最近做完時，閃最新那件
+ ACT.akrecent=()=>{const ks=akRecentDone();akSec(/最近有紀錄/,ks.length?AK[ks[0]].job.id:null)};   // v253：段尾跳最近有紀錄時，閃最新那件
  ACT.akrun=()=>akSec(/正在跑/);
- // v253（皮皮第三輪 2）：正式版按「我做好了」只把 hub_jobs 改成 done，不會寫 hub_events，所以「最近做完」(evtList) 本來沒有這件。
+ // v253（皮皮第三輪 2）：正式版按「我做好了」只把 hub_jobs 改成 done，不會寫 hub_events，所以「最近有紀錄」(evtList) 本來沒有這件。
  // 這裡在最前面補上 30 分鐘內在這台按過「我做好了」的任務（從 AK 讀；有案名的也列，「看全部」頁才找得到每一件）
  const akLaterLive=()=>Object.keys(AK).filter(k=>{const s=AK[k];if(!akLive(s)||s.r!=='later'||s.t!=='job'||!s.job)return false;const j=akJob(s.job.id);return !(j&&j.status==='snoozed')});
  // v255（皮皮第五輪）：去重。事件 e.raw 是 adapter normHub 正規化過的，at 已經是毫秒數字（是數字直接用，是文字才解析）。
@@ -6825,8 +6826,8 @@ repaint();
   const heldH=held.map(k=>{const s=AK[k];return `<div class="rowi akrowi aksent" data-card="${esc(s.job?s.job.id:'ak-'+k)}"><div class="rowb"><span class="tx akface"><b>${esc(s.face||'這件')}</b><small class="ydsrc"><i class="akhd">已回・</i></small></span></div>${akDone(k,s)}</div>`}).join('');
   const goneK=Object.keys(AK).filter(k=>{const s=AK[k];return s.st==='sent'&&!akLive(s)&&Date.now()-s.at<KEEP}),gone=goneK.length;
   const zz=akJobs().filter(j=>j.status==='snoozed').length+akLaterLive().length;
-  // v253（皮皮第三輪 3）：段尾目的地跟「之後在」一致：全是有案名＝案子頁、全是做完＝最近做完、有交派＝正在跑、混在一起＝看全部
-  const cats=[...new Set(goneK.map(k=>akCat(AK[k])))],cat=cats.length===1?cats[0]:'all',TL={proj:['案子頁','tab','proj'],recent:['最近做完','akrecent',''],run:['正在跑','akrun',''],later:['晚點再看','sheet','aklater'],all:['看全部','page','events']}[cat];
+  // v253（皮皮第三輪 3）：段尾目的地跟「之後在」一致：全是有案名＝案子頁、全是做完＝最近有紀錄、有交派＝正在跑、混在一起＝看全部
+  const cats=[...new Set(goneK.map(k=>akCat(AK[k])))],cat=cats.length===1?cats[0]:'all',TL={proj:['案子頁','tab','proj'],recent:['最近有紀錄','akrecent',''],run:['正在跑','akrun',''],later:['晚點再看','sheet','aklater'],all:['看全部','page','events']}[cat];
   const tail=(gone?`<button type="button" class="akline" data-act="${TL[1]}"${TL[2]?` data-id="${TL[2]}"`:''}>剛回覆 ${gone} 件 › ${TL[0]}</button>`:'')+(zz?`<button type="button" class="btn akzz" data-act="sheet" data-id="aklater">晚點再看 ${zz} 件 ›</button>`:'');
   if(!h){if(!heldH&&!tail)return '';return `<section class="sec" id="secYou">${sh('daqi','要你做','0 件')}${heldH?`<div class="rows">${heldH}</div>`:''}${tail}</section>`}
   if(heldH){const r=h.indexOf('<div class="rows">');if(r>-1)h=h.slice(0,r+18)+heldH+h.slice(r+18)}
@@ -6905,11 +6906,19 @@ function roomLead(z){if(E()||(S.st!=='ok'&&S.st!=='offline'))return [];const out
 if(window.__zl)Object.assign(window.__zl,{roomOf,roomMust});
 
 /* v259 候選｜回饋帳 12/01：首頁一個「現在到哪」，沿用原始工作與任務卡。 */
-const progressJobs=()=>jobs().filter(j=>!(j.raw&&j.raw.status==='snoozed'));
+const progressKnown=new Set(['queued','running','waiting_mac','waiting_you']);
+const progressJobs=()=>jobs().filter(j=>progressKnown.has(j.raw?.status));
+const progressReview=()=>jobs().filter(j=>!progressKnown.has(j.raw?.status)&&!['snoozed','done','reassigned'].includes(j.raw?.status));
+function progressRecentRows(){
+ const t=Date.now(),e=evts().filter(x=>Number.isFinite(x.raw?.at)&&x.raw.at>0&&x.raw.at<=t)
+  .sort((a,b)=>b.raw.at-a.raw.at).slice(0,3);
+ if(!e.length)return '<p class="note">沒有日期可核對的紀錄；仍可看全部。</p>';
+ return '<div class="rows">'+e.map(x=>`<div class="rowi"><button class="rowb" type="button" data-act="sheet" data-id="hevt:${esc(x.id)}"><span class="tx"><b>${esc(eventCardTitle(x.raw))}</b><small>${esc(brief(x.raw.project||x.who,x.at))}</small></span><span class="rt" aria-hidden="true">›</span></button></div>`).join('')+'</div>';
+}
 function progressDoor(){
  if(!['ok','offline','empty'].includes(S.st))return '';
  const j=progressJobs().length,t=E()?0:DB.todo.length;
- const hint=S.st==='offline'?'離線，只能看上次讀到的進度':j||t?'追蹤中 '+j+' 件 · 任務 '+t+' 件':'看工作、任務與最近做完';
+ const hint=S.st==='offline'?'離線，只能看上次讀到的進度':j||t?'追蹤中 '+j+' 件 · 任務 '+t+' 件':'看工作、任務與最近有紀錄';
  return `<div class="progress-door"><button type="button" data-act="sheet" data-id="progress-home"><span><b>現在到哪</b><small>${esc(hint)}</small></span><span aria-hidden="true">›</span></button></div>`;
 }
 {const h=homeL1;homeL1=function(){return progressDoor()+h.apply(this,arguments)}}
@@ -6925,12 +6934,13 @@ ACT.progressTodo=id=>{
 };
 {const h=sheetHTML;sheetHTML=function(){
  if(S.sheet!=='progress-home')return h.apply(this,arguments);
- const t=E()?[]:DB.todo,j=progressJobs();
+ const t=E()?[]:DB.todo,j=progressJobs(),review=progressReview();
  const active=j.length?'<div class="rows">'+j.map(x=>`<div class="rowi"><button type="button" class="rowb" data-act="sheet" data-id="hjob:${esc(x.id)}"><span class="tx"><b>${esc(jobCardTitle(x.raw||x))}</b><small>${esc(brief(x.raw&&x.raw.project,x.ago))}</small></span><span class="rt">${chip(x.st,x.wait)}</span></button></div>`).join('')+'</div>':'<p class="note">目前沒有追蹤中的工作。</p>';
  return shHead('現在到哪')+(S.st==='offline'?'<p class="note" role="status">離線，以下是上次讀到的進度。</p>':'')+
   `<section class="sec" aria-label="追蹤中的工作">${sh('','追蹤中的工作',j.length+' 件')}${active}</section>`+
+  (review.length?`<section class="sec" aria-label="狀態待核對">${sh('','狀態待核對',review.length+' 件')}<div class="rows">${review.map(x=>`<div class="rowi"><button type="button" class="rowb" data-act="sheet" data-id="hjob:${esc(x.id)}"><span class="tx"><b>${esc(jobCardTitle(x.raw||x))}</b><small>${esc(brief(x.st,x.ago))}</small></span><span class="rt" aria-hidden="true">›</span></button></div>`).join('')}</div></section>`:'')+
   `<section class="sec" aria-label="還沒結案的任務">${sh('','還沒結案的任務',t.length+' 件')}${t.length?'<div class="rows">'+jiaoRows('progressTodo')+'</div>':'<p class="note">目前沒有待辦或執行中的任務。</p>'}</section>`+
-  `<section class="sec" aria-label="最近做完">${sh('','最近做完','',moreB('看全部','page','events'))}${evtList(3)}</section>`;
+  `<section class="sec" aria-label="最近有紀錄">${sh('','最近有紀錄','',moreB('看全部','page','events'))}${progressRecentRows()}</section>`;
 }}
 
 
