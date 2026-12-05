@@ -61,14 +61,21 @@ def run(browser,w,mode,skin,variant='usual',base=False):
   expect(detail).to_be_visible()
   if not base and variant=='usual':
    expect(detail.locator('[data-account=codex]')).to_contain_text('待更新')
-   expect(detail.locator('.aqr').filter(has_text='Gemini 個人')).to_contain_text('5 小時：剩 100%')
+   expect(detail.locator('[data-account=agy-b] .quota-period').first).to_contain_text('剩 100%')
    expect(detail).to_contain_text('重置')
    expect(detail).not_to_contain_text('Sam')
    expect(detail.locator('[data-account=claude]')).to_contain_text('沒有資料')
    assert detail.evaluate('e=>e.scrollWidth <= e.clientWidth + 1')
+   assert p.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
+   card=detail.locator('[data-account=claude-b]')
+   short=card.locator('.quota-period').first
+   for label in ('5 小時','剩 10%','偏低','重置'):expect(short).to_contain_text(label)
+   assert short.evaluate('e=>Array.from(e.children).every(c=>c.getBoundingClientRect().right<=e.closest(".quota-card").getBoundingClientRect().right)')
+   assert card.evaluate('e=>e.clientWidth>=e.scrollWidth-1')
+   if skin==4 and mode=='light':p.screenshot(path=str(ROOT.parent/f'額度卡-{w}.png'))
   if variant=='h5only':
-   expect(detail.locator('[data-account=claude-b]')).to_contain_text('5 小時：剩 70%')
-   expect(detail.locator('[data-account=claude-b]')).to_contain_text('本週：沒有資料')
+   expect(detail.locator('[data-account=claude-b]')).to_contain_text('剩 70%')
+   expect(detail.locator('[data-account=claude-b] .quota-period').last).to_contain_text('沒有資料')
   p.locator('#sClose').click()
   p.locator('#tabs [data-id=proj]').click()
   sel=p.locator('#view [data-act=babaask]:visible').first

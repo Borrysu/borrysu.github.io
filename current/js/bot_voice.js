@@ -1258,8 +1258,14 @@ window.__bvKick = function (st, fn) {
     }).catch(function(){state='error';}).finally(function(){pending=null;draw();});
   }
   function level(m) { return !m||m.top===null?'unknown':m.top>=85?'hot':m.top>=60?'mid':m.full?'ok':'unknown'; }
-  function desc(x) {
-    return x.kind==='valid'?'剩 '+Math.round(100-x.used)+'%・'+region.format(x.end)+' 重置': x.kind==='old'?'待更新':'沒有資料';
+  function quotaWindow(label,x,unavailable) {
+    var valid=x.kind==='valid'&&!unavailable, remaining=valid?Math.round(100-x.used):null;
+    var tone=valid?(x.used>=85?'low':'valid'):'unknown';
+    var status=unavailable?'讀取失敗':valid?(x.used>=85?'偏低':''):(x.kind==='old'?'待更新':'沒有資料');
+    return '<div class="quota-period" data-tone="'+tone+'"><span class="quota-period-name">'+label+'</span>'+
+      (valid?'<strong class="quota-amount">剩 '+remaining+'%</strong>':'')+
+      (status?'<span class="quota-state">'+status+'</span>':'')+
+      (valid?'<span class="quota-reset">重置 '+region.format(x.end)+'</span>':'')+'</div>';
   }
   function options(w,d) {
     var selected=w.dataset.aqPick||'';
@@ -1307,13 +1313,16 @@ window.__bvKick = function (st, fn) {
     if(!(sheet&&Z&&Z.S&&Z.S.sheet==='beats'))return;
     var host=sheet.querySelector('.shb')||sheet;
     var list=model(Date.now()).sort((a,b)=>(b.key===MAIN)-(a.key===MAIN));
-    var msg=unavailable?'目前讀不到新資料；以下是上次讀到的資料。':state==='init'?'正在讀取額度。':!list.length?'沒有額度資料。':'分開看本週與 5 小時；依來源的已用額度換算剩餘。冷卻後的舊讀數不計。';
-    var markup='<section class="aqsheet" aria-label="AI 額度"><h3>AI 額度</h3><p class="aqnote">'+msg+'</p>' + list.map(function(r){
-      return '<div class="aqr" data-account="'+r.key+'" data-lv="'+(unavailable?'unknown':level(r))+'"><span>'+SHORT[r.key]+(r.key===MAIN?' <em>主帳號</em>':'')+'</span>'+
-        '<strong class="num">'+(r.top===null?(r.w.kind==='old'||r.h.kind==='old'?'待更新':'沒有資料'):(r.full?'最低剩 ':'已知剩 ')+Math.round(100-r.top)+'%')+'</strong>'+
-        '<small class="aqd">本週：'+desc(r.w)+'<br>5 小時：'+desc(r.h)+(r.last!==null?'<br>上次讀取：'+region.format(r.last):'')+'</small></div>';
-    }).join('')+'</section>';
-    replace(host,'.aqsheet',markup,true);
+    if(!list.some(r=>r.key===MAIN))list.unshift({key:MAIN,w:{kind:'missing'},h:{kind:'missing'},last:null});
+    var msg=state==='init'?'正在讀取':unavailable?'暫時讀不到，請稍後再開。':'';
+    var markup='<section class="aqsheet quota-cards" aria-label="AI 額度"><h3>AI 額度</h3>'+
+      (msg?'<p class="quota-fallback" role="status">'+msg+'</p>':'')+
+      (state==='init'?'':list.map(function(r){
+      return '<article class="quota-card" data-account="'+r.key+'"><h4>'+SHORT[r.key]+(r.key===MAIN?' <small>主帳號</small>':'')+'</h4>'+
+        '<div class="quota-periods">'+quotaWindow('5 小時',r.h,unavailable)+quotaWindow('本週',r.w,unavailable)+'</div>'+
+        '</article>';
+    }).join(''))+'</section>';
+    replace(host,'.aqsheet',markup);
   }
   function visible() {
     var z=window.__zl;
@@ -1321,7 +1330,7 @@ window.__bvKick = function (st, fn) {
   }
   function update(){if(!visible())return;load();draw();}
   var st=document.createElement('style');
-  st.textContent='.aqin{white-space:nowrap}.aqin[data-lv=unknown]{color:var(--ink2)}.aqrow{display:flex;flex-wrap:wrap;gap:8px;flex-basis:100%;margin:0 0 8px}.aqt2,.aqnote{flex-basis:100%;font-size:13px;color:var(--ink2);margin:0}.aqp{min-height:44px;padding:4px 10px;border:1px solid var(--line);border-radius:12px;background:var(--sf);color:var(--ink);font-size:13px}.aqp.on{background:var(--ink);color:var(--bg)}.aqsheet{margin:12px 0}.aqsheet .aqr{grid-template-columns:minmax(0,1fr) auto;row-gap:4px}.aqsheet .aqd{grid-column:1/-1;line-height:1.45}.aqsheet .num{font-size:13px;white-space:nowrap}';
+  st.textContent='.aqin{white-space:nowrap}.aqin[data-lv=unknown]{color:var(--ink2)}.aqrow{display:flex;flex-wrap:wrap;gap:8px;flex-basis:100%;margin:0 0 8px}.aqt2,.aqnote{flex-basis:100%;font-size:13px;color:var(--ink2);margin:0}.aqp{min-height:44px;padding:4px 10px;border:1px solid var(--line);border-radius:12px;background:var(--sf);color:var(--ink);font-size:13px}.aqp.on{background:var(--ink);color:var(--bg)}.aqsheet.quota-cards{margin:0 0 16px;padding:0;border:0;color:var(--ink)}.quota-cards>h3{font-size:1.125rem;margin:0 0 10px}.quota-fallback{margin:0 0 12px;font-size:.875rem;color:var(--ink)}.quota-card{margin:0 0 9px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--sf);min-width:0}.quota-card h4{font-size:1rem;font-weight:750;line-height:1.3;margin:0 0 8px;overflow-wrap:anywhere}.quota-card h4 small{font-size:.875rem;font-weight:500;color:var(--ink2);margin-inline-start:5px}.quota-period{display:flex;align-items:baseline;gap:4px 9px;flex-wrap:wrap;min-width:0;padding:7px 0;line-height:1.35;font-size:.875rem}.quota-period+.quota-period{border-top:1px solid var(--line)}.quota-period-name{font-weight:650}.quota-amount{font-size:1.125rem;line-height:1.2;font-weight:800;font-variant-numeric:tabular-nums}.quota-state{font-weight:750;border:1px solid currentColor;border-radius:6px;padding:0 5px}.quota-reset{font-size:.875rem;color:var(--ink2);white-space:normal}.quota-period[data-tone=low] .quota-state{background:var(--ink);color:var(--bg);border-color:var(--ink)}@media(min-width:900px){.quota-card{padding:11px 14px}.quota-period{padding:6px 0}}';
   (document.head||document.documentElement).appendChild(st);
   var t={p:0,n:0};
   new MutationObserver(function(){__bvKick(t,update);}).observe(document.documentElement,{childList:true,subtree:true});
