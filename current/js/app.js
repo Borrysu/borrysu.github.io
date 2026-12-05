@@ -2806,7 +2806,11 @@ const quoteRef=m=>(quoteBody(m).match(quoteHeader)||[])[1]||'';
 const quotePending=new Map();
 function quoteAsk(ctx,body){
  const ref=crypto.randomUUID();
- return botAsk('peng',`【比價單：${ref}】\n${body}\n回覆第一行請原樣帶上「【比價單：${ref}】」，只能回這張卡與這次請求。`,ctx);
+ return openChat('peng',ctx,null,()=>{
+  // A card-specific quote draft must never be moved or sent by generic chat timers.
+  S.chat.manualQuote=true;
+  say('peng',`【比價單：${ref}】\n${body}\n回覆第一行請原樣帶上「【比價單：${ref}】」，只能回這張卡與這次請求。`,ctx);
+ });
 }
 function quoteMatch(ctx,ms,now=Date.now()){
  const inWindow=m=>m&&m.ctx===ctx&&m.bot==='peng'&&m.at>now-14*864e5&&m.at<=now;
