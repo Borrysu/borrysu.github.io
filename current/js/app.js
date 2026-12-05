@@ -6995,6 +6995,32 @@ function lifeOverview(){
  return tp.innerHTML;
 }}
 ACT.lifeCapture=()=>{ACT.sub('life:todo');requestAnimationFrame(()=>{const f=$('#ltIn');if(f)f.focus();});};
+/* Shopping: one task owner, explicit actions, and the same item on return. */
+{const old=wishCard;wishCard=function(w,i,n){
+ if(!LV.life||w.load)return old.apply(this,arguments);
+ const id=esc(w.id),bought=w.st==='bought',st=!bought&&wfReply(w),ops=!!S.open['wishTools:'+w.id],disc='wishTools_'+id;
+ const chosen=w.pick!=null&&Array.isArray(w.cmp)?w.cmp[w.pick]:null;
+ const price=chosen?nt(chosen.total):w.noPrice?'還沒有價格':nt(w.price);
+ const shop=chosen?chosen.shop+'・含運':w.noPrice?'':w.shop||'';
+ const clue=bought?'已買':st?.run?'比價中':st?'有比價回覆':w.noPrice?'待比價':'';
+ const quote=!bought&&!st&&w.noPrice?`<button type="button" class="btn pri" data-act="wishfind" data-id="${id}">先比價</button>`:'';
+ const textAct=(label,bot)=>`<button type="button" class="btn ghost" data-act="wishTalk" data-id="${bot}|${id}">${label}</button>`;
+ const tools=ops?`<div class="wish-card-tools" id="${disc}"><p class="note">${bought?'已買的紀錄':'這裡只開對話，不會下單或付款。'}</p><div class="btns">${textAct('開朋朋購物對話','peng')}${bought?'':textAct('問塔塔付款資訊','tata')+(isBig(w)?textAct('問金金購買建議','kim'):'')}</div></div>`:`<div id="${disc}" hidden></div>`;
+ wfLoad();
+ return `<article class="card cardx wish-card-compact" data-card="${id}" data-act="copen" data-id="sheet|wdet:${id}">${mineB('wish:'+w.id,w.name)}
+ <div class="wtop">${wimgH(w)}<div class="wtx"><h3>${esc(w.name)}</h3><p class="amt">${esc(price)}</p>${shop?`<p class="note wish-shop">${esc(shop)}</p>`:''}</div></div>
+ <div class="wish-owner" aria-label="購物主責：朋朋">${bm('peng',st?.run?'thinking':'','sm')}<span>朋朋</span>${clue?`<b>${clue}</b>`:''}</div>
+ <div class="wish-card-ctas">${quote}<button type="button" class="btn ${quote?'ghost':'pri'}" data-act="wishDetail" data-id="${id}">看商品詳情</button><button type="button" class="btn ghost" data-act="wishTools" data-id="${id}" aria-expanded="${ops}" aria-controls="${disc}">購物對話</button></div>
+ ${tools}</article>`;
+}}
+{const old=lifeShop;lifeShop=function(s){const h=old.apply(this,arguments);return s==='wish'?h.replace('class="stack stg"','class="stack stg wish-card-grid"'):h;}}
+let wishDetailReturn='';
+ACT.wishDetail=id=>{if(!W(id))return;wishDetailReturn=id;ACT.sheet('wdet:'+id);};
+ACT.wishTools=id=>{if(!W(id))return;const k='wishTools:'+id;S.open[k]=!S.open[k];render('keep');document.querySelector(`[data-act="wishTools"][data-id="${CSS.escape(id)}"]`)?.focus({preventScroll:true});};
+ACT.wishTalk=(value,el)=>{const [b,id]=String(value||'').split('|');if(!['peng','tata','kim'].includes(b)||!W(id))return;openChat(b,'wish:'+id,el);};
+addEventListener('popstate',()=>{if(!wishDetailReturn||S.sheet||S.chat||S.page||S.tab!=='life'||S.sub.life!=='wish')return;
+ const id=wishDetailReturn;wishDetailReturn='';requestAnimationFrame(()=>document.querySelector(`[data-act="wishDetail"][data-id="${CSS.escape(id)}"]`)?.focus({preventScroll:true}));
+});
 {const _oc=openChat;openChat=function(b,ctx,el,auto){return _oc(b==='mon'?'peng':b,ctx,el,auto)}}
 {const _sa=say;say=function(b,text,ctx){return _sa(b==='mon'?'peng':b,text,ctx)}}
 })();

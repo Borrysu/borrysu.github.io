@@ -2241,3 +2241,15 @@ body.fselmode .ckbox .ck.want:not(.done):not(.fpick) .ckbx{border-radius:7px!imp
  .life-overview-hero .mzdots{margin-top:0}
  .life-queue{margin-top:14px}
 }
+
+/* Shopping cards present one owner; actions have visible labels. */
+.wish-card-grid.stack{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+@media(min-width:1120px){.wish-card-grid.stack{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
+.wish-card-compact{min-width:0}
+.wish-card-compact .wtx{min-width:0}.wish-card-compact .wtx h3,.wish-card-compact .wish-shop{overflow-wrap:anywhere}
+.wish-card-compact .amt{color:var(--ink);margin:5px 0 0}.wish-card-compact .wish-shop{margin:3px 0}
+.wish-owner{display:flex;align-items:center;gap:7px;margin:12px 0 8px;min-width:0;font-size:14px;color:var(--ink2)}
+.wish-owner b{border:1px solid var(--line);border-radius:6px;padding:0 6px;color:var(--ink);font-size:13px}
+.wish-card-ctas,.wish-card-tools .btns{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.wish-card-ctas button,.wish-card-tools button{min-height:44px;white-space:normal;overflow-wrap:anywhere}
+.wish-card-tools{margin-top:10px;padding-top:9px;border-top:1px solid var(--line)}.wish-card-tools[hidden]{display:none}
