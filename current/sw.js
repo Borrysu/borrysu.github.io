@@ -11,3 +11,29 @@ self.addEventListener('fetch', e => {
   e.respondWith(fetch(r, { cache: 'no-cache' }).then(res => { if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(key, copy)); } return res; })   // no-cache：每次向伺服器確認新版
     .catch(() => caches.match(key, { ignoreSearch: true }).then(m => m || (r.mode === 'navigate' ? caches.match('index.html') : Response.error()))));
 });
+
+// Browser handoff is best effort: a same-scope URL, never an arbitrary redirect.
+// Existing notification subscriptions are not created or changed by this worker.
+function cardDestination(data) {
+  if (!data || data.kind !== 'current-card' || typeof data.item !== 'string') return null;
+  if (!/^(?:(?:dec|opp|proj|todo|hjob|ltodo|rout):)?[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/.test(data.item)) return null;
+  const target = new URL('./', self.registration.scope);
+  target.searchParams.set('item', data.item);
+  return target;
+}
+self.addEventListener('push', e => {
+  let data;
+  try { data = e.data?.json(); } catch (_) { return; }
+  if (!cardDestination(data)) return;
+  e.waitUntil(self.registration.showNotification('逐流有一張卡', {
+    body: '點一下看原卡', data: {kind: 'current-card', item: data.item},
+  }));
+});
+self.addEventListener('notificationclick', e => {
+  const target = cardDestination(e.notification.data);
+  if (!target) return;
+  e.notification.close();
+  // An SPA can still carry the old address while showing another card.
+  // Request the exact URL rather than focusing a possibly unrelated card or draft.
+  if (self.clients.openWindow) e.waitUntil(self.clients.openWindow(target.href));
+});
