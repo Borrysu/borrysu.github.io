@@ -3952,7 +3952,7 @@ function updText(name, bal, asof, isCard) { return '[面板請塔塔更新帳戶
 /* ---------- v34.7 手機外殼高度＋除錯讀數 ----------
  不讀螢幕尺寸（不用 screen 物件）。A 模式只在「主畫面模式、100lvh 比視窗多出的高度剛好等於上方安全區」時改用 100lvh 量測值；其他模式照 CSS。
  長按標題 3 秒開關除錯浮層，可切 B／C／D（v34.8 起預設 C，存 localStorage kk_hmode2）。 */
-var KK_VER = 'kk-v37.11', KK_SHELL = '.app', KK_TITLE = '.hd-t h1';
+var KK_VER = 'kk-v37.12', KK_SHELL = '.app', KK_TITLE = '.hd-t h1';
 function kkStandalone() { try { return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches; } catch (e) { return false; } }
 function kkProbe() {
   var d = document.createElement('div');
@@ -5279,6 +5279,7 @@ details.kk-more[open]>summary .kk-dots{background:var(--ink2);color:var(--surfac
   var WAITL = [], BANKX = false;
   var ASK_RE = /待老大確認|待你確認|若其實是|用途|商店名稱(空白|暫無|只顯示)|實際商家未顯示|商家待/;
   function aLab(n) { if (!n) return ''; var f = window.kkAcctLabel; try { return f ? f(n) : n; } catch (e) { return n; } }
+  function sLab(a) { var n = String((a && a.name) || ''), x = String((a && a.suffix) || ''); return x && n.indexOf(x) < 0 ? n + ' ' + x : n; }
   function cardsOf(a) { var c = a && a.card_suffixes; if (!Array.isArray(c)) return []; return c.map(function (x) { return x && typeof x === 'object' ? (x.suffix || x.last4 || '') : String(x); }).filter(Boolean); }
   function cardDigits(txt) { var m = /(?:卡末|卡號末四碼|末四碼|金融卡|簽帳金融卡|信用卡|御璽卡|卡)\s*[:：]?\s*(\d{4})(?!\d)/.exec(txt || ''); return m ? m[1] : ''; }
   function cardOwner(d, accts) { /* 卡號只從資料庫 card_suffixes／suffix 對帳戶，前端不寫死 */
@@ -5299,8 +5300,9 @@ details.kk-more[open]>summary .kk-dots{background:var(--ink2);color:var(--surfac
     if (co && p.account_name && co.name !== p.account_name && p.type !== 'transfer') flag = '卡號 ' + d + ' 屬於「' + aLab(co.name) + '」，這筆卻記在「' + aLab(p.account_name) + '」，帳戶對嗎？';
     var bucket = (q || flag) ? 'owner' : (p.evidence_type === '網銀' ? 'bank' : 'wait'), cat = p.category && p.category !== '未分類' ? p.category : '';
     var acct = p.type === 'transfer' ? aLab(p.account_name) + ' → ' + aLab(p.to_account_name) : aLab(p.account_name) + (d && !flag && co && co.name === p.account_name ? '' : '');
+    var byName = function (n) { return (accts || []).filter(function (a) { return a.name === n; })[0] || { name: n || '未指定帳戶' }; }, own = byName(p.account_name), toA = byName(p.to_account_name);
     var rows = [['帳戶', acct || '未指定']], bamt = p.bank_amount != null && p.bank_amount !== '' ? Number(p.bank_amount) : null;
-    if (d && co && co.name === p.account_name) rows[0][1] += '（卡號 ' + d + '）';
+    if (d && co && co.name === p.account_name && rows[0][1].indexOf(d) < 0) rows[0][1] += '（卡號 ' + d + '）';
     if (bamt != null && !isNaN(bamt)) { var df = Math.round((amt - bamt) * 100) / 100; rows.push(['網銀', 'NT$' + Math.round(bamt).toLocaleString('en-US') + (p.bank_checked_at ? '　' + md(p.bank_checked_at) + ' 查' : '')]); rows.push(['帳上', 'NT$' + Math.round(amt).toLocaleString('en-US')]); rows.push(['差', df === 0 ? '0，金額相符' : 'NT$' + Math.abs(df).toLocaleString('en-US') + (df > 0 ? '（帳上多）' : '（帳上少）')]); }
     else rows.push(['網銀', p.evidence_type === '網銀' ? (p.evidence_at ? md(p.evidence_at) + ' 對過' : '對過') : '未對網銀']);
     rows.push(['來源', (p.evidence_type || '通知') + (p.evidence_at ? '　' + md(p.evidence_at) : '')]);
@@ -5308,8 +5310,11 @@ details.kk-more[open]>summary .kk-dots{background:var(--ink2);color:var(--surfac
     return { key: k, kind: 'pend', bucket: bucket, rid: p.id, acct: p.account_name, chip: typeChip(p.type, p.account_name, p.to_account_name), to: p.to_account_name, title: nm + ' ' + amtTxt(p.type, amt),
       shortT: nm + ' ' + amtTxt(p.type, amt) + '・' + (p.account_name || ''), ask: q, flag: flag, rows: rows, detail: md(p.occurred_at) + (cat ? '・分類 ' + cat : ''),
       src: '來源：交易 #' + p.id + (p.evidence_type ? '（' + p.evidence_type + '）' : ''),
-      lab: { ok: flag ? '對，帳戶就是這個' : cat ? '對，是' + cat : '對', no: '這筆不是我的，作廢', ed: flag ? '改帳戶…' : cat ? '改成別的分類…' : '我自己改' },
-      impact: '對：這筆算進本期' + (cat || '帳') + ' ' + amtTxt(p.type, amt) + '。改：只改你選的那項，其他不動。作廢：從所有合計拿掉，可以復原。' };
+      fixTo: flag ? co.name : '',
+      lab: flag ? { ok: '改成 ' + sLab(co) + '（' + (co.kind === 'credit_card' ? '信用卡 ' : '金融卡 ') + d + '）扣款', no: '沒錯，維持 ' + sLab(own), ed: '這筆不是我的，作廢' }
+        : { ok: p.type === 'transfer' ? '對，從 ' + sLab(own) + ' 轉到 ' + sLab(toA) : '對，記在 ' + sLab(own), no: '這筆不是我的，作廢', ed: cat ? '改成別的分類…' : '我自己改' },
+      impact: flag ? '改成：帳戶換成 ' + sLab(co) + '（舊值有留紀錄），並算進正式數字。維持：帳戶不動，直接算進正式數字。作廢：從所有合計拿掉，可以復原。'
+        : '對：這筆算進本期' + (cat || '帳') + ' ' + amtTxt(p.type, amt) + '。改：只改你選的那項，其他不動。作廢：從所有合計拿掉，可以復原。' };
   }
   function items() {
     var o = C('o'); if (!o || C('per') !== 0) return [];
@@ -5406,18 +5411,20 @@ details.kk-more[open]>summary .kk-dots{background:var(--ink2);color:var(--surfac
       '<p class="kkcf-r"><span>已回：<b>' + esc(an.label) + '</b></span>' + (an.undo ? '<button type="button" class="kkcf-tl" data-cfa="undo"' + (an.undoBusy ? ' disabled' : '') + '>' + (an.undoBusy ? '復原中…' : an.undoError ? '再試復原' : '復原') + '</button>' : '') + '</p>' +
       (an.undoError ? '<p class="kkcf-err" role="alert">未確認復原，請再試一次。</p>' : '') +
       '<p class="kkcf-goto"><span>之後在：<b>' + esc(an.w.t) + '</b></span><button type="button" class="kkcf-tl" data-cfa="goto">去看 ›</button></p></div>'; }
-  function labs(it) { if (it.lab) return it.lab; return { ok: it.kind === 'diff' ? '要對帳' : it.kind === 'unb' ? '請塔塔補' : it.kind === 'cats' ? '都對' : it.kind === 'oldno' ? '作廢' : '對', no: it.kind === 'diff' ? '不用' : it.kind === 'unb' ? '不用補' : it.kind === 'oldno' ? '不用' : '不對', ed: it.kind === 'cats' ? '一筆一筆看' : '我自己改' }; }
+  function labs(it) { if (it.lab) return it.lab; var k = it.kind;
+    return k === 'diff' ? { ok: '請塔塔去對帳', no: '先不用對帳', ed: '我自己改' } : k === 'unb' ? { ok: '請塔塔補記', no: '先不用補記', ed: '我自己改' }
+      : k === 'cats' ? { ok: '這些分類都照塔塔的記', no: '有不對的，一筆一筆看', ed: '' } : k === 'oldno' ? { ok: '作廢這筆', no: '留著，不作廢', ed: '我自己改' }
+      : { ok: '照塔塔寫的記', no: '請塔塔重看這段', ed: '我自己改' }; }
   function itemHtml(it) {
     var b = BUSY[it.key];
-    if (it.lab) { /* 1205-101：自訂動作句 */ } var ok = it.kind === 'diff' ? '要對帳' : it.kind === 'unb' ? '請塔塔補' : it.kind === 'cats' ? '都對' : it.kind === 'oldno' ? '作廢' : '對', no = it.kind === 'diff' ? '不用' : it.kind === 'unb' ? '不用補' : it.kind === 'oldno' ? '不用' : '不對', ed = it.kind === 'cats' ? '一筆一筆看' : '我自己改';
+    var LB = labs(it), ok = LB.ok, no = LB.no, ed = LB.ed;
     var impact = it.impact ? esc(it.impact) : it.kind === 'pend' ? '「不對」會作廢這筆，並從合計移除。' :
       it.kind === 'diff' ? '「要對帳」會請塔塔去查，不會立刻改餘額。' :
       it.kind === 'oldno' ? '「作廢」會從合計移除這筆。' : '';
-    if (it.lab) { ok = it.lab.ok; no = it.lab.no; ed = it.lab.ed; }
     var hit = FOCUS && (it.kind === 'pend' || it.kind === 'oldno') && (FOCUS === 'all' || FOCUS === 'acct:' + it.acct);
     var st = b ? '<span class="kkst kkst-busy">送出中</span>' : ERR[it.key] ? '<span class="kkst kkst-bad">沒送出</span>' : '<span class="kkst">待你</span>';
     return '<div class="kkcf-i' + (hit ? ' hit' : '') + (b ? ' busy' : '') + '" data-cfk="' + esc(it.key) + '"><div class="kkcf-hd">' + st + '<span class="kkcf-who">塔塔</span></div><div class="kkcf-t"><span>' + (it.chip || '') + esc(it.title) + '</span>' + (/^(pend|oldno|tnote)$/.test(it.kind) ? '<button type="button" class="kkcf-go" data-cfa="detail">看詳情 ›</button>' : '') + '</div>' + (it.flag ? '<p class="kkcf-flag" role="alert">' + esc(it.flag) + '</p>' : '') + (it.ask ? '<p class="kkcf-ask">要問你：' + esc(it.ask) + '</p>' : '') + (it.rows ? '<dl class="kkcf-rows">' + it.rows.map(function (r) { return '<dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd>'; }).join('') + '</dl>' : '') + (it.detail ? '<div class="kkcf-d">' + esc(it.detail) + '</div>' : '') + '<div class="kkcf-src">' + esc(it.src) + '</div>' +
-      (impact ? '<p class="kkcf-impact">' + impact + '</p>' : '') + (ERR[it.key] ? '<p class="kkcf-err" role="alert">' + (ERR[it.key] === 'void' ? '未確認作廢，這筆先留著。可再試一次。' : '沒送出，再按一次') + '</p>' : '') + '<div class="kkcf-a' + (it.lab ? ' kkcf-av' : '') + '"><button type="button" class="ok' + (b === 'ok' ? ' on' : '') + '" data-cfa="ok"' + (b ? ' disabled' : '') + '>' + ok + '</button><button type="button"' + (b === 'no' ? ' class="on"' : '') + ' data-cfa="no"' + (b ? ' disabled' : '') + '>' + no + '</button><button type="button" data-cfa="edit"' + (b ? ' disabled' : '') + '>' + ed + '</button></div></div>';
+      (impact ? '<p class="kkcf-impact">' + impact + '</p>' : '') + (ERR[it.key] ? '<p class="kkcf-err" role="alert">' + (ERR[it.key] === 'void' ? '未確認作廢，這筆先留著。可再試一次。' : '沒送出，再按一次') + '</p>' : '') + '<div class="kkcf-a kkcf-av' + (it.fixTo ? ' kkcf-fix' : '') + '"><button type="button" class="ok' + (b === 'ok' ? ' on' : '') + '" data-cfa="ok"' + (b ? ' disabled' : '') + '>' + ok + '</button><button type="button"' + (b === 'no' ? ' class="on"' : '') + ' data-cfa="no"' + (b ? ' disabled' : '') + '>' + no + '</button>' + (ed ? '<button type="button" data-cfa="edit"' + (b ? ' disabled' : '') + '>' + ed + '</button>' : '') + '</div></div>';
   }
   function waitHtml() { if (!WAITL.length) return '';
     return '<details class="kkcf-wait"><summary>塔塔處理中：' + WAITL.length + ' 筆等網銀對帳</summary><ul>' + WAITL.map(function (x) { return '<li><b>' + esc(x.title) + '</b><span>' + esc(x.rows[0][1]) + '　' + esc(x.rows[x.rows.length - 1][1]) + '</span></li>'; }).join('') + '</ul><p>帳戶和金額要等網銀對過才算數，這是塔塔的工作，不用你確認。</p></details>'; }
@@ -5593,11 +5600,16 @@ details.kk-more[open]>summary .kk-dots{background:var(--ink2);color:var(--surfac
     if (a === 'detail') { if (/^(pend|oldno|tnote)$/.test(it.kind)) openDetail(it); return; }
     if (a === 'edit' && it.kind === 'cats') { CATX = true; OPEN = true; paint(); return; }
     if (a === 'edit' && it.kind === 'bankbatch') { paint(); return; }
+    if (it.fixTo && a === 'edit') a = 'void'; /* 1205-101 卡號防呆卡：第三鈕＝作廢 */
     if (a === 'edit') { if (it.kind === 'pend' || it.kind === 'tnote' || it.kind === 'oldno') C('editTx', [it.rid]); else C('editAcct', [it.rid]); return; }
     BUSY[key] = a; delete ERR[key]; paint();
     try {
-      if (a === 'ok') {
-        if (it.kind === 'pend') { await rpc('kk_tx_confirm', { p_ids: [it.rid] }); ansSet(it, LB.ok); await hook('ok', it); C('reload'); }
+      if (a === 'void' || (it.fixTo && a === 'no')) {
+        if (a === 'void') { okv = await voidIt(it, true); if (okv) ansSet(it, LB.ed, function () { return unvoid(it.rid); }); }
+        else { await rpc('kk_tx_confirm', { p_ids: [it.rid] }); ansSet(it, LB.no); await hook('ok', it); C('reload'); }
+      } else if (a === 'ok') {
+        if (it.fixTo) { await rpc('update_transaction', { p_id: it.rid, p_account_name: it.fixTo }); await rpc('kk_tx_confirm', { p_ids: [it.rid] }); ansSet(it, LB.ok); await hook('ok', it); C('reload'); }
+        else if (it.kind === 'pend') { await rpc('kk_tx_confirm', { p_ids: [it.rid] }); ansSet(it, LB.ok); await hook('ok', it); C('reload'); }
         else if (it.kind === 'bankbatch') { await rpc('kk_tx_confirm', { p_ids: it.ids }); ansSet(it, LB.ok); await hook('ok', it); C('reload'); }
         else if (it.kind === 'oldno') { okv = await voidIt(it, true); if (okv) ansSet(it, LB.ok, function () { return unvoid(it.rid); }); }
         else if (it.kind === 'diff') { await tata('［面板：塔塔要你確認］老大要對帳：' + it.text + '。請查網銀後更新實查餘額，處理完回報。'); mark(key, 'tata'); ansSet(it, LB.ok); }
