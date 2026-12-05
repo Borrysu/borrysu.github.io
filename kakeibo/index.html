@@ -2684,6 +2684,19 @@ const val=id=>{const e=$('#'+id);return e?e.value.trim():''};
 const chk=id=>{const e=$('#'+id);return !!(e&&e.checked)};
 const ferr=(id,m)=>{const e=$('#'+id);if(e)e.textContent=m||'';return !m};
 const acctNames=()=>{const L=S.accts.filter(a=>!a.arch&&!a.rec);if(S.asort==='custom'&&S.aorder)L.sort((x,y)=>S.aorder.indexOf(x.id)-S.aorder.indexOf(y.id));return L.map(a=>a.n)};
+/* 1205-101：帳戶標示「名稱 末四碼（類型）」，分存款帳戶／信用卡／其他三組。末四碼只讀資料庫 suffix，沒有就不寫 */
+const ACCT_TYPE={cash:'現金',bank:'銀行存款',debit:'金融卡',credit_card:'信用卡',e_money:'電子錢包',investment:'投資帳戶',stock:'證券戶',loan_in:'借入',loan_out:'借出',other:'其他'};
+const acctObj=n=>S.accts.find(a=>a.n===n)||{};
+const acctSfx=n=>{const a=acctObj(n);return a.raw&&a.raw.suffix?String(a.raw.suffix):''};
+/* card_suffixes（資料庫新欄，字串陣列或 {suffix,..} 陣列）：讀不到就不顯示卡號 */
+const acctCards=n=>{const a=acctObj(n),c=a.raw&&a.raw.card_suffixes;if(!Array.isArray(c))return[];return c.map(x=>x&&typeof x==='object'?(x.suffix||x.last4||''):String(x)).filter(Boolean)};
+const acctTypeTxt=n=>{const a=acctObj(n),cs=acctCards(n);if(a.k==='cash')return '';return a.k==='credit_card'?'信用卡':(cs.length&&a.k!=='stock'?'金融卡 '+cs.join('、'):(ACCT_TYPE[a.k]||'其他'))};
+const acctSub=n=>(acctSfx(n)?acctSfx(n)+' ':'')+(acctTypeTxt(n)?'（'+acctTypeTxt(n)+'）':'');
+const acctLabel=n=>n+(acctSub(n)?' '+acctSub(n):'');
+const acctGroupOf=n=>{const k=acctObj(n).k;return k==='credit_card'?'信用卡':['cash','bank','debit','e_money'].includes(k)?'存款帳戶':'其他'};
+const acctGroups=ns=>['存款帳戶','信用卡','其他'].map(g=>[g,ns.filter(n=>acctGroupOf(n)===g)]).filter(x=>x[1].length);
+const FSG=(id,label,names,v)=>'<div class="field"><label for="'+id+'">'+label+'</label><select id="'+id+'">'+acctGroups(names).map(g=>'<optgroup label="'+g[0]+'">'+g[1].map(n=>'<option value="'+esc(n)+'"'+(n===v?' selected':'')+'>'+esc(acctLabel(n))+'</option>').join('')+'</optgroup>').join('')+'</select></div>';
+const accChips=(names,act,cur,w,lid)=>acctGroups(names).map((g,gi)=>'<span class="flab" style="margin-top:6px">'+g[0]+'</span><div class="hs" role="group" aria-label="'+g[0]+'" tabindex="0">'+g[1].map(n=>'<button class="acc" style="width:'+w+'px" data-act="'+act+'" data-c="'+esc(n)+'" aria-pressed="'+(cur===n)+'"><b>'+esc(n)+'</b><small>'+esc(acctSub(n))+'</small></button>').join('')+'</div>').join('');
 
 /* 計算機：算式字串只含 0-9 . + - * /，先乘除後加減，結果取到小數 2 位 */
 const OPS='+-*/';
@@ -2765,9 +2778,9 @@ Object.assign(SH,{
   if(!S.ed||S.ed.id!==id)S.ed={id:id,c:t.c,ac:t.ac,learn:true,a:String(Math.abs(t.a)),d:toISO(t.d),m:t.m,note:t.note||'',fee:t.fee||'',stream:t.stream||'',to:t.to||'',pend:!!t.pending};const e=S.ed,inc=t.a>0,tr=!!t.transfer;
   return{t:'改這筆：'+t.m,h:'<div class="frow">'+FI('edAmt','金額',{v:e.a,im:'decimal'})+FI('edDate','日期',{v:e.d,type:'date',min:'2026-09-10',mx:todayISO()})+'</div>'
    +(inc||tr?'':'<span class="flab" id="lcat">分類</span><div class="cgrid" role="group" aria-labelledby="lcat">'+CATS.map(c=>'<button class="cbtn" data-act="edC" data-c="'+c.k+'" aria-pressed="'+(e.c===c.k)+'"><b aria-hidden="true">'+c.g+'</b>'+c.k.slice(0,2)+'</button>').join('')+'</div>')
-   +'<span class="flab" id="lacc">帳戶</span><div class="hs" role="group" aria-labelledby="lacc" tabindex="0">'+acctNames().map(p=>'<button class="acc" style="width:120px" data-act="edA" data-c="'+esc(p)+'" aria-pressed="'+(e.ac===p)+'"><b>'+esc(p)+'</b><small>'+KN((S.accts.find(a=>a.n===p)||{}).k)[1]+'</small></button>').join('')+'</div>'
+   +'<span class="flab" id="lacc">帳戶</span>'+accChips(acctNames(),'edA',e.ac,132,'lacc')
    +(inc&&!tr?'<span class="flab" id="lstr">收入來源</span><div class="chips" role="group" aria-labelledby="lstr">'+STREAMS.map(k=>'<button class="chip" data-act="edS" data-c="'+k+'" aria-pressed="'+(e.stream===k)+'">'+k+'</button>').join('')+'</div>':'')
-   +(t.to?FS('edTo','轉入帳戶',acctNames().map(n=>[n,n]),e.to):'')
+   +(t.to?FSG('edTo','轉入帳戶',acctNames(),e.to):'')
    +(S.added.some(x=>x.id===id)?CK('edPend',t.a<0&&!tr?'待扣款（錢還沒扣）':'待入帳（錢還沒到）',e.pend):'')
    +FI('edM','店家',{v:e.m,max:40})+FI('edNote','塔塔備註',{v:e.note,max:120,ph:'選填'})+FI('edFee','手續費',{v:e.fee,im:'decimal',ph:'選填'})
    +(inc||tr?'':CK('edLearn','以後「'+esc(t.m)+'」都記成這一類',e.learn))+'<p class="ferr" id="edErr" role="alert"></p>'+B('edSave',inc||tr?'存好這筆':'存成「'+e.c+'」',{cls:'pri wide',id:id,dis:e.c==='未分類'})+(e.c==='未分類'&&!inc?'<p class="hint">先選一個分類</p>':'')}},
@@ -2778,11 +2791,11 @@ Object.assign(SH,{
    +(bill?(x.ro?'<p class="sub">這是過去的一期，只能看，不能標已繳。</p>':''):'')
    +'<div class="acts">'+(bill?(x.ro?'':x.paid?(S.paid.has(x.id)?B('unpaid','改回還沒繳',{id:x.id}):''):(x.auto?B('sheet','自動扣款設定',{k:'pay',id:x.id}):B('sheet',x.tata?'塔塔處理中':'去繳費',{cls:'pri',k:'pay',id:x.id})))
      :(x.paid||x.co?'':B('sheet',x.tata?'塔塔處理中':'去付款',{cls:x.rel<=3?'pri':'',k:'pay',id:x.id}))+B('subAsk','請塔塔退訂',{id:x.id,c:'cancel'})+B('subAsk','請塔塔續訂',{id:x.id,c:'renew'})+B('subAsk','請塔塔改方案',{id:x.id,c:'plan'})+B('subAsk','我自己處理了',{id:x.id,c:'self'})+'</div><details class="kk-more"><summary>⋯ 自己改</summary><div class="acts">'+B('sheet','改卡',{k:'subCard',id:x.id})+B('sheet','其他欄位',{k:'subOther',id:x.id})+(x.cancel?B('uncancel','不取消了',{id:x.id}):'')+B('subArch','封存',{id:x.id})+'</div></details><div class="acts">')+(bill?B('askFx','問塔塔這筆',{id:x.id}):'')+'</div>'+thSlot('fx:'+x.id,1)}},
- subCard(d,id){const x=d.subs.find(y=>y.id===id),ns=acctNames();return{t:'改卡：'+x.name,h:'<p class="sub">「'+esc(x.name)+'」目前從「'+esc(x.ac)+'」扣款。</p>'+FS('sfAcct','扣款帳戶',ns.map(n=>[n,n]),x.ac)+B('subCardSave','存檔',{cls:'pri wide',id:id})}},
+ subCard(d,id){const x=d.subs.find(y=>y.id===id),ns=acctNames();return{t:'改卡：'+x.name,h:'<p class="sub">「'+esc(x.name)+'」目前從「'+esc(x.ac)+'」扣款。</p>'+FSG('sfAcct','扣款帳戶',ns,x.ac)+B('subCardSave','存檔',{cls:'pri wide',id:id})}},
  subPlan(d,id){const x=d.subs.find(y=>y.id===id);return{t:'換方案：'+x.name,h:'<p class="sub">只改要換的欄位，其他資料原封不動。</p>'+FI('sfName','名稱',{v:x.name,max:60})+'<div class="frow">'+FI('sfAmt','金額（台幣）',{v:x.amt,im:'numeric'})+FS('sfCyc','週期',[['月','月繳'],['年','年繳']],x.cyc)+'</div>'+(x.cyc==='年'?FI('sfRenew','續訂日',{type:'date',v:toISO(x.due)}):FI('sfDay','每月扣款日',{v:String(+x.due.slice(3)),im:'numeric',ph:'1 到 31'}))+'<p class="ferr" id="sfErr" role="alert"></p>'+B('subPlanSave','存檔',{cls:'pri wide',id:id})}},
  subOther(d,id){const x=d.subs.find(y=>y.id===id);return{t:'其他欄位：'+x.name,h:FI('sfVia','經由',{v:x.via||'',ph:'例如 App Store',max:30})+FI('sfMatch','比對名稱',{v:x.match||'',ph:'用「、」分隔'})+FI('sfFx','原幣金額',{v:x.fx||'',ph:'例如 US$20.00'})+FI('sfNote','備註',{v:x.note||'',ph:'選填',max:200})+CK('sfCo','公司付（不算進我的預算）',x.co)+B('subOtherSave','存檔',{cls:'pri wide',id:id})}},
  subCancel(d,id){const x=d.subs.find(y=>y.id===id);return{t:'退訂：'+x.name,h:'<p class="sub">把「'+esc(x.name)+'」標成要取消，並通知塔塔。取消期限可以不填，不填就用下次扣款日 '+x.due+'。</p>'+FI('sfBy','取消期限',{type:'date',v:toISO(x.due),min:todayISO()})+B('subCancelSave','標成要取消',{cls:'pri wide',id:id})}},
- subAdd(){const ns=acctNames();return{t:'新增訂閱',h:'<p class="sub">名稱不能和現有的訂閱重複。</p>'+FI('sfName','名稱',{ph:'必填',max:60})+'<div class="frow">'+FI('sfAmt','台幣金額',{im:'numeric',ph:'必填，整數'})+FS('sfCyc','週期',[['月','月繳'],['年','年繳']],'月')+'</div><div class="frow">'+FI('sfDay','每月扣款日',{im:'numeric',ph:'1 到 31'})+FS('sfAcct','扣款帳戶',ns.map(n=>[n,n]),'主力卡')+'</div>'+FI('sfVia','經由',{ph:'選填，例如 App Store',max:30})+CK('sfCo','公司付（不算進我的預算）',false)+'<p class="ferr" id="sfErr" role="alert"></p>'+B('subAddSave','新增這個訂閱',{cls:'pri wide'})}},
+ subAdd(){const ns=acctNames();return{t:'新增訂閱',h:'<p class="sub">名稱不能和現有的訂閱重複。</p>'+FI('sfName','名稱',{ph:'必填',max:60})+'<div class="frow">'+FI('sfAmt','台幣金額',{im:'numeric',ph:'必填，整數'})+FS('sfCyc','週期',[['月','月繳'],['年','年繳']],'月')+'</div><div class="frow">'+FI('sfDay','每月扣款日',{im:'numeric',ph:'1 到 31'})+FSG('sfAcct','扣款帳戶',ns,'主力卡')+'</div>'+FI('sfVia','經由',{ph:'選填，例如 App Store',max:30})+CK('sfCo','公司付（不算進我的預算）',false)+'<p class="ferr" id="sfErr" role="alert"></p>'+B('subAddSave','新增這個訂閱',{cls:'pri wide'})}},
  report(d){return{t:'塔塔的回報',h:thRepList()+'<h3 class="h3" style="margin-top:10px">本期摘要</h3>'+facts([['本期支出',fmt(d.spent)],['預算還剩',fmt(Math.max(d.left,0))],['收入',fmt(d.income)],['補記',d.inbox.length+' 筆待確認'],['未分類',d.un.n+' 筆'],['下一筆要繳',d.nb?d.nb.name+' '+fmt(d.nb.amt)+'，'+rel(d.nb.rel):'沒有']])
    +(d.inbox.length?'<details class="kk-more"><summary>補記明細 '+d.inbox.length+' 筆</summary>'+facts(d.inbox.map(t=>[t.d+' '+esc(t.m),fmt(t.a)+' '+catName(t)+'（待確認）']))+'</details>':'')
    +B('sheet','去確認這 '+d.inbox.length+' 筆',{cls:'pri wide',k:'review',dis:!d.inbox.length})}},
@@ -2820,7 +2833,7 @@ Object.assign(SH,{
  stattrend(d){return{t:'近 6 期收支',h:trendTable(trendData(d))}},
  allfixed(d){const xs=fixedItems(d);return{t:'全部帳單與訂閱',h:subSum(d)+'<div class="list">'+xs.map(fxRow).join('')+'</div>'+B('sheet','新增訂閱',{cls:'wide',k:'subAdd'})}},
  add(){if(!S.add)S.add={type:'expense',ex:'',c:'其他',ac:defAcct(),to:(acctNames().find(n=>n!==defAcct())||''),date:'今天',again:false,pend:false,m:'',note:'',fee:'',cur:'',oamt:'',cp:'',more:false,dup:null,dupOk:false};const a=S.add,ns=acctNames(),r=calcEval(a.ex),ok=!r.empty&&!r.err,two=a.type==='transfer'||a.type==='reimb';
-  const accRow=(lab,act,cur,id)=>'<span class="flab" id="'+id+'">'+lab+' · 往右滑還有</span><div class="hs" role="group" aria-labelledby="'+id+'" tabindex="0">'+ns.map(p=>'<button class="acc" style="width:112px" data-act="'+act+'" data-c="'+esc(p)+'" aria-pressed="'+(cur===p)+'"><b>'+esc(p)+'</b></button>').join('')+'</div>';
+  const accRow=(lab,act,cur,id)=>'<span class="flab" id="'+id+'">'+lab+'</span>'+accChips(ns,act,cur,132,id);
   return{t:'記一筆',tall:true,calc:true,h:'<div class="ad-top" id="adTop"><div class="seg s4" role="group" aria-label="類型">'+ADT.map(x=>'<button data-act="adT" data-c="'+x[0]+'" aria-pressed="'+(a.type===x[0])+'">'+x[1]+'</button>').join('')+'</div>'
    +(a.type==='expense'?'<span class="flab" id="adl1">分類</span><div class="cgrid" role="group" aria-labelledby="adl1">'+CATS.map(c=>'<button class="cbtn" data-act="adC" data-c="'+c.k+'" aria-pressed="'+(a.c===c.k)+'"><b aria-hidden="true">'+c.g+'</b>'+c.k.slice(0,2)+'</button>').join('')+'</div>'
      :a.type==='income'?'<span class="flab" id="adl1">收入來源</span><div class="chips" role="group" aria-labelledby="adl1">'+STREAMS.map(k=>'<button class="chip" data-act="adC" data-c="'+k+'" aria-pressed="'+(a.c===k)+'">'+k+'</button>').join('')+'</div>'
@@ -2874,7 +2887,7 @@ Object.assign(SH,{
    :bill?'<p>以後每月 '+day+' 號自動從「'+esc(acn)+'」扣，不用再按。</p><div class="acts">'+B('payAuto','設成自動扣款',{id:id,c:'1'})+'</div>'
    :'<p>每'+(x.cyc==='年'?'年':'月 '+day+' 號')+'自動從「'+esc(acn)+'」扣'+(x.rel<0?'，這次沒扣到。':'，不用動。')+'</p>';
   return{t:(bill?'去繳費：':'訂閱付款：')+x.name,h:head
-   +'<span class="flab" id="lpayAc">從哪裡扣</span><div class="chips" role="group" aria-labelledby="lpayAc">'+ns.map(n=>'<button class="chip" data-act="payAc" data-c="'+esc(n)+'" aria-pressed="'+(n===acn)+'">'+esc(n)+'</button>').join('')+'</div>'+balLine
+   +'<span class="flab" id="lpayAc">從哪裡扣</span>'+accChips(ns,'payAc',acn,132,'lpayAc')+balLine
    +'<span class="flab" id="lpayCh">繳費管道</span><div class="seg" role="group" aria-labelledby="lpayCh">'+CH.map(k=>'<button data-act="payCh" data-c="'+k[0]+'" aria-pressed="'+(c===k[0])+'">'+k[1]+'</button>').join('')+'</div><div class="paych" id="payPanel">'+panel+'</div>'
    +(p.cf?'<div class="cfm" id="payCfm" role="group" aria-label="確認提醒我付"><p><span>請塔塔提醒你付「'+esc(x.name)+'」<b class="num">NT$'+fmt(x.amt)+'</b>，回你繳費管道與期限。</span></p><p class="sub">塔塔不會代付。</p><div class="acts">'+B('payCf','先不要',{id:id,c:'0'})+B('payCf','送出提醒',{cls:'pri',id:id,c:'1'})+'</div></div>'
      :B('payTata','提醒我付',{cls:'pri wide',id:id})+'')
