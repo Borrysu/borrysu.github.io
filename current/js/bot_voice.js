@@ -1071,8 +1071,14 @@ window.__bvKick = function (st, fn) {
     window.__zlPendGo = b.onclick = async function () {
       var Z = window.__zl, L = Z && Z.LV; if (!L || !L.api || !L.api.say || !pend) return;
       var t = document.getElementById('cText'), said = t ? t.value.trim() : '';
-      var AQN = { 'claude': 'Claude 好咖（claude）', 'claude-b': 'Claude 個人（claude B）', 'codex': 'Codex 好咖', 'codex-p': 'Codex 個人（codex B）', 'agy-b': 'AGY 個人（agy B）' };
-      if (window.__aqPick && AQN[window.__aqPick]) said = (said ? said + '\n' : '') + '（老大指定這件用 ' + AQN[window.__aqPick] + ' 跑，Claude 個人額度快滿）';
+      var AQN = { 'claude': 'Claude 好咖（claude）', 'claude-b': 'Claude 個人（claude B）', 'codex': 'Codex 好咖', 'codex-p': 'Codex 個人（codex B）', 'agy-b': 'Gemini 個人（agy B）' };
+      var chosen=w.dataset.aqPick||'';
+      if(chosen&&(!AQN[chosen]||!window.__aqValidate||!window.__aqValidate(w,chosen))){
+        delete w.dataset.aqPick;
+        w.querySelectorAll('[data-aq]').forEach(function(x){x.classList.remove('on');x.setAttribute('aria-pressed','false');});
+        toast('剛選的帳號額度已變動。這次沒送出，請再確認。');return;
+      }
+      if (chosen) said = (said ? said + '\n' : '') + '（老大指定這件用 ' + AQN[chosen] + ' 跑，Claude 個人額度快滿）';
       if (pend.who === '霸霸') {   // 2026-11-25 v125：霸霸就在霸霸自己的對話裡派，不再經大器
         b.disabled = true; var P2 = pend, c2 = (L.items || []).find(function (q) { return q.id === P2.id; }) || {}, nm = String(c2.title || P2.title || '這件').slice(0, 100), item2 = c2.id ? P2.id : null;
         var intent = /規劃/.test(P2.label || '') ? '規劃步驟' : (P2.k === 'proj' ? '推進這個案子' : '轉派');
@@ -1204,84 +1210,132 @@ window.__bvKick = function (st, fn) {
    Sam 指定才用，不列入建議。退回：刪掉這一段。 */
 (function () {
   if (typeof document === 'undefined') return;
-  var cache = null, at = 0, busy = false;
-  function get() {
-    var Z = window.__zl; if (!Z || !Z.LV || !Z.LV.api || !Z.LV.api.aiQuota) return Promise.resolve(null);
-    if (cache && Date.now() - at < 600000) return Promise.resolve(cache);
-    if (busy) return Promise.resolve(cache); busy = true;
-    return Z.LV.api.aiQuota().then(function (d) { cache = Array.isArray(d) ? d : []; at = Date.now(); busy = false; return cache; }).catch(function () { busy = false; return cache; });
+  // 既有來源是「已用」；沒有讀值時間或該視窗已重置，不當成真 0%。
+  var rows = [], updated = -Infinity, attempt = -Infinity, pending = null, state = 'init';
+  var TTL = 600000, AGE = 90 * 60000, RETRY = 60000;
+  var MAIN = 'claude-b';
+  var SHORT = { 'claude': 'Claude（帳號待核）', 'claude-b': 'Claude 個人', 'codex': 'Codex（工作區待核）', 'codex-p': 'Codex（帳號待核）', 'agy-b': 'Gemini 個人' };
+  var VERIFIED_ALT = new Set(['agy-b']);
+  var region = new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  function known(k) { return Object.prototype.hasOwnProperty.call(SHORT,k); }
+  function value(v) {
+    if (typeof v !== 'number' && (typeof v !== 'string' || !/^\d+(\.\d+)?$/.test(v.trim()))) return null;
+    var n=Number(v);
+    return Number.isFinite(n)&&n>=0&&n<=100?n:null;
   }
-  var SHORT = { 'claude': 'Claude 好咖', 'claude-b': 'Claude 個人', 'codex': 'Codex 好咖', 'codex-p': 'Codex 個人', 'agy-b': 'AGY 個人' };
-  // 2026-11-25 逐流 msg 787 老大：「這邊顯示做額度的內容，我也不能點選它，我是要怎麼改 另外額度的部分我就再不用在這邊顯示，除非現在當下我們的本體帳號額度真的快滿了才再給我其他的選項。 額度你安排到某個地方小小的顯示就好。」
-  // → 派工處只在本體（Claude 好咖）≥85% 才出現，給可點的「改用 X」；平常只在頂端時間旁一個小點（點了看各帳號）。退回：刪掉 MAIN 判斷與 #aqDot 那段。
-  var MAIN = 'claude-b';   // 2026-11-25 msg 826 老大：「我們額度的部分是預設使用，我們自己個人帳戶的cloude」
-  // v147 msg 924 老大：「額度跟我看到的不符合」→ 視窗已經重置的舊讀數不算（例：昨天 5 小時用 93%，早就重置了）
-  function live(v, reset) { if (v == null) return null; var t = reset ? Date.parse(reset) : NaN; return isFinite(t) && t < Date.now() ? 0 : +v; }
-  function pctOf(r) { return Math.max(live(r.wk_pct, r.wk_reset) || 0, live(r.h5_pct, r.h5_reset) || 0); }
-  function ago(r) { var t = Date.parse(r.fetched_at || ''); if (!isFinite(t)) return ''; var m = Math.round((Date.now() - t) / 60000); return m < 60 ? m + ' 分鐘前' : m < 1440 ? Math.round(m / 60) + ' 小時前' : Math.round(m / 1440) + ' 天前'; }
-  function html(rows) {
-    var main = rows.filter(function (r) { return r.account === MAIN; })[0];
-    if (!main || pctOf(main) < 85) return '';
-    var alt = rows.filter(function (r) { return SHORT[r.account] && r.account !== MAIN && r.wk_pct != null && pctOf(r) < 70; }).sort(function (a, b) { return pctOf(a) - pctOf(b); });
-    var pick = window.__aqPick || '';
-    return '<div class="aqrow" aria-label="本體額度快滿"><span class="aqt2">Claude 個人額度 ' + Math.round(pctOf(main)) + '%，這件改用：</span>' +
-      alt.map(function (r) { return '<button type="button" class="aq aqp' + (pick === r.account ? ' on' : '') + '" data-aq="' + r.account + '">' + SHORT[r.account] + ' <b>' + Math.round(pctOf(r)) + '%</b></button>'; }).join('') + '</div>';
+  function slice(v, reset, stamp, now) {
+    var n=value(v), end=Date.parse(reset||'');
+    if (n===null) return {kind:'missing'};
+    if (!Number.isFinite(end)||!Number.isFinite(stamp)||stamp>now||end<=now||now-stamp>=AGE) return {kind:'old'};
+    return {kind:'valid',used:n,end:end};
   }
-  function _oldHtml(rows) {
-    var show = rows.filter(function (r) { return SHORT[r.account] && r.wk_pct != null; });
-    if (!show.length) return '';
-    var hi = show.filter(function (r) { return Math.max(r.wk_pct || 0, r.h5_pct || 0) >= 85; });
-    var ok = show.filter(function (r) { return Math.max(r.wk_pct || 0, r.h5_pct || 0) < 60; }).sort(function (a, b) { return (a.wk_pct || 0) - (b.wk_pct || 0); });
-    var chips = show.map(function (r) { var p = Math.max(r.wk_pct || 0, r.h5_pct || 0); return '<span class="aq' + (p >= 85 ? ' hot' : p >= 60 ? ' mid' : '') + '">' + SHORT[r.account] + ' <b>' + Math.round(p) + '%</b></span>'; }).join('');
-    var tip = hi.length ? '<small class="aqt">' + hi.map(function (r) { return SHORT[r.account]; }).join('、') + '快用完' + (ok.length ? '，建議改用 ' + SHORT[ok[0].account] : '') + '</small>' : '';
-    return '<div class="aqrow" aria-label="AI 帳號本週額度"><span class="aqh">額度</span>' + chips + tip + '</div>';
-  }
-  function put(where) {
-    if (!where || where.querySelector('.aqrow')) return;
-    get().then(function (rows) { if (!rows || where.querySelector('.aqrow')) return; var h = html(rows); if (h) where.insertAdjacentHTML('afterbegin', h); });
-  }
-  document.addEventListener('click', function (e) {
-    var b = e.target.closest && e.target.closest('[data-aq]'); if (!b) return;
-    e.preventDefault(); e.stopPropagation();
-    window.__aqPick = window.__aqPick === b.dataset.aq ? '' : b.dataset.aq;
-    document.querySelectorAll('[data-aq]').forEach(function (x) { x.classList.toggle('on', x.dataset.aq === window.__aqPick); });
-  }, true);
-  // 頂端時間旁的小點：綠＝本體還夠、黃＝過 60%、紅＝過 85%；點了用提示列出各帳號
-  // v134 逐流 msg 796、865 老大：「額度這樣顯示排版不好看，然後點開之後跳出來的情況也不好看」「我覺得額度是不是可能可以在這邊顯示？」（點的是「程式報到」那顆）
-  // → 頂端小點拿掉；額度放進首頁「程式報到」那顆鈕右邊一小段（Claude 個人 幾 %），點進燈號頁最下面列各帳號長條。
-  function dot() {
-    var old = document.getElementById('aqDot'); if (old) old.remove();
-    var bs = document.querySelectorAll('button[data-act="sheet"][data-id="beats"].wide');
-    var sh = document.querySelector('#sheet'), Z = window.__zl, inBeats = sh && Z && Z.S && Z.S.sheet === 'beats';
-    if (!bs.length && !inBeats) return;
-    get().then(function (rows) { if (!rows || !rows.length) return;
-      var m = rows.filter(function (r) { return r.account === MAIN; })[0], p = m ? Math.round(pctOf(m)) : null, lv = p == null ? '' : p >= 85 ? 'hot' : p >= 60 ? 'mid' : 'ok';
-      document.querySelectorAll('button[data-act="sheet"][data-id="beats"].wide').forEach(function (b) {
-        if (b.querySelector('.aqin') || p == null) return;
-        var x = document.createElement('small'); x.className = 'aqin'; x.dataset.lv = lv; x.textContent = '額度 ' + p + '%';
-        var last = b.lastElementChild; b.insertBefore(x, last);
-      });
-      var sh2 = document.querySelector('#sheet'); if (!(sh2 && Z.S.sheet === 'beats') || sh2.querySelector('.aqsheet')) return;
-      var aif = sh2.querySelector('.aifs'), host = aif ? aif.parentNode : (sh2.querySelector('.shb') || sh2);
-      var sec = document.createElement('section'); sec.className = 'aqsheet'; sec.setAttribute('aria-label', 'AI 額度');
-      var list = rows.filter(function (r) { return SHORT[r.account] && r.wk_pct != null; }).sort(function (a, b) { return (a.account === MAIN ? -1 : 0) - (b.account === MAIN ? -1 : 0); });
-      sec.innerHTML = '<h3>AI 額度<small>取本週與 5 小時內較高的；已重置的不算</small></h3>' + list.map(function (r) { var q = Math.round(pctOf(r)), l = q >= 85 ? 'hot' : q >= 60 ? 'mid' : 'ok';
-        var h5 = live(r.h5_pct, r.h5_reset), wk = live(r.wk_pct, r.wk_reset);
-        return '<div class="aqr" data-lv="' + l + '"><span>' + SHORT[r.account] + (r.account === MAIN ? '<em>主帳號</em>' : '') + '</span><i><b style="width:' + Math.min(100, q) + '%"></b></i><span class="num">' + q + '%</span><small class="aqd">' + (wk != null ? '本週 ' + Math.round(wk) + '%' : '') + (h5 ? '・5 小時內 ' + Math.round(h5) + '%' : '') + (ago(r) ? '・' + ago(r) + '讀到' : '') + '</small></div>'; }).join('');
-      if (aif) host.insertBefore(sec, aif); else host.appendChild(sec);
+  function model(now) {
+    return rows.map(function(r){
+      var stamp=Date.parse(r.fetched_at||''), w=slice(r.wk_pct,r.wk_reset,stamp,now), h=slice(r.h5_pct,r.h5_reset,stamp,now);
+      var valid=[w,h].filter(x=>x.kind==='valid');
+      return {key:r.account,w:w,h:h,last:Number.isFinite(stamp)&&stamp<=now?stamp:null,full:valid.length===2,
+        top:valid.length?Math.max.apply(null,valid.map(x=>x.used)):null};
     });
   }
-  var st = document.createElement('style');
-  st.textContent = '.brand{white-space:nowrap;display:flex;align-items:center;gap:6px;min-width:0}.brand small{white-space:nowrap}.aqdot{margin-left:2px;padding:0;width:24px;min-width:24px;justify-content:center;min-height:24px;border:0;border-radius:999px;font-size:11px;background:transparent;color:var(--ink2);display:inline-flex;align-items:center;gap:4px}.aqdot::before{content:"";width:7px;height:7px;border-radius:50%;background:#34c27a}.aqdot.mid::before{background:#f2a93b}.aqdot.hot::before{background:#f0605a}' +
-    '.aqt2{flex-basis:100%;color:#f0605a}.aqp{cursor:pointer;background:transparent;color:var(--ink);font:inherit;font-size:12px;min-height:30px}.aqp.on{background:var(--ink);color:var(--bg)}.aqp.on b{color:var(--bg)}' +
-    '.aqrow{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin:0 0 8px;font-size:12px;color:var(--ink2)}.aqh{margin-right:2px}' +
-    '#cBaba .aqrow{flex-basis:100%;margin-bottom:2px}.aq{padding:2px 8px;border-radius:999px;border:1px solid var(--line)}.aq b{color:var(--ink)}.aq.mid b{color:#f2a93b}.aq.hot{border-color:#f0605a}.aq.hot b{color:#f0605a}.aqt{flex-basis:100%;color:#f0605a}';
-  (document.head || document.documentElement).appendChild(st);
-  var t = { p: 0, n: 0 }; new MutationObserver(function () { __bvKick(t, function () {
-    var c = document.getElementById('cBaba'); if (c) put(c.parentNode.querySelector('#cBaba') ? c : null);
-    var s = document.querySelector('#sheet .stplanr'); if (s) put(s.parentNode);
-    dot();
-  }); }).observe(document.documentElement, { childList: true, subtree: true });
+  function activeSnapshot() { return state==='ready'&&Date.now()-updated<TTL; }
+  function decision() {
+    var m=model(Date.now()), main=m.find(r=>r.key===MAIN);
+    var high=activeSnapshot()&&main&&main.top!==null&&main.top>=85;
+    return {main:main,high:high,alts:high?m.filter(r=>VERIFIED_ALT.has(r.key)&&r.full&&r.top<70).sort((a,b)=>a.top-b.top):[]};
+  }
+  function load() {
+    var Z=window.__zl, api=Z&&Z.LV&&Z.LV.api;
+    if(!api||typeof api.aiQuota!=='function'||pending) return;
+    var now=Date.now();
+    if(now-updated<TTL||now-attempt<RETRY)return;
+    attempt=now;
+    pending=Promise.resolve().then(()=>api.aiQuota()).then(function(data){
+      if(!Array.isArray(data))throw Error('unrecognized quota data');
+      var counts=Object.create(null);
+      data.forEach(r=>{if(r&&known(r.account))counts[r.account]=(counts[r.account]||0)+1;});
+      rows=data.filter(r=>r&&known(r.account)&&counts[r.account]===1);
+      updated=Date.now();state='ready';
+    }).catch(function(){state='error';}).finally(function(){pending=null;draw();});
+  }
+  function level(m) { return !m||m.top===null?'unknown':m.top>=85?'hot':m.top>=60?'mid':m.full?'ok':'unknown'; }
+  function quotaWindow(label,x,unavailable) {
+    var valid=x.kind==='valid'&&!unavailable, remaining=valid?Math.round(100-x.used):null;
+    var tone=valid?(x.used>=85?'low':'valid'):'unknown';
+    var status=unavailable?'讀取失敗':valid?(x.used>=85?'偏低':''):(x.kind==='old'?'待更新':'沒有資料');
+    return '<div class="quota-period" data-tone="'+tone+'"><span class="quota-period-name">'+label+'</span>'+
+      (valid?'<strong class="quota-amount">剩 '+remaining+'%</strong>':'')+
+      (status?'<span class="quota-state">'+status+'</span>':'')+
+      (valid?'<span class="quota-reset">重置 '+region.format(x.end)+'</span>':'')+'</div>';
+  }
+  function options(w,d) {
+    var selected=w.dataset.aqPick||'';
+    if(!d.high&&!selected)return '';
+    var label=d.high?'Claude 個人最低剩 '+Math.round(100-d.main.top)+'%':'額度有變動，請重新確認';
+    var out=d.alts.map(r=>'<button type="button" class="aq aqp'+(selected===r.key?' on':'')+'" aria-pressed="'+(selected===r.key)+'" data-aq="'+r.key+'">改用 '+SHORT[r.key]+' <b>最低剩 '+Math.round(100-r.top)+'%</b></button>').join('');
+    if(!out)out='<small class="aqnote">目前沒有可確認的替代帳號。</small>';
+    return '<div class="aqrow" aria-label="派工額度"><span class="aqt2">'+label+'</span>'+out+'</div>';
+  }
+  function freshChoice(w, key) { return !!(w&&w.id==='cBaba'&&w.isConnected&&decision().alts.some(r=>r.key===key)); }
+  window.__aqValidate=freshChoice;
+  document.addEventListener('click',function(e){
+    var b=e.target.closest&&e.target.closest('#cBaba [data-aq]');if(!b)return;
+    e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+    var w=b.closest('#cBaba'),k=b.dataset.aq;
+    if(!freshChoice(w,k)){draw();return;}
+    w.dataset.aqPick=w.dataset.aqPick===k?'':k;
+    w.querySelectorAll('[data-aq]').forEach(function(x){
+      var on=x.dataset.aq===w.dataset.aqPick;
+      x.setAttribute('aria-pressed',String(on));x.classList.toggle('on',on);
+    });
+    var rendered=w.querySelector('.aqrow');if(rendered)rendered.__aqHTML=options(w,decision());
+  },true);
+  function replace(host, selector, markup, after) {
+    var old=host.querySelector(selector);
+    if(old&&old.__aqHTML===markup)return;
+    if(old)old.remove();
+    if(!markup)return;
+    if(after)host.insertAdjacentHTML('beforeend',markup);else host.insertAdjacentHTML('afterbegin',markup);
+    var el=host.querySelector(selector);if(el)el.__aqHTML=markup;
+  }
+  function draw() {
+    var Z=window.__zl, d=decision(), main=d.main;
+    var w=document.getElementById('cBaba');if(w)replace(w,'.aqrow',options(w,d));
+    var unavailable=state==='error';
+    document.querySelectorAll('button[data-act="sheet"][data-id="beats"].wide').forEach(function(b){
+      var text=unavailable?'額度讀不到':main&&main.top!==null?(main.full||main.top>=85?'額度剩 '+Math.round(100-main.top)+'%':'額度部分待更新'):state==='init'?'額度讀取中':main&&(main.w.kind==='old'||main.h.kind==='old')?'額度待更新':'額度沒有資料';
+      var x=b.querySelector('.aqin');
+      if(!x){x=document.createElement('small');x.className='aqin'; b.insertBefore(x,b.lastElementChild);}
+      var lv=unavailable?'unknown':level(main);
+      if(x.dataset.lv!==lv)x.dataset.lv=lv;
+      if(x.textContent!==text)x.textContent=text;
+    });
+    var sheet=document.querySelector('#sheet');
+    if(!(sheet&&Z&&Z.S&&Z.S.sheet==='beats'))return;
+    var host=sheet.querySelector('.shb')||sheet;
+    var list=model(Date.now()).sort((a,b)=>(b.key===MAIN)-(a.key===MAIN));
+    if(!list.some(r=>r.key===MAIN))list.unshift({key:MAIN,w:{kind:'missing'},h:{kind:'missing'},last:null});
+    var msg=state==='init'?'正在讀取':unavailable?'暫時讀不到，請稍後再開。':'';
+    var markup='<section class="aqsheet quota-cards" aria-label="AI 額度"><h3>AI 額度</h3>'+
+      (msg?'<p class="quota-fallback" role="status">'+msg+'</p>':'')+
+      (state==='init'?'':list.map(function(r){
+      return '<article class="quota-card" data-account="'+r.key+'"><h4>'+SHORT[r.key]+(r.key===MAIN?' <small>主帳號</small>':'')+'</h4>'+
+        '<div class="quota-periods">'+quotaWindow('5 小時',r.h,unavailable)+quotaWindow('本週',r.w,unavailable)+'</div>'+
+        '</article>';
+    }).join(''))+'</section>';
+    replace(host,'.aqsheet',markup);
+  }
+  function visible() {
+    var z=window.__zl;
+    return !document.hidden&&!!(document.getElementById('cBaba')||document.querySelector('button[data-act="sheet"][data-id="beats"].wide')||z&&z.S&&z.S.sheet==='beats');
+  }
+  function update(){if(!visible())return;load();draw();}
+  var st=document.createElement('style');
+  st.textContent='.aqin{white-space:nowrap}.aqin[data-lv=unknown]{color:var(--ink2)}.aqrow{display:flex;flex-wrap:wrap;gap:8px;flex-basis:100%;margin:0 0 8px}.aqt2,.aqnote{flex-basis:100%;font-size:13px;color:var(--ink2);margin:0}.aqp{min-height:44px;padding:4px 10px;border:1px solid var(--line);border-radius:12px;background:var(--sf);color:var(--ink);font-size:13px}.aqp.on{background:var(--ink);color:var(--bg)}.aqsheet.quota-cards{margin:0 0 16px;padding:0;border:0;color:var(--ink)}.quota-cards>h3{font-size:1.125rem;margin:0 0 10px}.quota-fallback{margin:0 0 12px;font-size:.875rem;color:var(--ink)}.quota-card{margin:0 0 9px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--sf);min-width:0}.quota-card h4{font-size:1rem;font-weight:750;line-height:1.3;margin:0 0 8px;overflow-wrap:anywhere}.quota-card h4 small{font-size:.875rem;font-weight:500;color:var(--ink2);margin-inline-start:5px}.quota-period{display:flex;align-items:baseline;gap:4px 9px;flex-wrap:wrap;min-width:0;padding:7px 0;line-height:1.35;font-size:.875rem}.quota-period+.quota-period{border-top:1px solid var(--line)}.quota-period-name{font-weight:650}.quota-amount{font-size:1.125rem;line-height:1.2;font-weight:800;font-variant-numeric:tabular-nums}.quota-state{font-weight:750;border:1px solid currentColor;border-radius:6px;padding:0 5px}.quota-reset{font-size:.875rem;color:var(--ink2);white-space:normal}.quota-period[data-tone=low] .quota-state{background:var(--ink);color:var(--bg);border-color:var(--ink)}@media(min-width:900px){.quota-card{padding:11px 14px}.quota-period{padding:6px 0}}';
+  (document.head||document.documentElement).appendChild(st);
+  var t={p:0,n:0};
+  new MutationObserver(function(){__bvKick(t,update);}).observe(document.documentElement,{childList:true,subtree:true});
+  document.addEventListener('visibilitychange',update);
+  setInterval(update,30000);
 })();
 
 /* 2026-11-25 每張「要你決定」卡都有「已經處理了」（老大：「我看卡片跟大家還是會把已經做完或正在做的事當成沒做推給我欸」）。
