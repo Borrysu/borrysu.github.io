@@ -2251,3 +2251,11 @@ body.fselmode .ckbox .ck.want:not(.done):not(.fpick) .ckbx{border-radius:7px!imp
 @media(min-width:760px){.life-nav.life-primary.seg{max-width:660px;gap:8px}.life-nav.life-primary.seg button{min-height:48px}}
 .life-nav.life-primary.seg button,.life-secondary.seg button{width:100%;justify-content:center;text-align:center;justify-self:stretch}
 @media(min-width:360px){.life-nav.life-primary.seg button:last-child{font-size:12px;white-space:nowrap;padding-inline:2px}}
+
+/* Shared inline create control directly after the active Life subnavigation. */
+.life-add{display:grid;justify-items:start;gap:10px;margin:12px 0 16px;min-width:0}
+.life-add .btn,.life-add input{min-height:44px}
+.life-add-panel{width:min(100%,38rem);box-sizing:border-box;padding:16px}
+.life-add-panel[hidden],.life-add-panel [hidden]{display:none}
+.life-add-panel input{width:100%;min-width:0;box-sizing:border-box}
+.life-add-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}

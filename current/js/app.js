@@ -7003,6 +7003,93 @@ function lifeNavigation(sub){
  return tp.innerHTML;
 }}
 ACT.lifeCapture=()=>{ACT.sub('life:todo');requestAnimationFrame(()=>{const f=$('#ltIn');if(f)f.focus();});};
+/* One consistent add location. Opening or closing the composer never writes. */
+const LIFE_ADD={
+ todo:{label:'待辦',hint:'例如：整理收納箱'},
+ wish:{label:'想買的東西',hint:'輸入品名或貼商品網址'},
+ rout:{label:'例行',hint:'例如：替盆栽澆水'},
+ sup:{label:'備品',hint:'例如：洗手乳'}
+};
+const lifeAddDrafts=Object.create(null);
+let lifeAddOpen='',lifeAddBusy=false,lifeAddIME=false;
+const lifeAddKind=()=>S.sub.life==='overview'?'todo':S.sub.life;
+const lifeAddReady=()=>!!LV.life&&!!LV.api&&!E()&&S.st!=='offline'&&navigator.onLine;
+const lifeAddDraft=k=>lifeAddDrafts[k]||(lifeAddDrafts[k]={name:'',extra:k==='rout'?'14':'',issue:''});
+function lifeAddHTML(k){
+ const t=LIFE_ADD[k],d=lifeAddDraft(k),open=lifeAddOpen===k,ready=lifeAddReady();
+ return `<div class="life-add" id="life-add-${k}" data-life-add="${k}"><button type="button" id="lifeAddButton" class="btn pri" data-act="lifeAddToggle" aria-expanded="${open}" aria-controls="lifeAddPanel" ${!ready&&!open?'disabled':''}>＋ 新增${t.label}</button>
+ <section class="card life-add-panel" id="lifeAddPanel" aria-label="新增${t.label}" ${open?'':'hidden'}>
+ <label class="f">${k==='wish'?'品名或網址':'名稱'}<input id="lifeAddName" maxlength="${k==='wish'?2048:200}" placeholder="${t.hint}" autocomplete="off" enterkeyhint="done" value="${esc(d.name)}"></label>
+ ${k==='rout'||k==='sup'?`<label class="f">${k==='rout'?'多久一次（天）':'分類（可留空）'}<input id="lifeAddExtra" ${k==='rout'?'inputmode="numeric" maxlength="4"':'maxlength="40" placeholder="其他"'} value="${esc(d.extra)}"></label>`:''}
+ ${k==='wish'?'<p class="note">只加進想買清單，請朋朋補資料。不會下單。</p>':''}
+ <p class="err" id="lifeAddIssue" role="status" ${d.issue?'':'hidden'}>${esc(d.issue)}</p>
+ <div class="life-add-actions"><button type="button" class="btn pri" data-act="lifeAddSave" ${ready&&!lifeAddBusy?'':'disabled'}>${lifeAddBusy?'儲存中…':'加進清單'}</button><button type="button" class="btn ghost" data-act="lifeAddToggle">收起</button></div></section></div>`;
+}
+{const renderLife=zoneLife;zoneLife=function(){
+ const h=renderLife(),k=lifeAddKind();
+ if(!LIFE_ADD[k])return h;
+ const t=document.createElement('template');t.innerHTML=h;
+ const nav=t.content.querySelector('.life-secondary');
+ if(!nav)return h;
+ t.content.querySelector('[data-act="lifeCapture"]')?.remove();
+ t.content.querySelector('#ltIn,#wishIn')?.closest('.wadd')?.remove();
+ t.content.querySelectorAll('[data-act="add"]').forEach(b=>{
+  const slot=b.closest('.addtop,.btns');if(slot&&slot.querySelectorAll('button').length===1)slot.remove();else b.remove();
+ });
+ nav.insertAdjacentHTML('afterend',lifeAddHTML(k));return t.innerHTML;
+};}
+function lifeAddFocus(id){
+ requestAnimationFrame(()=>document.getElementById(id)?.focus({preventScroll:true}));
+}
+ACT.lifeAddToggle=()=>{
+ const k=lifeAddKind();if(!LIFE_ADD[k])return;
+ const close=lifeAddOpen===k;if(!close&&!lifeAddReady())return;
+ lifeAddOpen=close?'':k;lifeAddIME=false;render('keep');
+ lifeAddFocus(close?'lifeAddButton':'lifeAddName');
+};
+ACT.lifeAddSave=async()=>{
+ const k=lifeAddKind(),panel=$('#lifeAddPanel');
+ if(!LIFE_ADD[k]||lifeAddOpen!==k||!panel||panel.hidden||lifeAddBusy||lifeAddIME||!lifeAddReady())return;
+ const d=lifeAddDraft(k),name=d.name.trim(),extra=d.extra.trim(),days=Number(extra);
+ const issue=(message,field)=>{d.issue=message;render('keep');if(field)lifeAddFocus(field);};
+ if(!name){issue(k==='wish'?'請填品名或網址。':'請填名稱。','lifeAddName');return;}
+ if(k==='rout'&&(!/^\d+$/.test(extra)||days<1)){issue('請填大於 0 的整數天數。','lifeAddExtra');return;}
+ d.issue='';lifeAddBusy=true;render('keep');
+ let ok=false;
+ try{
+  if(k==='todo'){await ltNew(name);}
+  else if(k==='wish'){
+   const url=/^https?:\/\/\S+$/i.test(name);
+   const patch=url?{name:name.replace(/^https?:\/\/(www\.)?/i,'').slice(0,40),url:name}:{name:name.slice(0,80)};
+   const r=await LV.api.lifeSet(null,k,patch);
+   if(r?.id)LV.api.say(null,`【購物清單補資料】老大加了「${name}」（清單編號 ${r.id}）。請補品名、規格、價格、店家，補好回一句；要買要等老大說`,'peng').catch(()=>{});
+  }else{
+   const patch=k==='rout'?{cycle_days:days,last_date:today()}:{cat:extra||'其他',last_date:today()};
+   await LV.api.lifeSet(null,k,{name,...patch});
+  }
+  ok=true;
+  // A newer edit during a pending write belongs to the next entry, not this one.
+  if(d.name.trim()===name&&d.extra.trim()===extra){
+   delete lifeAddDrafts[k];if(lifeAddOpen===k)lifeAddOpen='';
+  }
+  toast('已新增：'+clip(name,24));reloadLife();
+ }catch(e){d.issue='沒存上，已保留輸入。'+LERR(e);}
+ finally{
+  lifeAddBusy=false;render('keep');
+  if(S.tab==='life'&&lifeAddKind()===k&&!S.sheet&&!S.page)lifeAddFocus(ok&&lifeAddOpen!==k?'lifeAddButton':'lifeAddName');
+ }
+};
+WRITE.push('lifeAddSave');
+function lifeAddField(e){return e.target?.id==='lifeAddName'||e.target?.id==='lifeAddExtra';}
+document.addEventListener('input',e=>{if(lifeAddField(e)){const d=lifeAddDraft(lifeAddKind());d[e.target.id==='lifeAddName'?'name':'extra']=e.target.value;}});
+document.addEventListener('compositionstart',e=>{if(lifeAddField(e))lifeAddIME=true;});
+document.addEventListener('compositionend',e=>{if(lifeAddField(e))lifeAddIME=false;});
+document.addEventListener('focusout',e=>{if(lifeAddField(e))lifeAddIME=false;});
+document.addEventListener('keydown',e=>{
+ if(!lifeAddField(e)||lifeAddIME||e.isComposing||e.keyCode===229)return;
+ if(e.key==='Enter'){e.preventDefault();if(!e.repeat)$('#lifeAddPanel [data-act=lifeAddSave]')?.click();}
+ if(e.key==='Escape'){e.preventDefault();ACT.lifeAddToggle();}
+});
 {const _oc=openChat;openChat=function(b,ctx,el,auto){return _oc(b==='mon'?'peng':b,ctx,el,auto)}}
 {const _sa=say;say=function(b,text,ctx){return _sa(b==='mon'?'peng':b,text,ctx)}}
 })();
