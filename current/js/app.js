@@ -100,7 +100,7 @@ const S={layout:2,skin:6,st:'ok',tab:'today',sub:{proj:'proj',opp:'all',life:'ov
 const H=[];let usedH=false,undoFn=null,toastT=0,after=null,scrollY={},lastTab='today';
 try{const q=new URLSearchParams(location.search);const sv=JSON.parse(localStorage.getItem('zl3')||'{}');
  S.layout=+(q.get('layout')||sv.layout||2);S.skin=+(q.get('skin')||sv.skin||6);S.st=q.get('state')||'ok';
- if(q.get('tab'))S.tab=q.get('tab');if(q.get('bound'))S.bound=true}catch(e){}
+ if(q.get('bound'))S.bound=true}catch(e){}
 if(!LAYOUTS.some(l=>l[0]===S.layout))S.layout=2;if(!SKINS.some(l=>l[0]===S.skin))S.skin=6;
 
 /* ---------- 取資料（依原型狀態） ---------- */
@@ -2010,6 +2010,7 @@ async function loadAll(first){if(LBUSY){LV.again=1;return}LBUSY=true;const api=L
   await loadZones(ks);LZ.seen=zoneOf(S.tab)+(S.page==='cal'?':cal':'');
   if(LV.mode==='live')snapSave();
   S.st='ok';S.scan=scanOpen()?1:0;paint(first?'stgroot':'');
+  if(incomingLink)applyIncomingLink();
   if(first&&S.chat)loadMsgs();pollInbox();
  }catch(e){
   if(e&&e.kind==='auth'){LV.net='auth';S.st='error';paint();}
@@ -2745,7 +2746,7 @@ const calUpd=()=>{const a=calAgo();return a?`<div class="mrow calupd"><small>行
  LV.forced=mf!==null&&mf!=='0';LV.nokey=!A.hasKey()&&!A.hasSession()&&!LV.forced;
  if(LV.nokey){loginShow();return}   // v60：沒金鑰也沒登入＝登入頁（示範資料改用 ?mock=1 或登入頁的「先看示範」）
  LV.api=await A.createAdapter();LV.mode=LV.api.mode;
- await loadAll(true);schedule();
+ primeLink(incomingLink);await loadAll(true);schedule();
  if(LV.api.subscribe)LV.api.subscribe(()=>{if(!using()){LIVE.stale=1;return}clearTimeout(LIVE.deb);LIVE.deb=setTimeout(reload,1500)},()=>{});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&LV.net!=='auth'){LIVE.act=Date.now();if(LIVE.stale||Date.now()-LIVE.at>10000)reload();schedule()}});   // v133：打開就讀最新（取代 11-24 的最多 2 分鐘一次）
  ['pointerdown','keydown','wheel','touchstart'].forEach(ev=>document.addEventListener(ev,()=>{const was=using();LIVE.act=Date.now();if(!was&&LV.net!=='auth'&&LV.at&&(LIVE.stale||Date.now()-LIVE.at>60000)){reload();schedule()}},{passive:true,capture:true}));
@@ -3117,7 +3118,10 @@ ACT.lgverify=async()=>{if(LG.busy)return;const c=$('#lgCode'),v=c?c.value:'';
  catch(e){LG.err=e&&e.kind==='state'?e.message:e&&e.kind==='rate'?'試太多次了，等一分鐘':'登入碼不對或過期了，再寄一次'}
  LG.busy=0;loginShow()};
 ACT.lgback=()=>{LG.step='email';LG.err='';loginShow()};
-ACT.lgdemo=()=>{location.href=location.pathname+'?mock=1'};
+ACT.lgdemo=()=>{const u=new URL(location.href),r=linkRoute(u.search);u.search='?mock=1';u.hash='';
+ if(r.tab)u.searchParams.set('tab',r.tab);
+ if(r.tab&&r.sub)u.searchParams.set('sub',r.tab+':'+r.sub);
+ location.href=u.href;};
 ACT.lgout=async()=>{if(!confirm('登出這台？之後要再收一次登入碼。'))return;await LV.A.signOut();location.reload()};
 document.addEventListener('keydown',e=>{if(!LV.login||e.key!=='Enter')return;const t=e.target;if(t&&t.id==='lgEmail'){e.preventDefault();ACT.lgsend()}else if(t&&t.id==='lgCode'){e.preventDefault();ACT.lgverify()}});
 // 登入中途過期：回登入頁（網址金鑰失效照舊顯示「金鑰失效」）
@@ -6493,7 +6497,7 @@ decSlide=function(d,n){return {id:d.id,name:d.proj,html:decCardX(d,1)}};
 decRow=function(d){return `<div class="rowi">${decCardX(d)}</div>`};
 
 render('stgroot');
-try{const q=new URLSearchParams(location.search);if(q.get('sub')){const [z,s]=q.get('sub').split(':');S.sub[z]=s;render()}if(q.get('filt')){S.filt=q.get('filt');render()}if(q.get('sheet'))ACT.sheet(q.get('sheet'));if(q.get('page'))ACT.page(q.get('page'));if(q.get('chat'))ACT.bot(q.get('chat'))}catch(e){}
+try{const q=new URLSearchParams(location.search);if(!q.has('item')){if(q.get('sub')){const [z,s]=q.get('sub').split(':');S.sub[z]=s;render()}if(q.get('filt')){S.filt=q.get('filt');render()}if(q.get('sheet'))ACT.sheet(q.get('sheet'));if(q.get('page'))ACT.page(q.get('page'));if(q.get('chat'))ACT.bot(q.get('chat'))}}catch(e){}
 /* v222（msg 1268）：詳情頁「要你做」點了要能動：有這案的決定卡就打開決定卡，沒有就捲到等你的那一步 */
 ACT.paskgo=id=>{try{const did=Object.keys(PD).find(k=>PD[k]===id)||((DB.dec||[]).find(d=>{const p=DB.proj.find(x=>x.id===id);return p&&(d.proj===p.title||String(d.projFull||'').indexOf(p.title)>-1)})||{}).id;
  if(did){ACT.sheet('dec:'+did);return}
@@ -6960,4 +6964,60 @@ function lifeOverview(){
 ACT.lifeCapture=()=>{ACT.sub('life:todo');requestAnimationFrame(()=>{const f=$('#ltIn');if(f)f.focus();});};
 {const _oc=openChat;openChat=function(b,ctx,el,auto){return _oc(b==='mon'?'peng':b,ctx,el,auto)}}
 {const _sa=say;say=function(b,text,ctx){return _sa(b==='mon'?'peng':b,text,ctx)}}
+/* Exact card links. Boot on the safe home view, resolve to a visible record only after the data read. */
+const LINK_IDS=/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
+const LINK_TABS=['today','proj','opp','money','life','daqi'];
+const LINK_SUBS={life:['overview','todo','rout','sup','wish','ord'],proj:['proj','todo','co','script'],opp:['all','personal','fund','honor','other','snoozed']};
+const LINK_TYPES={
+ dec:{tab:'today',rows:()=>DB.dec,open:id=>ACT.sheet('dec:'+id)},
+ opp:{tab:'opp',rows:()=>DB.opp,open:id=>ACT.sheet('opp:'+id)},
+ proj:{tab:'proj',rows:()=>DB.proj,open:id=>ACT.page('proj:'+id)},
+ todo:{tab:'proj',sub:'todo',rows:()=>DB.todo,open:id=>ACT.sheet('cview:todo:'+id)},
+ hjob:{tab:'today',rows:()=>DB.jobs,open:id=>ACT.sheet('hjob:'+id)},
+ ltodo:{tab:'life',sub:'todo',rows:()=>DB.ltodo,open:id=>ACT.sheet('ltodo:'+id)},
+ rout:{tab:'life',sub:'rout',rows:()=>DB.rout,open:id=>ACT.sheet('rout:'+id)},
+};
+function linkRoute(search){
+ const q=new URLSearchParams(search),item=q.get('item')??'',hasItem=q.has('item');
+ const [prefix,raw]=item.split(':');
+ const typed=hasItem&&item.includes(':')&&Object.hasOwn(LINK_TYPES,prefix)&&LINK_IDS.test(raw||'')&&item===prefix+':'+raw;
+ const id=typed?raw:LINK_IDS.test(item)?item:'';
+ const key=typed?prefix:'',room=LINK_TABS.includes(q.get('tab'))?q.get('tab'):'';
+ const [group,sub]=String(q.get('sub')||'').split(':');
+ const validSub=(Object.hasOwn(LINK_SUBS,group)&&LINK_SUBS[group].includes(sub)&&q.get('sub')===group+':'+sub)?sub:'';
+ const tab=key?LINK_TYPES[key].tab:room||((validSub&&group)||'');
+ return {hasItem,id,key,tab,sub:LINK_TYPES[key]?.sub||(group===tab?validSub:'')};
+}
+let incomingLink=linkRoute(location.search);
+function primeLink(route){
+ const t=route.tab;
+ if(t&&tabsOf().includes(t)){S.tab=t;if(route.sub)S.sub[t]=route.sub;}
+}
+function applyIncomingLink(){
+ const r=incomingLink;
+ if(!r||LV.net!=='ok'||!LV.at)return;
+ incomingLink=null;
+ if(r.tab&&!tabsOf().includes(r.tab)&&r.tab!=='daqi'){
+  ACT.page('zone:'+r.tab);
+  if(r.sub)S.sub[r.tab]=r.sub;
+  render('keep');
+ }
+ if(!r.hasItem)return;
+ const open=()=>{
+  const hits=Object.entries(LINK_TYPES)
+   .filter(([kind])=>!r.key||r.key===kind)
+   .flatMap(([key,entry])=>(entry.rows()||[]).filter(x=>r.id&&String(x.id)===r.id&&!x.gone&&!x.done)
+    .map(x=>({key,entry,id:String(x.id)})));
+  if(hits.length!==1){toast(hits.length?'這個連結對到不只一張卡，請回逐流找原卡。':'這張卡目前打不開，可能已收起或你沒有權限。');return;}
+  const {entry,id}=hits[0];
+  if(entry.sub&&S.sub[entry.tab]!==entry.sub)S.sub[entry.tab]=entry.sub;
+  if(S.tab!==entry.tab&&tabsOf().includes(entry.tab))ACT.tab(entry.tab);
+  entry.open(id);
+ };
+ // A typed Life link may arrive while the compact layout has no Life tab. Never fetch it solely to guess a raw ID.
+ if(r.key&&LINK_TYPES[r.key].tab==='life'&&!LV.life){
+  loadZones(['life']).then(()=>{LV.sig='';paint();if(LZ.err.life||!LV.life){toast('生活清單暫時讀不到，請重開這個連結。');return;}open();}).catch(()=>toast('生活清單暫時讀不到，請重開這個連結。'));
+ }else open();
+}
+
 })();
