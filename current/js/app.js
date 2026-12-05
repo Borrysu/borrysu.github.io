@@ -6974,12 +6974,32 @@ function lifeOverview(){
   ${later}${earlier}${rest}</section>`;
 }
 ACT.lifeUndated=()=>{S.open.lifeUndated=!S.open.lifeUndated;render('keep');document.getElementById('lifeUndatedToggle')?.focus({preventScroll:true});};
+/* 生活分流：上層是找什麼，下層沿用既有資料與原卡。 */
+const LIFE_PRIMARY=[
+ ['overview','今天',['overview','todo']],['meds','用藥',['meds']],
+ ['wish','購物',['wish','ord']],['rout','例行與備品',['rout','sup']]
+];
+const LIFE_SECONDARY={
+ overview:[['overview','今日概覽'],['todo','所有待辦']],
+ wish:[['wish','還沒買'],['ord','訂單']],
+ rout:[['rout','例行'],['sup','備品']]
+};
+function lifeNavigation(sub){
+ const active=LIFE_PRIMARY.find(x=>x[2].includes(sub))?.[0]||'overview';
+ const b=(key,label,on)=>`<button type="button" aria-pressed="${on}" data-act="sub" data-id="life:${key}">${label}</button>`;
+ const main=LIFE_PRIMARY.map(([key,label,group])=>{const on=group.includes(sub);return b(on?sub:key,label,on);}).join('');
+ const picks=LIFE_SECONDARY[active];
+ return `<div class="seg life-nav life-primary" role="group" aria-label="生活分類">${main}</div>`+
+  (picks?`<div class="seg life-secondary" role="group" aria-label="${active==='wish'?'購物子頁':active==='rout'?'例行與備品子頁':'今天子頁'}">${picks.map(([key,label])=>b(key,label,key===sub)).join('')}</div>`:'');
+}
 {const renderLife=zoneLife;zoneLife=function(){
- const own=S.sub.life==='overview',base=renderLife();
- const tp=document.createElement('template');tp.innerHTML=base;
- const seg=tp.content.querySelector('[aria-label="生活分類"]');if(!seg)return base;
- if(own)tp.content.querySelector('.zh[data-z=life]')?.classList.add('life-overview-hero');
- seg.classList.add('life-nav');seg.insertAdjacentHTML('afterbegin',`<button type="button" aria-pressed="${own}" data-act="sub" data-id="life:overview">今天</button>`);
+ const s=S.sub.life,nav=lifeNavigation(s);
+ if(s==='meds')return zoneHead('life','用藥紀錄')+nav+
+  '<section class="sec life-med-offline" aria-label="用藥"><article class="card"><h2>還沒接用藥紀錄</h2><p>這頁沒有讀到用藥資料，也沒有開啟提醒。</p></article></section>';
+ const tp=document.createElement('template');tp.innerHTML=renderLife();
+ const seg=tp.content.querySelector('[aria-label="生活分類"]');if(!seg)return tp.innerHTML;
+ tp.content.querySelector('.zh[data-z=life]')?.classList.add('life-overview-hero');
+ seg.insertAdjacentHTML('beforebegin',nav);seg.remove();
  return tp.innerHTML;
 }}
 ACT.lifeCapture=()=>{ACT.sub('life:todo');requestAnimationFrame(()=>{const f=$('#ltIn');if(f)f.focus();});};
