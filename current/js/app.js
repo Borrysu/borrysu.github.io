@@ -3631,7 +3631,7 @@ async function lpLoad(fresh=false){
  if(serial!==lpSerial)return;
  const k=ms===null?'unavailable':JSON.stringify(ms.map(m=>[m.id,m.at,m.ctx,m.body]));
  lpMsgs=ms;
- if(k!==lpKey){lpKey=k;if(S.tab==='life'&&S.sub.life==='todo'&&!S.sheet){LV.sig='';paint()}}
+ if(k!==lpKey){lpKey=k;if(S.tab==='life'&&['today','overview','todo'].includes(S.sub.life)&&!S.sheet){LV.sig='';paint()}}
  return ms!==null
 }
 let lpSerial=0;
@@ -6934,27 +6934,52 @@ ACT.progressTodo=id=>{
 }}
 
 
-/* 生活：決定何時做與哪裡找分開；只讀原資料及原入口，不增加後端欄位。 */
-function lifeOverview(){
- const online=!!LV.life&&!E(),todo=ltodos().filter(t=>!t.done),due=over(),buy=tobuy();
- const picks=[[ 'rout','該做的例行',due.map(t=>t.name),'看例行' ],
-               [ 'todo','還沒做的事',todo.map(t=>t.name),'看待辦' ],
-               [ 'sup','快用完的備品',buy.map(t=>t.name),'看備品' ]];
- const banner=S.st==='offline'?'離線，顯示上次讀到的生活清單。':!online?'生活清單還沒讀到，先不把它當成沒事。':'';
- const row=([id,title,names,cta])=>`<article class="card life-summary" aria-label="${title}"><div><h3>${title}</h3><p>${online?(names.length?names.length+' 項 · '+esc(names.slice(0,2).join('、'))+(names.length>2?' 等':''):'目前沒有'):'尚未讀到'}</p></div><button type="button" class="btn ghost" data-act="sub" data-id="life:${id}">${cta}</button></article>`;
- return `<section class="sec life-queue" aria-label="生活概覽"><div class="life-queue-head"><div><h2>先看要處理的</h2><p class="note">沒寫日期的待辦不當成逾期。</p></div>
-  <button type="button" class="btn pri" data-act="lifeCapture" ${online?'':'disabled'}>新增待辦</button></div>
-  ${banner?`<p class="note" role="status">${banner}</p>`:''}
-  <div class="life-summary-list">${picks.map(row).join('')}</div>
-  <p class="note life-separate">想買的東西和訂單分開看，不混進今天要做的事。</p>
-  </section>`;
+const LIFE_DAY_TZ=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'});
+function lifeDayKey(at){const p=Object.fromEntries(LIFE_DAY_TZ.formatToParts(at).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day;}
+function lifeSelectedDay(slot){
+ const m=/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})(?:[（(][日一二三四五六][）)])?\s+(\d{2}):(\d{2})\s*(?:[-~～到至])\s*(\d{2}):(\d{2})$/.exec(String(slot||'').trim());
+ if(!m)return null;
+ const [,y,mo,d,h,mi,eh,em]=m.map(Number),dt=new Date(Date.UTC(y,mo-1,d));
+ if(y<2000||dt.getUTCFullYear()!==y||dt.getUTCMonth()!==mo-1||dt.getUTCDate()!==d||h>23||mi>59||eh>23||em>59||eh*60+em<=h*60+mi)return null;
+ return {day:dt.toISOString().slice(0,10),time:m[4]+':'+m[5]+'～'+m[6]+':'+m[7]};
 }
+function lifeTodayGroups(list, now=Date.now()){
+ const day=lifeDayKey(now),out={today:[],later:[],earlier:[],undated:[]};
+ for(const t of list){
+  const s=ltSt2(t),slot=s?.k==='picked'?lifeSelectedDay(s.slot):null;
+  if(!slot){out.undated.push({t,slot:null});continue;}
+  const group=slot.day===day?'today':slot.day>day?'later':'earlier';
+  out[group].push({t,slot});
+ }
+ for(const k of ['today','later','earlier'])out[k].sort((a,b)=>(a.slot.day+a.slot.time).localeCompare(b.slot.day+b.slot.time));
+ return out;
+}
+function lifePlanRows(list){return '<div class="rows">'+list.map(({t,slot})=>`<div class="rowi"><button type="button" class="rowb" data-act="sheet" data-id="ltodo:${esc(t.id)}"><span class="tx"><b>${esc(t.name)}</b><small>${slot?esc(slot.day.slice(5).replace('-','/')+' '+slot.time)+'・已選，預約未核實':'尚未排日期'}</small></span><span class="rt" aria-hidden="true">›</span></button></div>`).join('')+'</div>';}
+/* 生活的日期只採同一張卡已選時段，不把建立日、候選時間或一般回話當日程。 */
+function lifeOverview(){
+ const online=!!LV.life&&!E(),offline=S.st==='offline',todo=ltodos().filter(t=>!t.done),due=over(),buy=tobuy();
+ if(online&&!offline)lpLoad();
+ const readable=online&&lpMsgs!==null,g=lifeTodayGroups(todo);
+ const banner=offline?'離線，以下是上次可核對的資料。':!online?'生活清單還沒讀到。':!readable?'待辦日期尚未核對，不顯示今天件數。':'';
+ const short=([id,title,list,cta])=>`<article class="card life-summary" aria-label="${title}"><div><h3>${title}</h3><p>${online?(list.length?list.length+' 項 · '+esc(list.slice(0,2).join('、'))+(list.length>2?' 等':''):'目前沒有'):'尚未讀到'}</p></div><button type="button" class="btn ghost" data-act="sub" data-id="life:${id}">${cta}</button></article>`;
+ const current=readable?(g.today.length?lifePlanRows(g.today):'<p class="note">今天沒有已選時段的待辦。</p>'):'';
+ const earlier=readable&&g.earlier.length?`<section class="sec" aria-label="先前已選時段"><h3>先前已選時段</h3>${lifePlanRows(g.earlier)}</section>`:'';
+ const later=readable&&g.later.length?`<section class="sec" aria-label="之後已選時段"><h3>之後已選時段</h3>${lifePlanRows(g.later)}</section>`:'';
+ const open=!!S.open.lifeUndated;
+ const rest=readable&&g.undated.length?`<section class="sec" aria-label="未排日期的待辦"><div class="rows"><div class="rowi"><button type="button" class="rowb" id="lifeUndatedToggle" data-act="lifeUndated" aria-controls="lifeUndatedRows" aria-expanded="${open}"><span class="tx"><b>未排日期 ${g.undated.length} 項</b><small>不算在今天件數</small></span><span class="rt" aria-hidden="true">${open?'⌃':'⌄'}</span></button></div></div><div id="lifeUndatedRows" ${open?'':'hidden'}>${open?lifePlanRows(g.undated):''}</div></section>`:'';
+ return `<section class="sec life-queue" aria-label="生活今天"><div class="life-queue-head"><div><h2>今天的待辦</h2><p class="note" id="lifeTodayCount">${readable?'已選今天時段 '+g.today.length+' 項':'日期待核對'}</p></div>
+  <button type="button" class="btn pri" data-act="lifeCapture" ${online?'':'disabled'}>新增待辦</button></div>
+  ${banner?`<p class="note" role="status">${banner}</p>`:''}${current}
+  <div class="life-summary-list">${short(['rout','該做的例行',due.map(t=>t.name),'看例行'])}${short(['sup','快用完的備品',buy.map(t=>t.name),'看備品'])}</div>
+  ${later}${earlier}${rest}</section>`;
+}
+ACT.lifeUndated=()=>{S.open.lifeUndated=!S.open.lifeUndated;render('keep');document.getElementById('lifeUndatedToggle')?.focus({preventScroll:true});};
 {const renderLife=zoneLife;zoneLife=function(){
  const own=S.sub.life==='overview',base=renderLife();
  const tp=document.createElement('template');tp.innerHTML=base;
  const seg=tp.content.querySelector('[aria-label="生活分類"]');if(!seg)return base;
  if(own)tp.content.querySelector('.zh[data-z=life]')?.classList.add('life-overview-hero');
- seg.classList.add('life-nav');seg.insertAdjacentHTML('afterbegin',`<button type="button" aria-pressed="${own}" data-act="sub" data-id="life:overview">概覽</button>`);
+ seg.classList.add('life-nav');seg.insertAdjacentHTML('afterbegin',`<button type="button" aria-pressed="${own}" data-act="sub" data-id="life:overview">今天</button>`);
  return tp.innerHTML;
 }}
 ACT.lifeCapture=()=>{ACT.sub('life:todo');requestAnimationFrame(()=>{const f=$('#ltIn');if(f)f.focus();});};
