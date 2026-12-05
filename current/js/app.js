@@ -2221,9 +2221,11 @@ function ctxTag(b,ctx){const a=(ctx||'').split(':'),k=a[0];let on='';
  const room=ROOMN[S.tab]||'';if(!on&&!room)return '';
  return `［老大在逐流${room?'的'+room:''}${on?'，正在看'+on:''}］\n`}
 function sendTo(b,text,ctx){const a=(ctx||'').split(':'),id=ctxItem(ctx),d=a[0]==='dec'?DB.dec.find(x=>x.id===a[1]):null,body=d?`關於「${d.proj}：${d.q}」：${text}`:ctxTag(b,ctx)+text;
+ const qr=b==='peng'&&/^(?:wish|sup):/.test(ctx||'')?quoteRef({kind:'user',body}):'';
+ if(qr)quotePending.set(ctx,{ref:qr,at:Date.now()});
  const w={w:'bot',wait:1,local:1,b,fresh:1};CH[b]=CH[b].filter(m=>m.t!==HI(b)&&m.t!=='讀取中…');CH[b].push({w:'me',t:text,fresh:1,local:1},w);mood(b,'thinking');hop($('#cAv'));logSync();
- CPT0=Date.now();LV.api.say(id,body,b,id?null:(ctx||null)).then(()=>{CH[b]=CH[b].filter(m=>!m.local);if(b!=='daqi'){WAITB[b]=1;waitFaces()}setTimeout(loadMsgs,800)})
-  .catch(e=>{const i=CH[b].indexOf(w);if(i>-1)CH[b].splice(i,1,{w:'bot',t:'沒送出：'+LERR(e)+'。這句還在上面，可以再傳一次。',b,fresh:1});CH[b].forEach(m=>{delete m.local});mood(b,'idle');logSync()})}
+ CPT0=Date.now();LV.api.say(id,body,b,id?null:(ctx||null)).then(()=>{CH[b]=CH[b].filter(m=>!m.local);if(b!=='daqi'){WAITB[b]=1;waitFaces()}if(qr)setTimeout(loadMon,3500);setTimeout(loadMsgs,800)})
+  .catch(e=>{if(qr&&quotePending.get(ctx)?.ref===qr)quotePending.delete(ctx);const i=CH[b].indexOf(w);if(i>-1)CH[b].splice(i,1,{w:'bot',t:'沒送出：'+LERR(e)+'。這句還在上面，可以再傳一次。',b,fresh:1});CH[b].forEach(m=>{delete m.local});mood(b,'idle');logSync()})}
 say=function(b,text,ctx){
  if(b==='jiji'){const id=(ctx||'').split(':')[1];
   if(id&&/建資料夾|要做/.test(text)&&/建/.test(text)){CH.jiji.push({w:'me',t:text,fresh:1});oppDo(id,'build','要做了，Mac 的程式會建案子資料夾');CH.jiji.push({w:'bot',t:'已送出「要做，建資料夾」，進度看這張卡。（這是直接動作，不是集集回話）',fresh:1});logSync();return}
@@ -2797,11 +2799,40 @@ function todoHTML(){const a=ltodos(),open=a.filter(t=>!t.done),done=a.filter(t=>
  if(gone.length)h+=`<section class="sec"><div class="rows"><div class="rowi"><button class="rowb" data-act="open" data-id="ltgone" aria-expanded="${og}"><span class="tx"><b>最近刪掉的 ${gone.length} 項</b><small>72 小時內可以救回</small></span><span class="rt"><span class="chev" aria-hidden="true">${og?'⌃':'⌄'}</span></span></button></div>${og?gone.map(t=>`<div class="rowi"><div class="rowb"><span class="tx"><b style="font-weight:500">${esc(t.name)}</b></span><span class="rt">${mb('↺ 救回','ltrestore',t.id)}</span></div></div>`).join(''):''}</div></section>`;
  return h}
 // 備品：排進「要買」的那一項請萌萌比價；狀態從萌萌那段對話讀（送出時句子裡帶備品編號）
-function supCmp(u){const ms=LV.monMsgs||[];let q=-1;ms.forEach((m,i)=>{if(m.kind==='user'&&m.body.indexOf('【測試】')!==0&&Date.now()-m.at<14*864e5&&m.body.indexOf('備品編號 '+u.id)>-1)q=i});   // 驗收用的【測試】訊息與兩週前的不算
- if(q<0)return LV.supRun[u.id]?{run:1,t:'比價中'}:null;
- const later=ms.slice(q+1).filter(m=>m.kind!=='user'),r=later.find(m=>m.body.indexOf(u.name)>-1)||later[0];
- return r?{t:'朋朋：'+clip(r.body,34)}:{run:1,t:'比價中・'+LHM(ms[q].at)+' 送出'}}
-function loadMon(){if(!LV.api||!LV.api.msgs)return Promise.resolve();const pull=b=>LV.api.msgs(null,b).catch(()=>[]);return Promise.all([pull('peng'),pull('mon')]).then(lists=>{const seen=new Set(),ms=[];lists.flat().forEach(m=>{if(m&&m.id!=null&&!seen.has(m.id)){seen.add(m.id);ms.push(m)}});ms.sort((a,b)=>(a.at||0)-(b.at||0));const k=JSON.stringify(ms.map(m=>m.id));if(k!==LV.monKey){LV.monKey=k;LV.monMsgs=ms;LV.sig='';if(S.tab==='life'&&!S.sheet)paint()}}).catch(()=>{})}
+// Compare replies belong to one card and one request, never the next chat message.
+const quoteHeader=/^【比價單：([a-f0-9-]{36})】(?:\r?\n|$)/;
+const quoteBody=m=>{const raw=String(m?.body||'').trimStart();return m?.kind==='user'?raw.replace(/^［老大在逐流[^\r\n］]*］\r?\n/,''):raw};
+const quoteRef=m=>(quoteBody(m).match(quoteHeader)||[])[1]||'';
+const quotePending=new Map();
+function quoteAsk(ctx,body){
+ const ref=crypto.randomUUID();
+ return botAsk('peng',`【比價單：${ref}】\n${body}\n回覆第一行請原樣帶上「【比價單：${ref}】」，只能回這張卡與這次請求。`,ctx);
+}
+function quoteMatch(ctx,ms,now=Date.now()){
+ const inWindow=m=>m&&m.ctx===ctx&&m.bot==='peng'&&m.at>now-14*864e5&&m.at<=now;
+ const newer=(a,b)=>a.at-b.at||a.id-b.id;
+ const q=ms.filter(m=>inWindow(m)&&m.kind==='user'&&quoteRef(m)).sort(newer).at(-1);
+ const sent=quotePending.get(ctx);
+ if(sent&&(!q||quoteRef(q)!==sent.ref))return now-sent.at<30000?{run:1,at:sent.at}:null;
+ if(!q)return null;
+ const ref=quoteRef(q);
+ if(sent)quotePending.delete(ctx);
+ const r=ms.filter(m=>inWindow(m)&&m.kind==='bot'&&newer(m,q)>0&&quoteRef(m)===ref).sort(newer).at(-1);
+ return r?{msg:r,text:r.body.trimStart().replace(quoteHeader,'')}:{run:1,at:q.at};
+}
+function supCmp(u){
+ const q=quoteMatch('sup:'+u.id,LV.monMsgs||[]);
+ return q?.msg?{t:'朋朋：'+clip(q.text,34)}:q?.run?{run:1,t:'朋朋比價中・'+LHM(q.at)+' 送出'}:null;
+}
+let quoteReadSerial=0;
+function loadMon(){
+ if(!LV.api||!LV.api.msgs)return Promise.resolve();
+ const n=++quoteReadSerial;
+ return LV.api.msgs(null,'peng','all').then(ms=>{if(n!==quoteReadSerial||!Array.isArray(ms))return;
+  const k=JSON.stringify(ms.map(m=>[m.id,m.at,m.ctx,m.bot,m.kind,m.body]));
+  if(k!==LV.monKey){LV.monKey=k;LV.monMsgs=ms;LV.sig='';if(S.tab==='life'&&!S.sheet)paint()}
+ }).catch(()=>{});
+}
 {const f=zoneLife;zoneLife=function(){const s=S.sub.life,real=s==='todo';if(real)S.sub.life='rout';let h;try{h=f()}finally{if(real)S.sub.life='todo'}
  const a=h.indexOf('<div class="seg" role="group" aria-label="生活分類">');if(a<0)return h;const e=h.indexOf('</div>',a)+6;let seg=h.slice(a,e);
  if(real)seg=seg.replace('aria-pressed="true"','aria-pressed="false"');
@@ -2825,7 +2856,7 @@ ACT.ltsave=id=>{const t=LT(id);if(!t)return;const v=(($('#ltName')||{}).value||'
  closeThen(()=>lw(id,null,{name:v.slice(0,200),note:n2.slice(0,500)},'存好了',{patch:{name:t.name,note:t.note}}))};
 ACT.supcmp=(id,el)=>{const u=DB.sup.find(x=>x.id===id);if(!u)return;if(supCmp(u)){openChat('peng','sup:'+id,el,null);return}
  LV.supRun[id]=1;LV.sig='';
- botAsk('peng',`請比價備品「${u.name}」${u.raw2&&u.raw2.note?'（'+u.raw2.note+'）':''}（備品編號 ${id}），列三家含運總價與到貨時間，推薦一家`,'sup:'+id);setTimeout(loadMon,3000)};
+ quoteAsk('sup:'+id,`請比價備品「${u.name}」${u.raw2&&u.raw2.note?'（'+u.raw2.note+'）':''}（備品編號 ${id}），列三家含運總價與到貨時間，推薦一家`);setTimeout(loadMon,3000)};
 {const f=ACT.buy;ACT.buy=id=>{const u=DB.sup.find(x=>x.id===id);if(!u)return;lw(id,'sup',{need:true},`${u.name}排進要買，可以請朋朋比價`,{patch:{need:false}})}}
 {const _s=sheetHTML;sheetHTML=function(){const a=(S.sheet||'').split(':');if(a[0]!=='ltodo')return _s();const t=LT(a[1]);if(!t)return shHead('這項不在了');
  return shHead(esc(clip(t.name,24)))+`<label class="f">要做什麼<input id="ltName" type="text" maxlength="200" autocomplete="off" value="${esc(t.name)}"></label><label class="f">備註<textarea id="ltNote" rows="3" maxlength="500">${esc(t.note)}</textarea></label><p class="note">${t.by&&t.by!=='Borry'?esc(nickOf(t.by))+' 加的・':''}${t.at?LMD(Date.parse(t.at))+' 加入':''}${t.done?'・已做完':''}</p><div class="btns">${B('存好這一項','ltsave',t.id,'pri wide')}</div><div class="mrow">${t.done?mb('改回沒做','ltundo',t.id):mb('✓ 做完','ltdone',t.id)}${mb('🗑 刪掉','ltdel',t.id)}</div>`}}
@@ -3601,7 +3632,7 @@ const hasBrand=u=>{const s=(u.name||'')+' '+((u.raw2&&u.raw2.note)||'');return /
 const NOBR='沒有指定品牌，先問老大需求再推薦';
 ACT.supcmp=(id,el)=>{const u=DB.sup.find(x=>x.id===id);if(!u)return;if(supCmp(u)){openChat('peng','sup:'+id,el,null);return}
  LV.supRun[id]=1;LV.sig='';const nb=!hasBrand(u);
- botAsk('peng',`請比價備品「${u.name}」${u.raw2&&u.raw2.note?'（'+u.raw2.note+'）':''}（備品編號 ${id}）。${nb?NOBR+'：先問我預算、用途、偏好，我回了你再推薦兩三個品牌，': ''}列三家含運總價與到貨時間，推薦一家`,'sup:'+id);setTimeout(loadMon,3000)};
+ quoteAsk('sup:'+id,`請比價備品「${u.name}」${u.raw2&&u.raw2.note?'（'+u.raw2.note+'）':''}（備品編號 ${id}）。${nb?NOBR+'：先問我預算、用途、偏好，我回了你再推薦兩三個品牌，': ''}列三家含運總價與到貨時間，推薦一家`);setTimeout(loadMon,3000)};
 {const f=zoneLife;zoneLife=function(){const h=f();if(S.sub.life!=='sup'||!LV.life)return h;
  const t=document.createElement('template');t.innerHTML=h;let ch=0;
  t.content.querySelectorAll('.rowi[data-card]').forEach(r=>{const b=r.querySelector('[data-act="supcmp"]'),u=b&&DB.sup.find(x=>x.id===r.getAttribute('data-card'));if(!u||supCmp(u)||hasBrand(u))return;
@@ -3653,15 +3684,17 @@ const wfStrip=n=>String(n||'').split('\n').filter(l=>!/^(付款方式|圖片)：
 const wfNum=s=>{const m=String(s||'').replace(/,/g,'').match(/\d+(?:\.\d+)?/);return m?+m[0]:null};
 const okImg=u=>/^https:\/\/[^\s"'<>]+$/i.test(u||'');
 let wfAt=0;function wfLoad(){if(Date.now()-wfAt<8000)return;wfAt=Date.now();loadMon()}
-function wfReply(w){const ms=LV.monMsgs||[];let q=-1;ms.forEach((m,i)=>{if(m.kind==='user'&&m.body.indexOf('【測試】')!==0&&Date.now()-m.at<14*864e5&&m.body.indexOf('想買編號 '+w.id)>-1)q=i});
- if(q<0)return null;const later=ms.slice(q+1).filter(m=>m.kind!=='user');if(!later.length)return{run:1,at:ms[q].at};
- const r=later.slice().reverse().find(m=>Object.keys(wfParse(m.body)).length)||later[0];return{msg:r,info:wfParse(r.body)}}
+function wfReply(w){
+ const q=quoteMatch('wish:'+w.id,LV.monMsgs||[]);
+ return q?.msg?{...q,info:wfParse(q.text)}:q;
+}
 function wfInfo(w){const x=w.raw2||{},nt0=wfNote(x.note),rp=wfReply(w),i=rp&&rp.info||{};
  return {price:w.noPrice?(i.price||''):nt(w.price),shop:w.shop&&!/還沒補/.test(w.shop)?w.shop:(i.shop||''),pay:nt0.pay||i.pay||'',url:w.url||i.url||'',img:okImg(nt0.img)?nt0.img:(okImg(i.img)?i.img:''),rp,
   fresh:{price:i.price&&wfNum(i.price)!=null&&(w.noPrice||wfNum(i.price)!==w.price),shop:i.shop&&i.shop!==w.shop,pay:i.pay&&i.pay!==nt0.pay,url:i.url&&i.url!==w.url,img:okImg(i.img)&&i.img!==nt0.img}}}
 const wimgH=(w,big)=>{const f=wfInfo(w);return `<div class="wimg${big?' wbig':''}" aria-hidden="true" style="background:${w.col}">${f.img?`<img src="${esc(f.img)}" alt="" referrerpolicy="no-referrer" loading="lazy" onerror="this.remove()">`:''}<span>${esc(w.ch)}</span></div>`};
 {const _w=wishCard;wishCard=function(w,i,n){let h=_w.apply(this,arguments);if(!LV.life||w.load)return h;
  h=h.replace(/<div class="wimg"[^>]*>[\s\S]*?<\/div><div class="wtx">/,()=>wimgH(w)+'<div class="wtx">');
+ if(w.noPrice&&!(w.pick!=null&&Array.isArray(w.cmp)&&w.cmp[w.pick]))h=h.replace(/(<p class="amt"[^>]*>)[^<]*/, '$1還沒有價格');
  h=h.replace(/^<div class="card cardx" data-card="([^"]*)">/,(m,id)=>`<div class="card cardx" data-card="${id}" data-act="copen" data-id="sheet|wdet:${id}">`);
  const st=w.st!=='bought'?wfReply(w):null,need=w.st!=='bought'&&w.noPrice&&!st&&!Array.isArray(w.cmp);
  const row=need?`<div class="mrow">${mb(bm('peng')+'先比價','wishfind',w.id)}<span class="cmpst">價格、通路、付款方式，沒指定品牌她會先問你</span></div>`:st?`<div class="mrow">${mb(bm('peng',st.run?'thinking':'','sm')+(st.run?'看找的進度':'看找到的'),'sheet','wdet:'+w.id)}<span class="cmpst${st.run?' run':''}">${st.run?'找資料中':'回了，點開看'}</span></div>`:'';
@@ -4730,7 +4763,7 @@ WRITE.push('ltplan','ltslot','ltown');
  const st=rp&&rp.msg?`<p class="wd2-st">${bm('peng','','sm')}<span>朋朋回了・${LMD(rp.msg.at)} ${LHM(rp.msg.at)}</span></p>`:rp&&rp.run?`<p class="wd2-st run">${bm('peng','thinking','sm')}<span>找資料中・${LHM(rp.at)} 送出，回來會出現在這裡</span></p>`:`<p class="wd2-st dim">${bm('peng','','sm')}<span>還沒比價</span></p>`;
  const cell=(l,v,nw)=>`<div class="wd2-c${v?'':' none'}"><small>${l}${nw?'<i>新</i>':''}</small><b>${esc(v||'還沒找到')}</b></div>`;
  const KEY=/^(價格|通路|付款方式|付費方式|連結|網址|圖片)\s*[：:]/;
- const rest=rp&&rp.msg?String(rp.msg.body).replace(/^［[^］]*］\s*/,'').split(/\n+/).map(l=>l.trim()).filter(l=>l&&!KEY.test(l.replace(/^[\-•*\d.、)）]+\s*/,''))):[];
+ const rest=rp&&rp.msg?String(rp.text).replace(/^［[^］]*］\s*/,'').split(/\n+/).map(l=>l.trim()).filter(l=>l&&!KEY.test(l.replace(/^[\-•*\d.、)）]+\s*/,''))):[];
  let site='';try{site=f.url?new URL(f.url).hostname.replace(/^www\./,''):''}catch(e){}
  return shHead(esc(w.name))
   +`<div class="wd2-hero">${wimgH(w,1)}<div class="wd2-hm"><p class="wd2-p">${esc(f.price||'還沒有價格')}</p><p class="wd2-s">${esc(f.shop||'通路還沒找到')}</p>${f.url?`<a class="wd2-l" href="${esc(f.url)}" target="_blank" rel="noopener noreferrer">${esc(site||'商品頁')} ↗</a>`:''}</div></div>`
@@ -4877,10 +4910,10 @@ function wcSegs(body){const out=[];out.gen=[];
   if(!cur){out.gen.push(l);return}cur.raw.push(l);if(m){const k=WCK[m[1]];if(!cur[k])cur[k]=m[2].trim()}else(cur.more=cur.more||[]).push(l)})});
  return out}
 function wcPlans(w){const rp=wfReply(w);let ps=[],gen=[];
- if(rp&&rp.msg){ps=wcSegs(rp.msg.body);gen=ps.gen.filter(l=>!/^（示範回覆）$/.test(l));
-  if(!ps.length){const i=wfParse(rp.msg.body);if(i.price||i.shop)ps=[{name:i.shop||'找到的',price:i.price,pay:i.pay,url:i.url,img:i.img,shop:i.shop,old:1,more:String(rp.msg.body).replace(/^［[^］]*］\s*/,'').split(/\n+/).map(l=>l.trim()).filter(l=>l&&!WCRE.test(l.replace(/^[\-•*\d.、)）]+\s*/,'')))}];gen=[]}}
+ if(rp&&rp.msg){ps=wcSegs(rp.text);gen=ps.gen.filter(l=>!/^（示範回覆）$/.test(l));
+  if(!ps.length){const i=wfParse(rp.text);if(i.price||i.shop)ps=[{name:i.shop||'找到的',price:i.price,pay:i.pay,url:i.url,img:i.img,shop:i.shop,old:1,more:String(rp.text).replace(/^［[^］]*］\s*/,'').split(/\n+/).map(l=>l.trim()).filter(l=>l&&!WCRE.test(l.replace(/^[\-•*\d.、)）]+\s*/,'')))}];gen=[]}}
  if(!ps.length&&!w.noPrice&&w.price){const n0=wfNote((w.raw2||{}).note);ps=[{name:w.shop&&!/還沒補/.test(w.shop)?w.shop:'這張卡存的',price:nt(w.price),pay:n0.pay,url:w.url,img:n0.img,saved:1}]}
- ps=ps.slice(0,4);ps.forEach(p=>{p.url=wcUrl(p.url);p.img=okImg(wcUrl(p.img))?wcUrl(p.img):'';p.n=wfNum(p.price)});
+ ps=ps.slice(0,4);ps.forEach(p=>{if(!p.saved)p.replyId=rp?.msg?.id;p.url=wcUrl(p.url);p.img=okImg(wcUrl(p.img))?wcUrl(p.img):'';p.n=wfNum(p.price)});
  const nums=ps.filter(p=>p.n!=null);if(ps.length>1&&nums.length){const lo=Math.min(...nums.map(p=>p.n));const c=nums.find(p=>p.n===lo);if(nums.filter(p=>p.n===lo).length<ps.length)c.cheap=1}
  if(ps.length>1){const s=ps.find(p=>/規格最好|規格最強|最高規/.test(p.mark||''));if(s)s.best=1}
  return {ps,rp,gen}}
@@ -4903,14 +4936,14 @@ function wcDet(w,p,i){let site='';try{site=p.url?new URL(p.url).hostname.replace
   +(kv.length?`<dl class="wc-kv">${kv.map(x=>`<dt>${x[0]}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl>`:'')
   +(p.url?`<a class="wc-lk" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">${esc(site||'商品頁')} ↗</a>`:'')
   +(said.length&&!p.saved?`<p class="wc-rh">另外說</p><div class="wc-raw">${said.slice(0,14).map(l=>`<p>${esc(clip(l,200))}</p>`).join('')}</div>`:'')
-  +(!p.saved?`<div class="btns">${B('存這個方案到這張卡','wcsave',w.id+'|'+i,'pri wide')}</div>`:'')+`</div>`}
+  +(!p.saved?`<div class="btns">${B('存這個方案到這張卡','wcsave',w.id+'|'+i+'|'+p.replyId,'pri wide')}</div>`:'')+`</div>`}
 {const _s=sheetHTML;sheetHTML=function(){const a=(S.sheet||'').split(':');if(a[0]!=='wdet')return _s();const w=W(a.slice(1).join(':'));if(!w)return shHead('這項不在了');
  const {ps,rp,gen}=wcPlans(w);let sel=LV.wcSel[w.id];if(sel!=null&&!ps[sel])sel=null;
  const st=rp&&rp.msg?`<p class="wd2-st">${bm('peng','','sm')}<span>朋朋回了・${LMD(rp.msg.at)} ${LHM(rp.msg.at)}${ps.length>1?`・比了 ${ps.length} 個方案`:''}</span></p>`:rp&&rp.run?`<p class="wd2-st run">${bm('peng','thinking','sm')}<span>比價中・${LHM(rp.at)} 送出，比好會變成比較卡</span></p>`:`<p class="wd2-st dim">${bm('peng','','sm')}<span>還沒比價</span></p>`;
  const ch=ps.find(p=>p.cheap),top=ch||ps[0];
  const sum=top?(ch?`最划算 ${wcPrice(ch).big}・${esc(clip(ch.name,16))}`:`${esc(wcPrice(top).big)}・${esc(clip(top.name,16))}`):'還沒有價格';
  const cols=ps.length<=3?ps.length:2;
- const save=ps.length&&!(ps.length===1&&ps[0].saved)?(()=>{const k=sel!=null?sel:Math.max(0,ps.indexOf(ch));const p=ps[k];return p&&!p.saved?`<div class="btns">${B(`存「${esc(clip(p.name,12))}」到這張卡`,'wcsave',w.id+'|'+k,'pri wide')}</div>`:''})():'';
+ const save=ps.length&&!(ps.length===1&&ps[0].saved)?(()=>{const k=sel!=null?sel:Math.max(0,ps.indexOf(ch));const p=ps[k];return p&&!p.saved?`<div class="btns">${B(`存「${esc(clip(p.name,12))}」到這張卡`,'wcsave',w.id+'|'+k+'|'+p.replyId,'pri wide')}</div>`:''})():'';
  return shHead(esc(w.name))
   +`<div class="wc-hero">${wimgH(w,1)}<div class="wc-hm"><p class="wc-sum">${sum}</p>${w.spec?`<p class="wc-note">${esc(clip(wfStrip(w.spec),60))}</p>`:''}</div></div>`+st
   +(ps.length?`<div class="wc-row" style="--wc-cols:${cols}">${ps.map((p,i)=>wcCard(w,p,i,sel)).join('')}</div>${ps.length>1?'<p class="wc-hint">點一張看細節</p>':''}${gen.length?`<div class="wc-raw wc-gen"><p class="wc-rh">${bm('peng','','sm')}朋朋說</p>${gen.slice(0,4).map(l=>`<p>${esc(clip(l.replace(/^（示範回覆）/,''),160))}</p>`).join('')}</div>`:''}`:(!rp?`<p class="note">按「先比價」，會找 2 到 4 個方案（不同通路或規格），變成比較卡；沒指定品牌會先問你需求。</p>`:''))
@@ -4918,7 +4951,7 @@ function wcDet(w,p,i){let site='';try{site=p.url?new URL(p.url).hostname.replace
   +`<div class="wd2-a">${rp?mb('開朋朋的對話','wfchat',w.id)+mb(bm('peng','','sm')+'再比一次','wishfind',w.id):B(bm('peng','','sm')+'先比價','wishfind',w.id,'pri')}${mb('✎ 編輯','ledit',w.id)}</div>`}}
 ACT.wcpick=v=>{const s=String(v),k=s.lastIndexOf('|'),id=s.slice(0,k),i=+s.slice(k+1);LV.wcSel[id]=LV.wcSel[id]===i?null:i;render('keep');
  setTimeout(()=>{const d=document.querySelector('#sheet .wc-det');if(d)d.scrollIntoView({behavior:RM?'auto':'smooth',block:'nearest'})},60)};
-ACT.wcsave=v=>{const s=String(v),k=s.lastIndexOf('|'),id=s.slice(0,k),w=W(id);if(!w)return;const p=wcPlans(w).ps[+s.slice(k+1)];if(!p||p.saved){toast('沒有新的資料可存');return}
+ACT.wcsave=v=>{const [id,idx,rev]=String(v).split('|'),w=W(id);if(!w||!rev)return;const p=wcPlans(w).ps[+idx];if(!p||p.saved||String(p.replyId)!==rev){toast('比價結果已變更，請重新打開這張卡');return}
  const x=w.raw2||{},pt={},old={};
  if(p.n!=null&&(w.noPrice||p.n!==w.price)){pt.price=p.n;old.price=x.price==null?null:x.price}
  const shop=p.shop&&p.shop!==p.name?`${p.name}（${p.shop}）`:p.name;if(shop&&shop!==x.shop){pt.shop=shop.slice(0,80);old.shop=x.shop||''}
@@ -4927,7 +4960,7 @@ ACT.wcsave=v=>{const s=String(v),k=s.lastIndexOf('|'),id=s.slice(0,k),w=W(id);if
  if(!Object.keys(pt).length){toast('這個方案已經存在卡上了');return}
  delete LV.wcSel[id];closeThen(()=>lw(id,'wish',pt,`存了「${clip(p.name,12)}」`,{patch:old}))};
 const WC_ASK=(w,id)=>`【請比價】老大想買「${w.name}」（想買編號 ${id}）${w.url?'，來源 '+w.url:''}${w.spec?'，備註：'+wfStrip(w.spec).replace(/\n/g,' '):''}。請比 2 到 4 個方案（同一商品不同通路，或不同規格），逐流會把每個方案變成一張比較卡。一個方案一段，段和段之間空一行，每段固定這幾行：\n方案：<通路或規格名>\n價格：NT$ …（含運總價）\n規格：<重點 2～3 項，用頓號分開>\n運費：…\n付款方式：…\n連結：https://…\n圖片：https://…\n查核：YYYY-MM-DD\n規格最好的那段多加一行「標記：規格最好」。價格一定寫含運總價的數字。沒有指定品牌的話，先問我預算、用途、偏好，我回了你再比。`;
-ACT.wishfind=id=>{const w=W(id);if(!w)return;LV.wishRun[id]='peng';LV.sig='';delete LV.wcSel[id];botAsk('peng',WC_ASK(w,id),'wish:'+id);setTimeout(loadMon,3000)};
+ACT.wishfind=id=>{const w=W(id);if(!w)return;LV.wishRun[id]='peng';LV.sig='';delete LV.wcSel[id];quoteAsk('wish:'+id,WC_ASK(w,id));setTimeout(loadMon,3000)};
 ACT.wishcmp=ACT.wishfind;
 WRITE.push('wcsave');
 window.__zlWC={segs:wcSegs,plans:wcPlans};
