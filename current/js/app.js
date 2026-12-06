@@ -3997,8 +3997,8 @@ ACT.pcxcopy=v=>{const [id,i]=v.split('|'),p=DB.proj.find(q=>q.id===id),q=p&&proj
   const L=DB.proj.filter(p=>p.raw&&p.raw.id&&['doing','delivered'].includes(p.raw.status));
   return shHead('併到哪個案子')+`<p class="note">「${esc(clip(t.title,30))}」會加在最後一步。確認加進去之後，才會收起原任務。</p>`+(L.length?`<div class="rows">${L.map(p=>{
    const n=jobMergeSteps(p.raw).length,full=n>=JOB_MERGE_MAX,label=esc(n+' 步・'+(p.due||''));
-   if(full)return `<div class="rowi"><div class="rowb" style="min-height:52px"><span class="tx"><b>${esc(p.title)}</b><small>已滿 ${JOB_MERGE_MAX} 步，無法再加</small></span></div></div>`;
-   return `<div class="rowi"><button type="button" class="rowb" data-act="jmergeto" data-id="${esc(id+'|'+p.id)}" style="min-height:52px"><span class="tx"><b>${esc(p.title)}</b><small>${label}</small></span><span class="rt"><span class="chev" aria-hidden="true">›</span></span></button></div>`;
+   if(full&&jobMergeTicket(id)?.pid!==p.id)return `<div class="rowi"><div class="rowb" style="min-height:52px"><span class="tx"><b>${esc(p.title)}</b><small>已滿 ${JOB_MERGE_MAX} 步，無法再加</small></span></div></div>`;
+   return `<div class="rowi"><button type="button" class="rowb" data-act="jmergeto" data-id="${esc(id+'|'+p.id)}" style="min-height:52px"><span class="tx"><b>${esc(p.title)}</b><small>${jobMergeTicket(id)?.pid===p.id?'確認前一次併入':label}</small></span><span class="rt"><span class="chev" aria-hidden="true">›</span></span></button></div>`;
   }).join('')}</div>`:`<div class="card"><p>目前沒有進行中的案子可以併。先用「轉成案子」。</p></div>`)}
  return h}}
 const jSnap=c=>(c.progressSteps||[]).map(s=>({name:s.name,status:s.status,note:s.note||''}));
@@ -4020,11 +4020,24 @@ function jobStepsEqual(a,b){
  return a.length===b.length&&a.every((x,i)=>jobStepKeys.every(k=>(x?.[k]||'')===(b[i]?.[k]||'')));
 }
 function jobStepCopy(s){return Object.fromEntries(jobStepKeys.map(k=>[k,s[k]||'']));}
+// Only opaque task/project IDs and digests are kept in this browser, not task or step text.
+const jobMergeTicketKey=id=>'current:merge-check:v1:'+id;
+const jobMergeStore=()=>window.__demo?sessionStorage:localStorage;
+function jobMergeTicket(id){
+ try{const v=JSON.parse(jobMergeStore().getItem(jobMergeTicketKey(id))||'null');
+  return v&&typeof v.pid==='string'&&/^[a-f0-9]{64}$/.test(v.before)&&/^[a-f0-9]{64}$/.test(v.after)?v:null;
+ }catch(e){return null}
+}
+async function jobMergeDigest(steps){
+ const raw=new TextEncoder().encode(JSON.stringify(steps.map(jobStepCopy)));
+ return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',raw)),v=>v.toString(16).padStart(2,'0')).join('');
+}
+
 ACT.jmergeto=v=>{
  const [tid,pid]=v.split('|'),t=DB.todo.find(q=>q.id===tid),p=DB.proj.find(q=>q.id===pid),api=LV.api;
  if(!t?.raw||!p?.raw||!api?.act||!api?.get||tid===pid){toast('目前無法確認原任務與目標案子，沒有併入');return}
  const full=()=>toast('這個案子已滿 '+JOB_MERGE_MAX+' 步，原任務保留。請選其他案子。');
- if(jobMergeSteps(p.raw).length>=JOB_MERGE_MAX){full();return}
+ if(jobMergeSteps(p.raw).length>=JOB_MERGE_MAX&&jobMergeTicket(tid)?.pid!==pid){full();return}
  const keys=['todo:'+tid,'proj:'+pid], busy=()=>keys.some(k=>jobMergeBusy.has(k));
  if(busy())return;
  closeThen(async()=>{
@@ -4036,20 +4049,37 @@ ACT.jmergeto=v=>{
    if(fresh?.id!==pid||!['doing','delivered'].includes(fresh.status)||!Array.isArray(fresh.progressSteps)){
     toast('目標案子已變動，原任務保留。');return;
    }
-   const old=jobMergeSteps(fresh).map(jobStepCopy);
-   if(old.length>=JOB_MERGE_MAX){full();await reload();return}
-   const next=old.concat(jobStepCopy({name:String(t.raw.title||'交辦').slice(0,80),status:'pending',note:clip(WHYOF(t.raw),90)}));
-   let saved;
-   try{saved=await api.act(pid,'steps',{steps:next})}
-   catch(e){toast('寫入未確認，原任務保留。請先確認案子再試。');await reload();return}
+   let old=jobMergeSteps(fresh).map(jobStepCopy), next, ticket=jobMergeTicket(tid), already=false;
+   if(ticket&&ticket.pid!==pid){toast('另一個案子的前次併入還待確認，原任務保留。');return}
+   let sig;
+   try{sig=await jobMergeDigest(old)}
+   catch(e){toast('無法安全確認這次併入，原任務保留。');return}
+   if(ticket&&sig===ticket.after){
+    next=old;old=old.slice(0,-1);already=true;
+   }else{
+    if(ticket&&sig!==ticket.before){toast('前次寫入待確認，且案子步驟已變動。原任務保留。');return}
+    if(old.length>=JOB_MERGE_MAX){full();await reload();return}
+    next=old.concat(jobStepCopy({name:String(t.raw.title||'交辦').slice(0,80),status:'pending',note:clip(WHYOF(t.raw),90)}));
+    try{
+     ticket={pid,before:sig,after:await jobMergeDigest(next)};
+     jobMergeStore().setItem(jobMergeTicketKey(tid),JSON.stringify(ticket));
+    }catch(e){toast('無法保留重試紀錄，原任務保留。');return}
+   }
+   let saved=already?fresh:null;
+   if(!already){try{saved=await api.act(pid,'steps',{steps:next})}catch(e){/* The write may have reached the server. Verify before retrying. */}}
    if(saved?.id!==pid||!jobStepsEqual(jobMergeSteps(saved),next)){
     try{saved=await api.get(pid)}catch(e){saved=null}
    }
    if(saved?.id!==pid||!jobStepsEqual(jobMergeSteps(saved),next)){
     toast('還沒確認步驟真的加進去，原任務保留。');await reload();return;
    }
-   let dropped=true;
-   try{await api.act(tid,'deleted')}catch(e){dropped=false}
+   let dropped=false;
+   try{
+    const source=await api.act(tid,'deleted');
+    dropped=source?.id===tid&&source.status==='dropped';
+   }catch(e){}
+   if(!dropped){try{const source=await api.get(tid);dropped=source?.id===tid&&source.status==='dropped'}catch(e){}}
+   if(dropped){try{jobMergeStore().removeItem(jobMergeTicketKey(tid))}catch(e){}}
    await reload();
    setTimeout(()=>ACT.page('proj:'+pid),150);
    if(!dropped){toast('步驟已加進去，原任務未收起。請先核對兩邊。');return}
