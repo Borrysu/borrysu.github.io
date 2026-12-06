@@ -393,14 +393,35 @@ function render(dir){const R=document.documentElement,stockFocus=document.active
 
 /* ---------- 導航：自己記堆疊，系統返回也走同一條 ---------- */
 const snap=()=>({tab:S.tab,sub:Object.assign({},S.sub),filt:S.filt,sheet:S.sheet,page:S.page,chat:S.chat});
-function go(patch,dir){H.push(snap());if(patch.tab&&patch.tab!==S.tab)scrollY[S.tab]=window.scrollY;Object.assign(S,patch);S.err='';
- try{history.pushState({n:H.length},'');usedH=true}catch(e){usedH=false}
+// A shortcut and its result stay in the room's browser history.
+const pengForward=new Map();let pengHistoryId=0;
+function go(patch,dir,localReturn){pengForward.clear();const insidePeng=S.tab==='life'&&(!patch.tab||patch.tab==='life')&&H.some(x=>x.pengReturn);H.push({...snap(),...(localReturn?{pengReturn:localReturn}:{})});if(patch.tab&&patch.tab!==S.tab)scrollY[S.tab]=window.scrollY;Object.assign(S,patch);S.err='';
+ const pengId=(localReturn||insidePeng)?++pengHistoryId:null;if(pengId)H.at(-1).pengId=pengId;
+ try{history.pushState({n:H.length,...(pengId?{pengId}:{})},'');usedH=true}catch(e){usedH=false}
  render(dir);if(patch.tab&&!patch.sheet&&!patch.page)window.scrollTo(0,scrollY[patch.tab]||0)}
-function pop(){const n=H.pop();if(!n)return;const wasTab=S.tab;Object.assign(S,n);S.err='';
+function pop(){const n=H.pop();if(!n)return;const {pengReturn,pengId,...last}=n,wasTab=S.tab;
+ if(pengId&&S.tab==='life'){pengForward.set(pengId,{last:snap(),backMeta:pengReturn,y:window.scrollY})}
+ Object.assign(S,last);S.err='';
  render(wasTab!==S.tab?(S.layout===2&&S.tab==='today'?'zout':'goR'):'keep');if(wasTab!==S.tab)window.scrollTo(0,scrollY[S.tab]||0);
+ if(pengReturn&&S.tab==='life'&&S.sub.life==='overview'&&!S.sheet&&!S.page){
+  window.scrollTo(0,pengReturn.y);
+  requestAnimationFrame(()=>{if(S.tab==='life'&&S.sub.life==='overview'&&!S.sheet&&!S.page)$(pengReturn.selector)?.focus({preventScroll:true})})
+ }
  if(after){const f=after;after=null;f()}}
 function back(){if(!H.length)return;if(usedH){try{history.back();return}catch(e){}}pop()}
-addEventListener('popstate',pop);
+addEventListener('popstate',e=>{
+ const target=e.state,n=target?.n??0;
+ if(n>H.length&&target?.pengId){
+  const next=pengForward.get(target.pengId);
+  if(n!==H.length+1||!next||S.tab!=='life')return;
+  const {last,backMeta,y}=next;
+  if(backMeta?S.sub.life!=='overview':!H.some(x=>x.pengReturn))return;
+  H.push({...snap(),pengId:target.pengId,...(backMeta?{pengReturn:{...backMeta,y:window.scrollY}}:{})});
+  Object.assign(S,last);S.err='';render('keep');
+  if(!S.sheet&&!S.page){window.scrollTo(0,y);$('#peng-room-heading')?.focus({preventScroll:true})}return;
+ }
+ pop();
+});
 function closeThen(fn){if(S.sheet){after=fn;back()}else fn()}
 
 /* ---------- 回饋 ---------- */
@@ -411,7 +432,7 @@ function leave(id,fn){const els=id?document.querySelectorAll(`#view [data-card="
  if(RM||!els.length){fn();return}els.forEach(e=>e.classList.add('leaving'));setTimeout(fn,180)}
 const WRITE=['pick','pickalt','snooze','unsnooze','del','restore','done','buy','bought','cmd','send','bindok','unbind','take','saverout','add'];
 const ACT={
- setL(id){S.layout=+id;S.sheet=S.page=null;H.length=0;S.tab='today';S.filt='all';render('fadein');window.scrollTo(0,0)},
+ setL(id){S.layout=+id;S.sheet=S.page=null;H.length=0;pengForward.clear();S.tab='today';S.filt='all';render('fadein');window.scrollTo(0,0)},
  setS(id){S.skin=+id;render('fadein')},
  setSt(id){S.st=id;render('fadein')},
  retry(){S.st='loading';render();setTimeout(()=>{S.st='ok';render('fadein')},RM?0:900)},
@@ -7287,13 +7308,20 @@ function pengRoomNav(key){
  return `<nav class="peng-nav" aria-label="朋朋房間入口">${Object.entries(PENG_SECTIONS).map(([id,x])=>`<button type="button" class="peng-nav-btn" data-act="pengSection" data-id="life:${id}" aria-pressed="${g===id}"><span class="peng-icon">${pengGlyph(x.path)}</span><span><b>${x.label}</b><small>${x.hint}</small></span></button>`).join('')}</nav>
  ${next.length?`<div class="peng-switch" role="group" aria-label="${g==='wish'?'購物清單':'例行與備品清單'}">${next.map(([id,n])=>`<button type="button" data-act="pengSub" data-id="${id}" aria-pressed="${key===id}">${n}</button>`).join('')}</div>`:''}`;
 }
-function pengRoomFocus(key,target){
+function pengRoomFocus(key,target,origin){
+ const route=key!=='overview'&&S.tab==='life'&&S.sub.life==='overview'&&!S.sheet&&!S.page&&origin;
  const available=Object.hasOwn(PENG_SECTIONS,key)||key==='ord'||key==='sup';if(!available)return;
- ACT.sub('life:'+key);requestAnimationFrame(()=>{if(S.tab!=='life'||S.sub.life!==key||S.sheet||S.page)return;const el=target?$(target):$('#peng-room-heading');if(el)el.focus({preventScroll:!target})});
+ if(route)go({sub:{...S.sub,life:key}},'keep',{y:window.scrollY,selector:origin});else ACT.sub('life:'+key);requestAnimationFrame(()=>{if(S.tab!=='life'||S.sub.life!==key||S.sheet||S.page)return;const el=target?$(target):$('#peng-room-heading');if(el)el.focus({preventScroll:!target})});
 }
-ACT.pengSection=id=>{const key=String(id||'').replace(/^life:/,'');pengRoomFocus(PENG_LAST[key]||key)};
+ACT.pengSection=id=>{
+ const key=String(id||'').replace(/^life:/,'');
+ if(key==='overview'&&S.sub.life!=='overview'&&H.at(-1)?.pengReturn&&!S.sheet&&!S.page){ACT.pengBackToday();return}
+ pengRoomFocus(PENG_LAST[key]||key)
+};
 ACT.pengSub=id=>pengRoomFocus(id);
-ACT.lifeCapture=()=>pengRoomFocus('todo','#ltIn');
+ACT.lifeCapture=()=>pengRoomFocus('todo','#ltIn','#view [data-act=lifeCapture]');
+ACT.pengTodayTodo=()=>pengRoomFocus('todo',null,'#view [data-act=pengTodayTodo]');
+ACT.pengBackToday=()=>{if(H.at(-1)?.pengReturn&&S.tab==='life'&&!S.sheet&&!S.page)back()};
 function lifeOverview(){
  const has=!!LV.life&&!E(),fresh=has&&S.st!=='offline'&&LV.net!=='offline';
  const todo=has?ltodos().filter(t=>!t.done):[],allRoutine=has?routs():[],routine=allRoutine.filter(routDue),stock=has?tobuy():[];
@@ -7311,7 +7339,7 @@ function lifeOverview(){
     ${list.length?`<ul class="peng-queue">${list.slice(0,4).map(x=>`<li${key==='todo'?' class="peng-action-row"':''}><button type="button" data-act="sheet" data-id="${esc(open+x.id)}"><span><b>${esc(x.name)}</b>${key==='todo'&&x.note?`<small class="peng-task-note">${esc(x.note)}</small>`:key==='sup'?`<small class="peng-task-note">${esc(x.cat)}</small>`:''}</span>${key!=='todo'?`<span class="peng-row-verb">${verb}</span>`:''}</button>${key==='todo'?action(x):''}</li>`).join('')}</ul>`:`<p class="peng-empty">${has?empty:'尚未讀到清單'}</p>`}
   ${key==='todo'?recent:''}
   ${key==='rout'?`<div class="mrow"><button type="button" class="peng-text" data-act="pengCareQueue" data-id="due">看全部到期${has?`（${list.length}）`:''}</button></div>
-  ${pendingCare?`<div class="peng-recent"><p class="note">另有 ${pendingCare} 項缺日期或週期，不列入到期。</p><button type="button" class="peng-text" data-act="pengCareQueue" data-id="missing">看待補資料（${pendingCare}）</button></div>`:''}`:key==='sup'?`<button type="button" class="peng-text" data-act="pengStockQueue" data-id="need"${has?'':' disabled'}>${has?`看要補貨（${list.length}）`:'備品清單尚未讀到'}</button>`:`<button type="button" class="peng-text" data-act="pengSub" data-id="todo">看全部待辦</button>`}
+  ${pendingCare?`<div class="peng-recent"><p class="note">另有 ${pendingCare} 項缺日期或週期，不列入到期。</p><button type="button" class="peng-text" data-act="pengCareQueue" data-id="missing">看待補資料（${pendingCare}）</button></div>`:''}`:key==='sup'?`<button type="button" class="peng-text" data-act="pengStockQueue" data-id="need"${has?'':' disabled'}>${has?`看要補貨（${list.length}）`:'備品清單尚未讀到'}</button>`:`<button type="button" class="peng-text" data-act="pengTodayTodo">看全部待辦</button>`}
  </section>`;
  return `<div class="peng-today" aria-label="今天的生活安排">
    <div class="peng-today-head"><p>先做眼前的事；想買和到貨到購物看。</p><button type="button" class="peng-primary" data-act="lifeCapture"${fresh?'':' disabled'}><span aria-hidden="true">＋</span> 新增待辦</button></div>
@@ -7334,7 +7362,7 @@ function lifeOverview(){
  const replacement=document.createElement('template');
  replacement.innerHTML=`<header class="peng-room-head"><div><h1>朋朋房間</h1><p>${load}</p></div>
   <button type="button" class="peng-room-chat" data-act="bot" data-id="peng">${bm('peng')}<span>找朋朋</span></button></header>`+
-  pengRoomNav(key)+`<h2 class="peng-page-title" id="peng-room-heading" tabindex="-1">${pengTabTitle()}</h2>`;
+  pengRoomNav(key)+((key!=='overview'&&H.at(-1)?.pengReturn)?'<button type="button" class="peng-text" data-act="pengBackToday">回朋朋今天</button>':'')+`<h2 class="peng-page-title" id="peng-room-heading" tabindex="-1">${pengTabTitle()}</h2>`;
  // 既有目標與動態仍可用，移到操作清單之後，不用先捲過整張大卡。
  if(head){if(title){const sub=document.createElement('h2');sub.textContent='生活目標';title.replaceWith(sub)}
   head.classList.add('life-overview-hero');
@@ -7539,7 +7567,7 @@ let careView='all';
 ACT.pengCareQueue=key=>{
  if(S.tab!=='life'||S.sub.life!=='overview'||!['due','missing'].includes(key))return;
  careView=key;
- pengRoomFocus('rout',`[data-act="careView"][data-id="${key}"]`)
+ pengRoomFocus('rout',`[data-act="careView"][data-id="${key}"]`,`#view [data-act=pengCareQueue][data-id="${key}"]`)
 };
 ACT.careView=k=>{
  if(S.tab!=='life'||S.sub.life!=='rout'||!Object.hasOwn(CARE_VIEWS,k))return;
@@ -8015,7 +8043,7 @@ let pengStockScope='all';
 const stockScopeButton=id=>'#pengStockScope [data-id="'+id+'"]';
 ACT.pengStockQueue=id=>{
  if(S.tab!=='life'||S.sub.life!=='overview'||!LV.life||E()||!Object.hasOwn(PENG_STOCK_LABELS,id))return;
- pengStockScope=id;pengRoomFocus('sup',stockScopeButton(id));
+ pengStockScope=id;pengRoomFocus('sup',stockScopeButton(id),'#view [data-act=pengStockQueue]');
  $(stockScopeButton(id))?.focus({preventScroll:true})
 };
 ACT.pengStockFilter=id=>{
