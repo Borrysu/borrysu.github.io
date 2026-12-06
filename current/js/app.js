@@ -7388,6 +7388,8 @@ const careLabel=k=>k==='rout'?'例行':'備品';
 const careFocus=selector=>requestAnimationFrame(()=>$(selector)?.focus());
 function careForm(k){
  const d=CARE_DRAFT[k],r=k==='rout',n=careLabel(k),locked=!careReady()||!!d.pending||!!d.uncertain;
+ if(d.api&&d.api!==LV.api)return `<div class="addtop"><p class="note">這次核對屬於原本的連線，不能用目前清單確認。</p><button type="button" class="btn ghost" data-act="careFinish" data-id="${k}">結束核對，不重送</button></div>`;
+ if(d.collapsed&&d.uncertain)return `<div class="addtop"><button type="button" class="btn pri" data-act="add" id="careAdd">繼續核對${n}</button><p class="note">原本填的內容還在，不會重送。</p></div>`;
  if(!d.open)return `<div class="addtop"><button type="button" class="btn pri peng-care-add" data-act="add" id="careAdd"${!careReady()?' disabled':''}>＋ 新增${n}</button>${d.savedId?`<p class="note" role="status">已新增${n}。 <button type="button" class="peng-text" data-act="careSaved" data-id="${esc(d.savedId)}">看剛新增的${n}</button></p>`:''}</div>`;
  return `<form id="pengCareForm" class="peng-care-form" aria-labelledby="careTitle" aria-busy="${!!d.pending}" data-kind="${k}" novalidate>
   <h3 id="careTitle">新增${n}</h3>
@@ -7398,14 +7400,15 @@ function careForm(k){
    <label class="f">${r?'上次做的日期':'上次購買日期'}（選填）<input id="careDate" name="date" type="date" max="${today()}" value="${esc(d.date||'')}"${locked?' disabled':''}></label>
   </div>
   ${d.error?`<p class="err" role="alert" tabindex="-1" id="careError">${esc(d.error)}</p>`:''}
-  <div class="btns">${d.uncertain?`<button type="button" class="btn pri" data-act="careRead" data-id="${k}"${!careReady()||d.pending?' disabled':''}>查儲存結果</button>`:`<button type="submit" class="btn pri"${locked?' disabled':''}>${d.pending?'儲存中…':'儲存'+n}</button>`}
-   ${d.uncertain?`<button type="button" class="btn ghost" data-act="careDismiss" data-id="${k}"${d.pending?' disabled':''}>結束檢查，不重送</button>`:`<button type="button" class="btn ghost" data-act="careCancel" data-id="${k}"${d.pending?' disabled':''}>取消</button>`}</div>
+  ${d.uncertain?.candidates?.length?`<ul class="peng-queue" aria-label="可能相符的項目">${d.uncertain.candidates.map(x=>`<li><button type="button" data-act="careCandidate" data-id="${esc(x.id)}"><span><b>${esc(x.name)}</b><small>${esc(x.detail)}・${x.previous?'送出前已有':'可能相符，尚不能確認是本次'}</small></span></button></li>`).join('')}</ul>`:''}
+  <div class="btns">${d.uncertain?.checked&&d.uncertain.candidates?.length?`<button type="button" data-act="careFinish" data-id="${k}" class="btn ghost"${d.pending?' disabled':''}>核對完畢，不重送</button>`:''}${d.uncertain?.checked&&!d.uncertain.candidates?.length?`<button type="button" data-act="careBeginAgain" data-id="${k}" class="btn ghost"${d.pending?' disabled':''}>保留原內容，準備另存</button>`:''}${d.uncertain?`<button type="button" class="btn pri" data-act="careRead" data-id="${k}"${!careReady()||d.pending?' disabled':''}>查儲存結果</button>`:`<button type="submit" class="btn pri"${locked?' disabled':''}>${d.pending?'儲存中…':'儲存'+n}</button>`}
+   ${d.uncertain?`<button type="button" class="btn ghost" data-act="careDismiss" data-id="${k}"${d.pending?' disabled':''}>收起核對，保留輸入</button>`:`<button type="button" class="btn ghost" data-act="careCancel" data-id="${k}"${d.pending?' disabled':''}>取消</button>`}</div>
  </form>`
 }
 ACT.add=()=>{
  const k=S.tab==='life'&&S.sub.life==='sup'?'sup':'rout',d=CARE_DRAFT[k];
  if(!careReady()){toast('生活清單還沒連上');return}
- d.open=true;
+ d.open=true;d.collapsed=false;
  if(careHere(k))careRefresh();else ACT.sub('life:'+k);
  careFocus(d.uncertain?'#careError':'#careName')
 };
@@ -7415,7 +7418,22 @@ ACT.careCancel=k=>{
 };
 ACT.careDismiss=k=>{
  const d=CARE_DRAFT[k];if(!d?.uncertain||d.pending)return;
- CARE_DRAFT[k]={};careRefresh();careFocus('#careAdd');toast('已結束檢查，沒有重送；可先從清單核對')
+ d.collapsed=true;careRefresh();careFocus('#careAdd');toast('已收起核對，原本的內容還在，沒有重送')
+};
+ACT.careCandidate=id=>{
+ const k=S.sub.life,d=CARE_DRAFT[k],row=LI(id);
+ if(d?.api!==LV.api||!row||row.k!==k||!d?.uncertain?.candidates?.some(x=>String(x.id)===String(id)))return;
+ ACT.careSaved(id)
+};
+ACT.careFinish=k=>{
+ const d=CARE_DRAFT[k];if(!d||d.pending||!careHere(k)||!(d.api!==LV.api||d.uncertain?.checked&&d.uncertain.candidates?.length))return;
+ CARE_DRAFT[k]={};carePaint(k,'#careAdd');toast('已結束核對，沒有再儲存')
+};
+ACT.careBeginAgain=k=>{
+ const d=CARE_DRAFT[k],q=d?.uncertain;
+ if(!q?.checked||q.candidates?.length||d.pending||d.api!==LV.api||!careHere(k))return;
+ d.uncertain=null;d.error='上次仍未確認，可能晚到。核對後自行按儲存才會另存一筆。';
+ carePaint(k,'#careError')
 };
 ACT.careSaved=id=>{
  const x=LI(id);if(!x||!['rout','sup'].includes(x.k)){toast('這項還沒從清單讀到');return}
@@ -7435,6 +7453,9 @@ document.addEventListener('submit',e=>{
  void careSave(form)
 });
 function careReceipt(k,d,row){
+ if(String(row.name??'')!==d.patch.name||(k==='sup'&&d.patch.cat&&String(row.cat??'')!==d.patch.cat)){
+  d.error='清單回傳的名稱或分類不同，這次還沒確認，沒有重送。';return false
+ }
  const hasDate=row.last_date!=null&&row.last_date!=='';
  if((d.patch.last_date||'')!==(hasDate?row.last_date:'')||(k==='rout'&&careCycle(row.cycle_days)!==(d.patch.cycle_days??null))){
   d.error='清單回傳的日期或週期與你填的不一致，沒有重送。';return false
@@ -7442,12 +7463,23 @@ function careReceipt(k,d,row){
  if(k==='sup')S.open['c'+(CLN(row.cat)||'其他')]=true;
  CARE_DRAFT[k]={savedId:row.id};return true
 }
-async function careFind(k,d){
- const a=await readLife(),id=d.uncertain?.id;
- // Without an acknowledged ID, a same-name row is not proof that this write succeeded.
- const row=id&&a.items.find(x=>x.id===id&&x.kind===k);
- if(!row){d.error=id?'清單還沒讀到這筆，請稍後再查，沒有重送。':'沒收到這一筆的編號，不能確認有沒有存。請從清單核對，沒有重送。';return false}
- return careReceipt(k,d,row)
+async function careFind(k,d,manual=false){
+ const q=d.uncertain,proof={};
+ if(!q||d.api!==LV.api)return false;
+ q.checked=false;q.candidates=[];
+ const a=await readLife(d.api,proof),id=q.id;
+ if(CARE_DRAFT[k]!==d||d.api!==LV.api||!proof.seq||proof.seq!==LIFE_READ.applied||proof.seq!==LIFE_READ.issued||proof.epoch!==LIFE_READ.epoch){
+  d.error='這次沒讀到最新清單，稍後可再查，沒有重送。';return false
+ }
+ const exact=id?a.items.filter(x=>String(x.id)===String(id)&&x.kind===k&&x.status!=='dropped'):[];
+ if(exact.length===1)return careReceipt(k,d,exact[0]);
+ if(!manual||id){d.error=id?'清單還沒讀到這筆，沒有重送。':'這次儲存還沒確認，請查清單。沒有重送。';return false}
+ q.candidates=a.items.filter(x=>x.id&&x.kind===k&&x.status!=='dropped'&&String(x.name??'')===d.patch.name)
+  .map(x=>({id:x.id,name:x.name,previous:d.previous.has(String(x.id)),
+   detail:k==='sup'?(x.cat||'未分類'):(careCycle(x.cycle_days)?'每 '+careCycle(x.cycle_days)+' 天':'週期未填')+(careDay(x.last_date)===null?'／日期未填':'／'+x.last_date)}));
+ q.checked=true;
+ d.error=q.candidates.length?'找到可能相符的項目；同名不等於這次已存。可開原項核對，沒有重送。':'目前沒有相符項目，原先的儲存可能晚到。沒有重送。';
+ return false
 }
 async function careSave(form){
  const k=form.dataset.kind,d=CARE_DRAFT[k];if(!d?.open||d.pending||d.uncertain||!careReady())return;
@@ -7460,13 +7492,16 @@ async function careSave(form){
  const patch={name};if(date)patch.last_date=date;
  if(r&&cyc!==null)patch.cycle_days=cyc;
  if(!r&&extra)patch.cat=extra.slice(0,50);
- d.error='';d.pending=true;d.patch=patch;careRefresh();
+ d.error='';d.pending=true;d.patch=patch;d.api=LV.api;d.previous=new Set((LV.life?.items||[]).map(x=>String(x.id)));careRefresh();
  try{
-  const reply=await LV.api.lifeSet(null,k,patch),row=Array.isArray(reply)&&reply.length===1?reply[0]:reply;
-  d.uncertain={id:row?.ok===false||row?.success===false?null:row?.id||null};
+  const reply=await d.api.lifeSet(null,k,patch),row=Array.isArray(reply)&&reply.length===1?reply[0]:reply;
+  if(reply===false||row?.ok===false||row?.success===false){
+   d.error='沒有存上，原本填的內容還在。';return
+  }
+  d.uncertain={id:row?.id||null};
   await careFind(k,d)
  }catch(err){
-  if(!d.uncertain&&['state','forbidden','shape'].includes(err?.kind))d.error='沒有存上，原本填的內容還在。';
+  if(!d.uncertain&&([400,401,403,422].includes(err?.status)||['state','forbidden','validation'].includes(err?.kind)))d.error='沒有存上，原本填的內容還在。';
   else{d.uncertain ||= {id:null};d.error='沒有確認已存，保留原本內容，沒有重送。'}
  }finally{
   d.pending=false;
@@ -7474,9 +7509,9 @@ async function careSave(form){
  }
 }
 ACT.careRead=async k=>{
- const d=CARE_DRAFT[k];if(!d?.uncertain||d.pending||!careReady())return;
- d.pending=true;d.error='';careRefresh();
- try{await careFind(k,d)}catch(e){d.error='清單現在讀不到。沒有重送，可稍後再查。'}
+ const d=CARE_DRAFT[k];if(!d?.uncertain||d.pending||!careReady()||d.api!==LV.api)return;
+ d.pending=true;d.error='';d.uncertain.checked=false;d.uncertain.candidates=[];careRefresh();
+ try{await careFind(k,d,true)}catch(e){d.error='清單現在讀不到。沒有重送，可稍後再查。'}
  finally{d.pending=false;carePaint(k,CARE_DRAFT[k]===d?'#careError':'#careAdd')}
 };
 {const before=zoneLife;zoneLife=function(){
