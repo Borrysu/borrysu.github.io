@@ -368,6 +368,7 @@ function render(dir){const R=document.documentElement,stockFocus=document.active
  const fl=$('#fontlink'),href=`https://fonts.googleapis.com/css2?${FONTS[S.skin]}&display=swap`;if(fl.getAttribute('href')!==href)fl.setAttribute('href',href);
  renderProto();renderTabs();$('#offline').hidden=S.st!=='offline';
  const v=$('#view'),vh=viewHTML();if(v.__h!==vh||!v.firstChild){if(v.firstChild&&v.__h&&(!dir||dir==='keep'))morphInto(v,vh);else v.innerHTML=vh;v.__h=vh}v.className='';   /* v177：畫面字串沒變就不重寫，不然補丁加上的頭像會被清掉再閃一下 */
+ if(S.tab==='life'&&S.sub.life==='wish')pengWishSearchPaint(v);
  if(dir&&dir!=='keep'){void v.offsetWidth;v.className=dir}
  const pg=$('#page'),sh=$('#sheet'),sc=$('#scrim'),bgs=[v,$('#top'),$('#dock'),document.querySelector('.tabs')];
  if(S.page){const ph=pageHTML();if(pg.__h!==ph||pg.hidden||!pg.firstChild){if(!pg.hidden&&pg.firstChild&&shownPage===S.page)morphInto(pg,ph);else pg.innerHTML=ph;pg.__h=ph}pg.hidden=false;if(shownPage!==S.page){if(!shownPage){pg.scrollTop=0;requestAnimationFrame(()=>pg.classList.add('in'))}const b=$('#pBack');if(b&&!S.sheet)b.focus({preventScroll:true})}}
@@ -605,6 +606,43 @@ function wishCard(w,i,n){
 const lifeTabs=()=>[['wish','想買 '+(E()?0:DB.wish.filter(w=>w.st!=='bought').length)],['ord','訂單 '+(E()?0:DB.orders.length)]];
 /* Shopping: a note in this room is not a confirmed order. */
 let pengWishBusy=false,pengWishDraft='',pengWishError='',pengWishPending=null;
+let pengWishQuery='',pengWishComposing=false;
+const pengWishNorm=x=>String(x??'').normalize('NFKC').trim().toLowerCase();
+function pengWishSearchPaint(root=$('#view')){
+ const input=root?.querySelector('#pengWishSearch');if(!input)return;
+ const words=pengWishNorm(pengWishQuery).split(/\s+/).filter(Boolean),has=words.length>0;
+ const matches=new Set(DB.wish.filter(w=>words.every(q=>[w.name,w.raw,w.spec].some(x=>pengWishNorm(x).includes(q)))).map(w=>String(w.id)));
+ const shelves=[...root.querySelectorAll('#pengWishWanted .stack > [data-sw],#pengWishWanted .stack > [data-card],#pengWishBought [data-wish-find]')];
+ let pending=0,marked=0;
+ for(const node of shelves){
+  const isBought=node.hasAttribute('data-wish-find');
+  const show=!has||matches.has(node.dataset.wishFind||node.dataset.sw||node.dataset.card);
+  node.hidden=!show;if(show){if(isBought)marked++;else pending++}
+ }
+ const status=root.querySelector('#pengWishFindStatus');
+ const message=has?(pending+marked?'想買 '+pending+' 項；自己標成已買 '+marked+' 項。':'沒有符合的品項。可以換個關鍵字，或清除搜尋。'):'只查現有清單，不會新增或詢價。';
+ if(status&&status.textContent!==message)status.textContent=message;
+ const reset=root.querySelector('[data-act=pengWishClear]');if(reset)reset.disabled=!input.value;
+ const empty=root.querySelector('#pengWishEmpty');if(empty)empty.hidden=has;
+ const shelf=root.querySelector('#pengWishBought');if(shelf){
+  const found=shelf.querySelector('[data-wish-find-count]');
+  if(found){const txt=has?' · '+marked+' 項符合':'';if(found.textContent!==txt)found.textContent=txt}
+  if(shelf.dataset.wishActive!==(has?'yes':'no')){
+   shelf.dataset.wishActive=has?'yes':'no';
+   shelf.open=has?marked>0:!!S.open.pengBought;
+  }else if(has&&marked>0&&shelf.dataset.wishNone==='yes')shelf.open=true;
+  shelf.dataset.wishNone=marked===0?'yes':'no';
+  shelf.hidden=has&&marked===0;
+ }
+}
+ACT.pengWishClear=()=>{
+ const input=$('#pengWishSearch');
+ if(!input||S.tab!=='life'||S.sub.life!=='wish'||S.sheet||S.page)return;
+ pengWishQuery='';pengWishComposing=false;input.value='';pengWishSearchPaint();input.focus();
+};
+document.addEventListener('compositionstart',e=>{if(e.target?.id==='pengWishSearch')pengWishComposing=true});
+document.addEventListener('compositionend',e=>{if(e.target?.id==='pengWishSearch'){pengWishComposing=false;pengWishQuery=e.target.value;pengWishSearchPaint()}});
+document.addEventListener('input',e=>{if(e.target?.id==='pengWishSearch'&&!e.isComposing&&!pengWishComposing){pengWishQuery=e.target.value;pengWishSearchPaint()}});
 const pengWishHere=()=>S.tab==='life'&&S.sub.life==='wish'&&!S.sheet&&!S.page&&!S.chat;
 const pengWishReady=()=>!!LV.life&&!E()&&S.st!=='offline'&&LV.net!=='offline';
 function pengWishReview(q){
@@ -625,22 +663,26 @@ function pengWishReview(q){
 function lifeShop(s){
  if(!LV.life||E())return `<section class="peng-shop-panel" aria-label="購物資料"><h3>目前讀不到購物清單</h3><p>不能確認清單或訂單，不會顯示成零筆。</p><button class="btn" type="button" data-act="retry">再讀一次</button></section>`;
  const ws=DB.wish.filter(w=>w.st!=='bought'),bought=DB.wish.filter(w=>w.st==='bought');
- const review=pengBoughtShelf(bought);
+ const review=pengBoughtShelf(bought,s==='wish');
  if(s==='ord')return `<section class="peng-shop-panel" aria-label="訂單來源"><span class="peng-source">資料尚未接通</span><h3>目前不能查訂單進度</h3><p>這裡沒有付款或物流資料，不能判斷有沒有訂單，也不會代你付款。</p><div class="btns"><button type="button" class="btn" data-act="pengSub" data-id="wish">回想買清單</button><button type="button" class="btn ghost" data-act="bot" data-id="peng">打開朋朋對話</button></div></section>`+review;
  const status=pengWishError|| (pengWishBusy?'儲存中…':'只存進清單，不會自動詢價或下單。');
  const pending=pengWishPending;
- return `<div class="peng-shop-panel"><h3>先記下想買的東西</h3>
+ return `<section class="peng-shop-panel" aria-label="搜尋購物清單">
+  <h3><label for="pengWishSearch">找清單裡的東西</label></h3>
+  <div class="wadd"><input id="pengWishSearch" type="search" value="${esc(pengWishQuery)}" placeholder="輸入品名或規格" maxlength="100" enterkeyhint="search" autocomplete="off" aria-controls="pengWishWanted pengWishBought"><button type="button" class="btn" data-act="pengWishClear">清除搜尋</button></div>
+  <p id="pengWishFindStatus" role="status">只查現有清單，不會新增或詢價。</p>
+ </section><div class="peng-shop-panel"><h3>先記下想買的東西</h3>
   <div class="wadd"><label class="vh" for="wishIn">品名或商品網址</label><input id="wishIn" type="text" value="${esc(pengWishDraft)}" placeholder="輸入品名或貼上商品網址" maxlength="500" enterkeyhint="done" autocomplete="off"><button type="button" class="btn pri" data-act="wishadd"${pending||pengWishBusy||!pengWishReady()?' disabled':''}>只存清單</button></div>
   <p class="peng-shop-hint" role="status">${esc(status)}</p>
- </div>`+pengWishReview(pending)+`<section class="sec" aria-label="待買清單">${sh('','想買的',ws.length+' 項')}${ws.length?`<div class="stack stg">${ws.map((w,i)=>wishCard(w,i,ws.length)).join('')}</div>`:emptyBox('沒有待買項目','先用上面的欄位記下品名或網址。')}</section>`+review;
+ </div>`+pengWishReview(pending)+`<section class="sec" id="pengWishWanted" aria-label="待買清單">${sh('','想買的',ws.length+' 項')}${ws.length?`<div class="stack stg">${ws.map((w,i)=>wishCard(w,i,ws.length)).join('')}</div>`:'<div id="pengWishEmpty">'+emptyBox('沒有待買項目','先用上面的欄位記下品名或網址。')+'</div>'}</section>`+review;
 }
-function pengBoughtShelf(items){
- return `<details class="peng-bought" data-peng-bought${S.open.pengBought?' open':''}><summary>自己標成已買${items.length?' · '+items.length+' 項':''}</summary>
+function pengBoughtShelf(items,search){
+ return `<details class="peng-bought" data-peng-bought${search?' id="pengWishBought"':''}${S.open.pengBought?' open':''}><summary>自己標成已買${items.length?' · '+items.length+' 項':''}${search?'<span data-wish-find-count></span>':''}</summary>
   <p>這是清單上的記號，不是付款、訂單或到貨證明。</p>
-  ${items.length?`<ul class="peng-queue">${items.map(w=>`<li class="peng-action-row"><button type="button" data-act="sheet" data-id="ledit:${esc(w.id)}"><b>${esc(w.name)}</b></button><button type="button" class="peng-complete" data-act="wishmark" data-id="${esc(w.id)}" aria-label="改回想買：${esc(w.name)}">改回想買</button></li>`).join('')}</ul>`:'<p>還沒有自己標成已買的項目。</p>'}
+  ${items.length?`<ul class="peng-queue">${items.map(w=>`<li class="peng-action-row"${search?' data-wish-find="'+esc(w.id)+'"':''}><button type="button" data-act="sheet" data-id="ledit:${esc(w.id)}"><b>${esc(w.name)}</b></button><button type="button" class="peng-complete" data-act="wishmark" data-id="${esc(w.id)}" aria-label="改回想買：${esc(w.name)}">改回想買</button></li>`).join('')}</ul>`:'<p>還沒有自己標成已買的項目。</p>'}
  </details>`
 }
-document.addEventListener('toggle',e=>{if(e.target?.matches?.('[data-peng-bought]'))S.open.pengBought=e.target.open},true);
+document.addEventListener('toggle',e=>{if(e.target?.matches?.('[data-peng-bought]')&&!(e.target.id==='pengWishBought'&&pengWishNorm(pengWishQuery)))S.open.pengBought=e.target.open},true);
 document.addEventListener('input',e=>{if(e.target?.id==='wishIn'){pengWishDraft=e.target.value;if(pengWishError){pengWishError='';const h=$('.peng-shop-hint');if(h)h.textContent='只存進清單，不會自動詢價或下單。'}}});
 
 ACT.wishadd=()=>{const t=$('#wishIn'),v=t?t.value.trim():'';if(!v){S.err='wish';render('keep');const x=$('#wishIn');if(x)x.focus();return}S.err='';
