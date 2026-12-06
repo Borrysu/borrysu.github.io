@@ -375,7 +375,11 @@ function render(dir){const R=document.documentElement;fixTop();
  if(S.sheet){const sp=S.sheet.split(':');sh.dataset.b=sp[0]==='bot'?sp[1]:({opp:'jiji',sub:'tata',rout:'peng',bind:'peng',proj:'daqi',talk:'daqi'}[sp[0]]||'');const ch=sheetHTML(),same=shownSheet===S.sheet,common=ch.includes('card-contract')&&sh.querySelector('.card-contract');
  if(!same||sh.__h!==ch){
   if(common&&same){const native=[...sh.querySelectorAll('.card-manage[open],.card-choices[open]')].map(el=>el.classList.contains('card-manage')?'.card-manage':'.card-choices');morphInto(sh,ch);native.forEach(sel=>{const det=sh.querySelector(sel);if(det)det.open=true})}
-  else{const keepClose=same&&document.activeElement===sh.querySelector('#sClose');sh.innerHTML=ch;if(keepClose)sh.querySelector('#sClose')?.focus({preventScroll:true})}
+  else{const keepClose=same&&document.activeElement===sh.querySelector('#sClose'),edit=same?routInputs(sh,true):null;
+   sh.innerHTML=ch;
+   if(edit)for(const el of sh.querySelectorAll('[data-rout-draft]'))if(Object.hasOwn(edit,el.id))el.value=edit[el.id];
+   if(keepClose)sh.querySelector('#sClose')?.focus({preventScroll:true})
+  }
  }sh.__h=ch;sh.hidden=false;sc.hidden=false;if(shownSheet!==S.sheet){if(!shownSheet)requestAnimationFrame(()=>{sh.classList.add('in');sc.classList.add('in')});sh.scrollTop=0;const c=$('#sClose');if(c)c.focus({preventScroll:true})}}
  else if(shownSheet){sh.classList.remove('in');sc.classList.remove('in');setTimeout(()=>{if(!S.sheet){sh.hidden=true;sc.hidden=true;sh.innerHTML=''}},RM?0:210)}
  shownSheet=S.sheet;
@@ -2509,13 +2513,13 @@ function routHistory(r){
 function botAsk(b,text,ctx){openChat(b,ctx||'',null,()=>say(b,text,ctx||''))}
 ACT.bindok=()=>toast(LV.life?'朋朋已經接上了':'生活讀不到，重新整理再試');ACT.unbind=()=>toast('朋朋接在逐流的生活房間，不用解除');
 ACT.done=id=>routMark(id,'done');
-ACT.saverout=id=>{if(ROUT_OP.has(String(id))){toast('先等完成日期確認');return}const r=DB.rout.find(x=>x.id===id);if(!r)return;const d=($('#rDate')||{}).value||'',cyInput=($('#rCyc')||{}).value||'',c=careCycle(cyInput);
+ACT.saverout=id=>{if(routEditBlocked(id))return;const r=DB.rout.find(x=>x.id===id);if(!r)return;const d=($('#rDate')||{}).value||'',cyInput=($('#rCyc')||{}).value||'',c=careCycle(cyInput);
  if((d&&careDay(d)===null)||(cyInput&&c===null)){toast('請填實際日期，週期要是正整數天');return}
  const patch={},undo={};if(d!==r.last){patch.last_date=d;undo.last_date=r.last||''}
  if(c!==null&&c!==r.cyc){patch.cycle_days=c;undo.cycle_days=r.raw2.cycle_days??null}
  if(!Object.keys(patch).length){closeThen(()=>toast('沒有改到資料'));return}
- closeThen(()=>lw(id,'rout',patch,'存好了',{patch:undo}))};
-ACT.routdel=id=>{if(ROUT_OP.has(String(id))){toast('先等完成日期確認');return}const r=DB.rout.find(x=>x.id===id);if(!r)return;closeThen(()=>lw(id,'rout',{status:'dropped'},'拿掉了：'+r.name,{patch:{status:'active'}}))};
+ routEditWrite(id,patch,{msg:'存好了',undo,close:true})};
+ACT.routdel=id=>{if(routEditBlocked(id))return;const r=DB.rout.find(x=>x.id===id);if(!r)return;routEditWrite(id,{status:'dropped'},{msg:'刪掉了：'+r.name,undo:{status:'active'},dropName:r.name,close:true})};
 ACT.buy=id=>{const u=DB.sup.find(x=>x.id===id);if(!u)return;lw(id,'sup',{need:true},`${u.name}排進購物清單`,{patch:{need:false}})};
 ACT.bought=id=>{const u=DB.sup.find(x=>x.id===id);if(!u)return;lw(id,'sup',{need:false,last_date:today()},`${u.name}買好了`,{patch:{need:true,last_date:u.raw2.last_date||''}})};
 ACT.copy=()=>{const t=tobuy().map(u=>'・'+u.name).join('\n');try{navigator.clipboard.writeText(t).then(()=>toast('購物清單複製好了'),()=>toast('複製不了，長按選字'))}catch(e){toast('複製不了，長按選字')}};
@@ -2544,7 +2548,7 @@ ACT.wishmark=id=>{const w=W(id);if(!w)return;const b=w.st!=='bought';closeThen((
 ACT.ordgot=ACT.ordback=()=>toast('訂單還沒有後端，朋朋下單後會跟你說');
 // 例行的抽屜：設計稿的日期是寫死的，換成真的上次日期，欄位加 id 才存得回去
 {const _s=sheetHTML;sheetHTML=function(){const a=(S.sheet||'').split(':');if(a[0]!=='rout'||!LV.life)return _s();const r=DB.rout.find(x=>x.id===a[1]);if(!r)return shHead('這項不在了');
- return shHead(esc(r.name))+`<p style="margin-top:8px">${esc(routHistory(r))}</p><label class="f">上次做的日期<input id="rDate" type="date" value="${esc(r.last)}" max="${today()}"></label><label class="f">多久一次（天）<input id="rCyc" type="number" inputmode="numeric" min="1" value="${r.cyc??''}"></label><div class="btns">${B('存好這一項','saverout',r.id,'pri wide')}</div><div class="mrow">${routControl(r)}${mb('拿掉這一項','routdel',r.id)}</div>${routBox(String(r.id))}`}}
+ return shHead(esc(r.name))+`<p style="margin-top:8px">${esc(routHistory(r))}</p><label class="f">上次做的日期<input id="rDate" data-rout-draft type="date" value="${esc(r.last)}" max="${today()}"></label><label class="f">多久一次（天）<input id="rCyc" data-rout-draft type="number" inputmode="numeric" min="1" value="${r.cyc??''}"></label><div class="btns">${B('存好這一項','saverout',r.id,'pri wide')}</div><div class="mrow">${routControl(r)}${mb('拿掉這一項','routdel',r.id)}</div>${routBox(String(r.id))}`}}
 {const f=wishCard;wishCard=function(){const h=f.apply(this,arguments);return LV.life?h.replace('<small>示意圖</small>',''):h}}   // 真資料的縮圖是品名首字，不是示意圖
 WRITE.push('add','done','saverout','routdel','buy','bought','wishadd','wishdel','wishmark');
 
@@ -3136,25 +3140,30 @@ function swDecorate(h){const t=document.createElement('template');t.innerHTML=h;
 const LF={rout:[['name','名稱','text'],['last_date','上次做的日期','date'],['cycle_days','多久一次（天）','number']],
  sup:[['name','名稱','text'],['cat','分類','text'],['note','備註','area']],
  wish:[['name','品名','text'],['price','價格（NT$）','number'],['shop','店家','text'],['url','網址','url'],['note','規格或備註','area']]};
-{const _s=sheetHTML;sheetHTML=function(){const a=(S.sheet||'').split(':');if(a[0]!=='ledit')return _s();const li=LI(a.slice(1).join(':'));if(!li)return shHead('這項不在了');
+{const _s=sheetHTML;sheetHTML=function(){const a=(S.sheet||'').split(':');if(a[0]!=='ledit')return _s();const id=a.slice(1).join(':'),prior=routEditing(id)?.prior,li=LI(id)||(prior?{k:'rout',x:prior}:null);if(!li)return shHead('這項不在了');
  if(li.k==='todo'){S.sheet='ltodo:'+li.x.id;return sheetHTML()}
- const x=li.x,fs=LF[li.k]||LF.sup;
+ const x=li.x,fs=LF[li.k]||LF.sup,keep=li.k==='rout'?' data-rout-draft':'';
  return shHead('編輯'+LKN[li.k]+'：'+esc(clip(x.name,16)))+fs.map(([k,l,ty])=>{const v=x[k]==null?'':String(x[k]);
   return ty==='area'?`<label class="f">${l}<textarea id="le_${k}" rows="3" maxlength="500">${esc(v)}</textarea></label>`
-   :`<label class="f">${l}<input id="le_${k}" type="${ty}"${ty==='number'?' inputmode="numeric" min="0"':''}${ty==='date'?` max="${today()}"`:''} maxlength="${k==='url'?500:200}" autocomplete="off" value="${esc(ty==='date'?v.slice(0,10):v)}"></label>`}).join('')
-  +`${S.err==='le'?'<p class="err" role="alert">▲ 名稱不能空白。</p>':''}<div class="btns">${B('存好這一項','lsave',x.id,'pri wide')}</div><div class="mrow">${mb('🗑 刪除','ldel',x.id)}</div>`}}
+   :`<label class="f">${l}<input id="le_${k}"${keep} type="${ty}"${ty==='number'?' inputmode="numeric" min="0"':''}${ty==='date'?` max="${today()}"`:''} maxlength="${k==='url'?500:200}" autocomplete="off" value="${esc(ty==='date'?v.slice(0,10):v)}"></label>`}).join('')
+  +`${S.err==='le'?'<p class="err" role="alert">▲ 名稱不能空白。</p>':''}<div class="btns">${B('存好這一項','lsave',x.id,'pri wide')}</div><div class="mrow">${mb('🗑 刪除','ldel',x.id)}</div>${li.k==='rout'?routEditBox(String(x.id)):''}`}}
 ACT.ledit=id=>{swCloseAll(true);S.err='';ACT.sheet('ledit:'+id)};
-ACT.lsave=id=>{const li=LI(id);if(!li)return;const fs=LF[li.k]||LF.sup,p={},old={};
+ACT.lsave=id=>{const li=LI(id);if(!li||(li.k==='rout'&&routEditBlocked(id)))return;const fs=LF[li.k]||LF.sup,p={},old={};
  for(const [k,,ty] of fs){const el=$('#le_'+k);if(!el)continue;let v=el.value.trim();
   if(k==='name'&&!v){S.err='le';render('keep');return}
   if(ty==='number'){if(v===''){if(k==='cycle_days')continue;v=null}else{v=Math.max(0,+v);if(!isFinite(v))continue;if(k==='cycle_days')v=Math.max(1,Math.round(v))}}
+  if(li.k==='rout'&&k==='last_date'&&v&&careDay(v)===null){toast('請填實際完成日期');return}
   if(k==='url'&&v&&!/^https?:\/\//i.test(v)){toast('網址要 http 或 https 開頭');return}
   const o=li.x[k]==null?(ty==='number'?null:''):li.x[k];if(String(v==null?'':v)===String(o==null?'':ty==='date'?String(o).slice(0,10):o))continue;p[k]=v;old[k]=o}
  S.err='';if(!Object.keys(p).length){closeThen(()=>toast('沒有改到東西'));return}
+ if(li.k==='rout')return routEditWrite(id,p,{msg:'存好了：'+clip(p.name||li.x.name,20),undo:old,close:true});
  closeThen(()=>lw(id,null,p,'存好了：'+clip(p.name||li.x.name,20),{patch:old}))};
-ACT.ldel=id=>{const li=LI(id);if(!li)return;swCloseAll(true);const st=li.x.status==='done'?'done':'active';
+ACT.ldel=id=>{const li=LI(id);if(!li)return;
+ if(li.k==='rout'){if(routEditBlocked(id))return;swCloseAll(true);
+  return routEditWrite(id,{status:'dropped'},{msg:'刪掉了：'+clip(li.x.name,16),undo:{status:'active'},dropName:li.x.name,close:true})}
+ swCloseAll(true);const st=li.x.status==='done'?'done':'active';
  closeThen(()=>{lgoneAdd(id,li.k,li.x.name);lw(id,null,{status:'dropped'},`刪掉了：${clip(li.x.name,16)}，72 小時內可救回`,{patch:{status:st}}).then(()=>{if(LV.api.lifeGone)LV.api.lifeGone().then(d=>{LV.lifeGone=Array.isArray(d)?d:LV.lifeGone;LV.sig='';paint()}).catch(()=>{})})})};
-ACT.lrestore=id=>{LV.api.lifeSet(id,null,{status:'active'}).then(()=>{goneDel(id);if(LV.lifeGone)LV.lifeGone=LV.lifeGone.filter(g=>g.id!==id);toast('救回來了');return reloadLife()}).catch(e=>toast('沒救回：'+LERR(e)))};
+ACT.lrestore=id=>{if(lgone('rout').some(r=>r.id===id))return routEditWrite(id,{status:'active'},{msg:'救回來了',restore:true});LV.api.lifeSet(id,null,{status:'active'}).then(()=>{goneDel(id);if(LV.lifeGone)LV.lifeGone=LV.lifeGone.filter(g=>g.id!==id);toast('救回來了');return reloadLife()}).catch(e=>toast('沒救回：'+LERR(e)))};
 ACT.ltrestore=ACT.lrestore;
 {const f=ACT.mine;ACT.mine=id=>{swCloseAll(true);return f(id)}}
 WRITE.push('ledit','lsave','ldel','lrestore','cartbuy');
@@ -7596,12 +7605,92 @@ ACT.stockDraft=(_,el)=>{
 }}
 // Only the exact routine and confirmed completion date may leave the due queue.
 const ROUT_OP=new Map(),ROUT_UNDO=new Map(),ROUT_GUARDS=new Map();
-function routExact(x,id){return x?.kind==='rout'&&String(x.id)===id&&!['dropped','deleted','done','archived'].includes(x.status)}
+const ROUT_EDITS=new Map();
+function routInputs(scope=$('#sheet'),dirty=false){
+ return Object.fromEntries([...scope.querySelectorAll('[data-rout-draft]')].filter(el=>!dirty||el.value!==el.defaultValue).map(el=>[el.id,el.value]))
+}
+function routEditing(id){const op=ROUT_EDITS.get(String(id));return op?.api===LV.api?op:undefined}
+function routEditBlocked(id){
+ const m=ROUT_OP.get(String(id)),other=routEditing(id);
+ if(!m&&!other)return false;
+ toast(m?'先等這筆完成日期確認。你填的內容還在。':other.mode==='check'?'這筆還沒確認。先查編輯結果，不會重送。':'這筆例行正在儲存。你填的內容還在。');return true
+}
+function routEditBox(only){
+ const items=[...ROUT_EDITS.values()].filter(m=>m.api===LV.api&&(!only||m.id===only));
+ return items.length?`<section class="peng-stock-notes" aria-label="例行編輯狀態"><h3>例行編輯</h3><ul>${items.map(m=>`<li><span><b>${esc(m.name)}</b><small>${m.mode==='check'?'結果未確認，沒有重送':'等原卡確認'}</small></span>${m.mode==='check'?B('查編輯結果','routEditRead',m.id,'ghost'):''}</li>`).join('')}</ul></section>`:''
+}
+const routEditSame=(row,patch)=>!!row&&Object.entries(patch).every(([k,value])=>String(row[k]??'')===String(value??''));
+function routEditCurrent(m){return routEditing(m.id)===m}
+function routEditFinish(m,row,ok,msg){
+ if(!routEditCurrent(m))return;
+ if(ok){
+  LIFE_READ.epoch++;
+  if(Object.hasOwn(m.patch,'last_date')||Object.hasOwn(m.patch,'status')){
+   ROUT_UNDO.delete(m.id);ROUT_GUARDS.delete(m.id)
+  }
+  if(LV.life?.items){
+   let index=LV.life.items.findIndex(x=>String(x.id)===m.id);
+   const items=LV.life.items.filter(x=>String(x.id)!==m.id);
+   if(m.patch.status!=='dropped'&&row)items.splice(index<0?items.length:index,0,{...row});
+   LV.life={...LV.life,items}
+  }
+  if(m.cfg.dropName)lgoneAdd(m.id,'rout',m.cfg.dropName);
+  if(m.cfg.restore){goneDel(m.id);if(LV.lifeGone)LV.lifeGone=LV.lifeGone.filter(g=>String(g.id)!==m.id)}
+ }
+ const close=ok&&m.cfg.close&&m.sheet&&m.sheet===S.sheet&&JSON.stringify(routInputs())===m.input;
+ ROUT_EDITS.delete(m.id);routPaint(m.id);
+ const undo=ok&&m.cfg.undo?()=>routEditWrite(m.id,m.cfg.undo,{msg:'已復原',restore:m.patch.status==='dropped',expect:m.patch}):null;
+ if(close)closeThen(()=>toast(msg,undo));else toast(msg,undo)
+}
+async function routEditCheck(m,manual=false,receipt=null){
+ try{
+  const proof={},list=await readLife(m.api,proof);
+  if(!routEditCurrent(m))return;
+  const clean=proof.seq===LIFE_READ.applied&&proof.seq===LIFE_READ.issued&&proof.epoch===LIFE_READ.epoch;
+  const match=clean?list.items.filter(x=>x.kind==='rout'&&!isLT(x)&&String(x.id)===m.id):[];
+  const row=match.length===1?match[0]:null;
+  if(row&&routEditSame(row,m.patch)){routEditFinish(m,row,true,m.cfg.msg);return}
+  if(m.patch.status==='dropped'&&clean&&!match.length){
+   if(receipt?.status==='dropped'){routEditFinish(m,receipt,true,m.cfg.msg);return}
+   const gone=await m.api.lifeGone?.();
+   if(!routEditCurrent(m))return;
+   if(proof.seq===LIFE_READ.issued&&proof.epoch===LIFE_READ.epoch&&gone?.some(x=>x.kind==='rout'&&String(x.id)===m.id)){routEditFinish(m,null,true,m.cfg.msg);return}
+  }
+  if(manual&&row){routEditFinish(m,row,false,routEditSame(row,m.before)?'清單仍是原狀態。草稿保留，可手動再存。':'原卡有別的更新。沒有重送；請核對草稿再存。');return}
+ }catch(e){}
+ if(!routEditCurrent(m))return;
+ m.mode='check';routPaint(m.id);toast('這筆還沒確認。草稿保留，可查編輯結果，不會重送。')
+}
+async function routEditWrite(id,patch,cfg){
+ id=String(id||'');if(!id||routEditBlocked(id)||!careReady())return;
+ const row=routGet(id);
+ if(!row&&!cfg.restore)return;
+ if(cfg.expect&&(row?!routEditSame(row,cfg.expect):!(cfg.expect.status==='dropped'&&lgone('rout').some(x=>x.id===id)))){
+  toast('原卡已有更新，沒有覆寫。');return
+ }
+ const m={id,api:LV.api,mode:'busy',patch,cfg,name:row?.name||lgone('rout').find(g=>g.id===id)?.name||'這筆例行',
+  prior:row?{...row}:null,before:Object.fromEntries(Object.keys(patch).map(k=>[k,row?.[k]])),sheet:S.sheet,input:JSON.stringify(routInputs())};
+ ROUT_EDITS.set(id,m);routPaint(id);
+ let receipt;
+ try{
+  const data=await m.api.lifeSet(id,'rout',patch),item=Array.isArray(data)&&data.length===1?data[0]:data;
+  if(!routEditCurrent(m))return;
+  if(data===false||item?.ok===false||item?.success===false){routEditFinish(m,null,false,'沒存上，草稿還在。');return}
+  if(String(item?.id||'')===id&&item?.kind==='rout'&&!isLT(item)&&routEditSame(item,patch))receipt=item;
+ }catch(e){
+  if(!routEditCurrent(m))return;
+  if(['forbidden','auth','state','validation','shape'].includes(e?.kind)){routEditFinish(m,null,false,'沒存上，草稿還在。');return}
+ }
+ await routEditCheck(m,false,receipt)
+}
+ACT.routEditRead=id=>{const m=routEditing(id);if(m?.mode!=='check'||!careReady())return;m.mode='busy';routPaint(m.id);void routEditCheck(m,true)};
+
+function routExact(x,id){return x?.kind==='rout'&&!isLT(x)&&String(x.id)===id&&!['dropped','deleted','done','archived'].includes(x.status)}
 const routDate=x=>String(x?.last_date??'');
 function routGet(id){return LV.life?.items?.find(x=>routExact(x,id))}
 function routControl(r){
- const id=String(r.id),m=ROUT_OP.get(id),tag=m?.mode==='busy'?'等清單確認':m?.mode==='check'?'未確認':r.last===today()?'今天做過':'記為今天做完';
- return `<button class="btn ghost peng-stock-mark" type="button" data-act="done" data-id="${esc(id)}" aria-label="${tag}：${esc(r.name)}"${m||!careReady()||r.last===today()?' disabled':''}>${tag}</button>`
+ const id=String(r.id),m=ROUT_OP.get(id),tag=routEditing(id)?'編輯確認中':m?.mode==='busy'?'等清單確認':m?.mode==='check'?'未確認':r.last===today()?'今天做過':'記為今天做完';
+ return `<button class="btn ghost peng-stock-mark" type="button" data-act="done" data-id="${esc(id)}" aria-label="${tag}：${esc(r.name)}"${m||routEditing(id)||!careReady()||r.last===today()?' disabled':''}>${tag}</button>`
 }
 function routBox(only){
  const rows=[];
@@ -7610,10 +7699,10 @@ function routBox(only){
   rows.push(`<li><span><b>${esc(m.name)}</b><small>${m.mode==='busy'?'等清單確認':'未確認這筆，沒有重送'}</small></span>${m.mode==='check'?`<button type="button" class="btn ghost" data-act="routRead" data-id="${esc(id)}" aria-label="查結果：${esc(m.name)}"${!careReady()?' disabled':''}>查結果</button>`:''}</li>`)
  }
  for(const [id,m] of [...ROUT_UNDO].reverse()){
-  if((only&&only!==id)||ROUT_OP.has(id)||!routGet(id)||routDate(routGet(id))!==m.to)continue;
+  if((only&&only!==id)||ROUT_OP.has(id)||routEditing(id)||!routGet(id)||routDate(routGet(id))!==m.to)continue;
   rows.push(`<li><span><b>${esc(m.name)}</b><small>已記今天做完</small></span><button type="button" class="btn ghost" data-act="routUndo" data-id="${esc(id)}" aria-label="復原完成：${esc(m.name)}"${!careReady()?' disabled':''}>復原</button></li>`)
  }
- return rows.length?`<section class="peng-stock-notes" aria-label="例行完成紀錄"><h3>剛才記的完成日期</h3><ul>${rows.join('')}</ul></section>`:''
+ return (rows.length?`<section class="peng-stock-notes" aria-label="例行完成紀錄"><h3>剛才記的完成日期</h3><ul>${rows.join('')}</ul></section>`:'')+routEditBox(only)
 }
 function routPaint(id){
  const el=document.activeElement,active=el?.dataset.id===id&&/^(done|routRead|routUndo)$/.test(el.dataset.act||'');
@@ -7667,6 +7756,7 @@ async function routMark(id,type){
   pending.mode='busy';routPaint(id);await routReadBack(pending,true);return
  }
  if(pending)return;
+ if(routEditing(id)){routEditBlocked(id);return}
  const row=routGet(id),old=ROUT_UNDO.get(id),undo=type==='undo';
  if(!row)return;
  const from=routDate(row);
