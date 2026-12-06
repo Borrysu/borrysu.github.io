@@ -572,15 +572,28 @@ function wishCard(w,i,n){
  ${Array.isArray(w.cmp)&&w.pick==null&&!bought?cmpHTML(w):''}${s.act?`<div class="btns">${s.act}</div>`:''}
  <div class="btns" style="margin-top:6px">${B(op?'收起流程與細節 ⌃':'流程與細節 ⌄','open','w:'+w.id,'ghost',` aria-expanded="${op}"`)}</div>${op?wishMore(w,i,n,f):''}</div>`}
 const lifeTabs=()=>[['wish','想買 '+(E()?0:DB.wish.filter(w=>w.st!=='bought').length)],['ord','訂單 '+(E()?0:DB.orders.length)]];
+/* Shopping: a note in this room is not a confirmed order. */
+let pengWishBusy=false,pengWishDraft='',pengWishError='';
 function lifeShop(s){
- if(!S.bound)return emptyBox(s==='wish'?'購物清單要先綁定朋朋':'訂單要先綁定朋朋','綁定後，貼網址或打品名，朋朋會補齊資料、比價、幫你備訂單；付款要你按付款鈕。',B('綁定朋朋','bindok',null,'pri'));
- if(s==='ord'){const os=E()?[]:DB.orders,T=['已下單','運送中','已到'];
-  return os.length?`<section class="sec" style="margin-top:14px"><h2 class="vh">訂單追蹤</h2><div class="stack stg">${os.map(o=>`<div class="card cardx" data-card="${esc(o.id)}">${mineB('ord:'+o.id,o.name)}<div class="li"><div><h3>${esc(o.name)}</h3><p>${esc(o.shop)}・${esc(o.eta)}</p></div><span class="amt">${esc(o.amt)}</span></div><div class="trk" role="img" aria-label="進度：${T[o.st]}">${T.map((t,i)=>`<span${i<=o.st?' data-on':''}>${i===o.st?'▸ ':''}${t}</span>`).join('')}</div>${o.st<2?syncTag('ord:'+o.id,'個人 L.生活（到貨日）'):''}${aifs([aiF('peng','ord:'+o.id)])}</div>`).join('')}</div></section>`
-   :emptyBox('還沒有訂單','在「想買」請朋朋買，或在對話裡跟朋朋說要買什麼，付款後訂單會出現在這裡。',aiF('peng','new:buy'))}
- const ws=E()?[]:DB.wish;
- return `<div class="wadd"><label class="vh" for="wishIn">想買什麼，貼網址或打字</label><input id="wishIn" type="text" placeholder="貼網址，或打想買的東西" enterkeyhint="done" autocomplete="off"><button class="btn pri" data-act="wishadd">加進清單</button></div>${S.err==='wish'?'<p class="err" role="alert">▲ 還沒寫字。貼一個網址，或打想買的東西。</p>':''}
- 
- ${ws.length?`<section class="sec" style="margin-top:14px"><h2 class="vh">購物清單</h2><div class="stack stg">${ws.map((w,i)=>wishCard(w,i,ws.length)).join('')}</div></section>`:emptyBox('購物清單是空的','想買的東西貼網址或打字加進來，朋朋會補齊資料。')}`}
+ if(!LV.life||E())return `<section class="peng-shop-panel" aria-label="購物資料"><h3>目前讀不到購物清單</h3><p>不能確認清單或訂單，不會顯示成零筆。</p><button class="btn" type="button" data-act="retry">再讀一次</button></section>`;
+ const ws=DB.wish.filter(w=>w.st!=='bought'),bought=DB.wish.filter(w=>w.st==='bought');
+ const review=pengBoughtShelf(bought);
+ if(s==='ord')return `<section class="peng-shop-panel" aria-label="訂單來源"><span class="peng-source">資料尚未接通</span><h3>目前不能查訂單進度</h3><p>這裡沒有付款或物流資料，不能判斷有沒有訂單，也不會代你付款。</p><div class="btns"><button type="button" class="btn" data-act="pengSub" data-id="wish">回想買清單</button><button type="button" class="btn ghost" data-act="bot" data-id="peng">打開朋朋對話</button></div></section>`+review;
+ const status=pengWishError|| (pengWishBusy?'儲存中…':'只存進清單，不會自動詢價或下單。');
+ return `<div class="peng-shop-panel"><h3>先記下想買的東西</h3>
+  <div class="wadd"><label class="vh" for="wishIn">品名或商品網址</label><input id="wishIn" type="text" value="${esc(pengWishDraft)}" placeholder="輸入品名或貼上商品網址" maxlength="500" enterkeyhint="done" autocomplete="off"><button type="button" class="btn pri" data-act="wishadd"${pengWishBusy||S.st==='offline'?' disabled':''}>只存清單</button></div>
+  <p class="peng-shop-hint" role="status">${esc(status)}</p>
+ </div>`+`<section class="sec" aria-label="待買清單">${sh('','想買的',ws.length+' 項')}${ws.length?`<div class="stack stg">${ws.map((w,i)=>wishCard(w,i,ws.length)).join('')}</div>`:emptyBox('沒有待買項目','先用上面的欄位記下品名或網址。')}</section>`+review;
+}
+function pengBoughtShelf(items){
+ return `<details class="peng-bought" data-peng-bought${S.open.pengBought?' open':''}><summary>自己標成已買${items.length?' · '+items.length+' 項':''}</summary>
+  <p>這是清單上的記號，不是付款、訂單或到貨證明。</p>
+  ${items.length?`<ul class="peng-queue">${items.map(w=>`<li class="peng-action-row"><button type="button" data-act="sheet" data-id="ledit:${esc(w.id)}"><b>${esc(w.name)}</b></button><button type="button" class="peng-complete" data-act="wishmark" data-id="${esc(w.id)}" aria-label="改回想買：${esc(w.name)}">改回想買</button></li>`).join('')}</ul>`:'<p>還沒有自己標成已買的項目。</p>'}
+ </details>`
+}
+document.addEventListener('toggle',e=>{if(e.target?.matches?.('[data-peng-bought]'))S.open.pengBought=e.target.open},true);
+document.addEventListener('input',e=>{if(e.target?.id==='wishIn'){pengWishDraft=e.target.value;if(pengWishError){pengWishError='';const h=$('.peng-shop-hint');if(h)h.textContent='只存進清單，不會自動詢價或下單。'}}});
+
 ACT.wishadd=()=>{const t=$('#wishIn'),v=t?t.value.trim():'';if(!v){S.err='wish';render('keep');const x=$('#wishIn');if(x)x.focus();return}S.err='';
  const url=/^https?:\/\/|^[\w-]+(\.[\w-]+)+\//.test(v),w={id:'w'+(++seq+10),raw:v,load:1,st:'want',col:'#3d5a4a',ch:'新'};DB.wish.unshift(w);render('keep');
  setTimeout(()=>{w.load=0;w.name=(url?'從網址讀到的品名':v.slice(0,24))+'（示意）';w.spec=url?'規格照網址那一款':'朋朋挑了最多人買的一款，規格可以改';w.price=1590;w.shop='示意商城 B';w.url=url?v.replace(/^https?:\/\//,'').slice(0,40):'朋朋搜尋「'+v.slice(0,12)+'」';if(!url)w.ch=v.slice(0,1);
@@ -2241,7 +2254,7 @@ LV.goals=null;LV.goalsErr='';LV.cal=null;LV.life=null;LV.mo=null;LV.moErr='';
 async function loadExtra(){const api=LV.api,jobs=[];
  if(ZN('goals')&&api.goals)jobs.push(api.goals().then(d=>{LV.goals=d;LV.goalsErr=''}).catch(e=>{LV.goalsErr=LERR(e);ZE('goals')}));
  if(ZN('cal')&&api.cal)jobs.push(api.cal(14).then(d=>{LV.cal=d}).catch(()=>{ZE('cal')}));
- if(ZN('life')&&api.life)jobs.push(api.life().then(d=>{LV.life=d}).catch(()=>{ZE('life')}));
+ if(ZN('life')&&api.life)jobs.push(readLife(api).catch(()=>{ZE('life')}));
  if(ZN('mo')&&api.moneyOverview&&!LV.moNo)jobs.push(api.moneyOverview().then(d=>{LV.mo=d;LV.moErr=''}).catch(e=>{LV.mo=null;LV.moNo=!!(e&&e.kind==='forbidden');LV.moErr=LV.moNo?'這把金鑰不能看錢的資料，只有老大本人的網址能看':LERR(e);if(!LV.moNo)ZE('mo')}));
  await Promise.all(jobs)}
 const CLN=s=>String(s==null?'':s).replace(/[<>&"'`]/g,'');
@@ -2425,9 +2438,9 @@ WRITE.push('kkadd','duepaid','dueundo');
 LV.wishRun={};
 const LCOL=['#5b4a8a','#2f5a7a','#6a4a3a','#3d5a4a','#7a3d5a'];
 function applyLife(){const L=LV.life;if(!L){DB.wish=[];DB.rout=[];DB.sup=[];return}S.bound=true;const it=L.items||[];
- DB.wish=it.filter(x=>x.kind==='wish').map((x,i)=>{const age=(Date.now()-Date.parse(x.created_at||0))/6e4,np=x.price==null;
+ DB.wish=it.filter(x=>x.kind==='wish').map((x,i)=>{const np=x.price==null;
   return {id:x.id,name:x.name,raw:x.name,spec:x.note||'',price:np?0:+x.price,noPrice:np,shop:x.shop||(np?'朋朋還沒補價格':''),url:x.url||'',st:x.status==='done'?'bought':'want',cmp:(LV.wishRun[x.id]==='mon'||LV.wishRun[x.id]==='peng')?'run':undefined,kim:LV.wishRun[x.id]==='kim'?'run':undefined,
-   load:np&&!x.note&&!x.shop&&age<20?1:0,ch:CLN(x.name).slice(0,1)||'買',col:LCOL[i%LCOL.length],raw2:x}});
+   load:0,ch:CLN(x.name).slice(0,1)||'買',col:LCOL[i%LCOL.length],raw2:x}});
  DB.rout=it.filter(x=>x.kind==='rout').map(x=>{const cyc=Math.max(1,+x.cycle_days||30),d=DOFF(x.last_date);return {id:x.id,name:x.name,ago:d==null?cyc:Math.max(0,-d),cyc,rem:!!x.remind,last:x.last_date||'',raw2:x}});
  DB.sup=it.filter(x=>x.kind==='sup').map(x=>({id:x.id,name:x.name,cat:CLN(x.cat)||'其他',buy:!!x.need,last:x.last_date?gDueTxt(x.last_date):'沒記',raw2:x}));
  DB.orders=[]}
@@ -2438,7 +2451,22 @@ fin=function(w){if(w.noPrice)return {k:'unknown',t:'等朋朋補價格',why:'還
  const room=MZ.cash-MZ.safe*MZ.monthly,p=w.price;
  return p<=room?{k:'ok',t:'買得起',why:`能花的現金 ${nt(MZ.cash)}，扣掉安全線 ${MZ.safe} 個月（${nt(MZ.safe*MZ.monthly)}）還有 ${nt(room)}，買完剩 ${nt(room-p)}。`}
   :{k:'over',t:'會低於安全線',why:`能花的現金 ${nt(MZ.cash)}，扣掉安全線 ${MZ.safe} 個月後只剩 ${nt(Math.max(0,room))}，買這個會低於安全線。`}};
-const reloadLife=()=>LV.api.life().then(d=>{LV.life=d;LV.sig='';paint()}).catch(()=>{});
+// A read started before a confirmed change cannot replace it.
+const LIFE_READ={issued:0,applied:0,epoch:0,guards:new Map()};
+async function readLife(api=LV.api){
+ const seq=++LIFE_READ.issued,epoch=LIFE_READ.epoch,d=await api.life();
+ if(!d||!Array.isArray(d.items))throw new Error('生活清單格式不對');
+ if(api!==LV.api||seq<LIFE_READ.applied||epoch!==LIFE_READ.epoch)return d;
+ LIFE_READ.applied=seq;
+ const items=d.items.map(row=>{
+  const g=LIFE_READ.guards.get(String(row.id));if(!g)return row;
+  if(row.status===g.status||Date.now()>=g.until){LIFE_READ.guards.delete(String(row.id));return row}
+  return {...row,status:g.status}
+ });
+ for(const [id,g] of LIFE_READ.guards)if(Date.now()>=g.until)LIFE_READ.guards.delete(id);
+ LV.life={...d,items};return d
+}
+const reloadLife=()=>readLife().then(()=>{LV.sig='';paint()}).catch(()=>{});
 function lw(id,kind,patch,msg,undo){return LV.api.lifeSet(id,kind,patch).then(r=>{reloadLife();if(msg)toast(msg,undo?()=>LV.api.lifeSet(undo.id||id,kind,undo.patch).then(reloadLife).then(()=>toast('還原了')).catch(e=>toast('沒還原：'+LERR(e))):null);return r}).catch(e=>{toast('沒存上：'+LERR(e));reloadLife()})}
 const today=()=>ISOD(new Date());
 function botAsk(b,text,ctx){openChat(b,ctx||'',null,()=>say(b,text,ctx||''))}
@@ -2453,9 +2481,23 @@ ACT.routdel=id=>{const r=DB.rout.find(x=>x.id===id);if(!r)return;closeThen(()=>l
 ACT.buy=id=>{const u=DB.sup.find(x=>x.id===id);if(!u)return;lw(id,'sup',{need:true},`${u.name}排進購物清單`,{patch:{need:false}})};
 ACT.bought=id=>{const u=DB.sup.find(x=>x.id===id);if(!u)return;lw(id,'sup',{need:false,last_date:today()},`${u.name}買好了`,{patch:{need:true,last_date:u.raw2.last_date||''}})};
 ACT.copy=()=>{const t=tobuy().map(u=>'・'+u.name).join('\n');try{navigator.clipboard.writeText(t).then(()=>toast('購物清單複製好了'),()=>toast('複製不了，長按選字'))}catch(e){toast('複製不了，長按選字')}};
-ACT.wishadd=()=>{const t=$('#wishIn'),v=t?t.value.trim():'';if(!v){S.err='wish';render('keep');const x=$('#wishIn');if(x)x.focus();return}S.err='';
- const url=/^https?:\/\/\S+$/i.test(v),patch=url?{name:v.replace(/^https?:\/\/(www\.)?/i,'').slice(0,40),url:v}:{name:v.slice(0,80)};
- lw(null,'wish',patch,'加進清單了，請朋朋補資料').then(r=>{const x=$('#wishIn');if(x)x.value='';if(r&&r.id)LV.api.say(null,`【購物清單補資料】老大加了「${v}」（清單編號 ${r.id}）。請補品名、規格、價格、店家，補好回一句；要買要等老大說`,'peng').catch(()=>{})})};
+ACT.wishadd=async()=>{
+ const input=$('#wishIn'),v=input?.value.trim();
+ if(!input||pengWishBusy||!LV.life||S.st==='offline')return;
+ if(!v){pengWishError='請先寫品名或貼上商品網址。';render('keep');$('#wishIn')?.focus();return}
+ const raw=input.value;pengWishDraft=raw;pengWishBusy=true;pengWishError='';render('keep');
+ try{
+  const url=/^https?:\/\/\S+$/i.test(v),patch=url?{name:v.replace(/^https?:\/\/(www\.)?/i,'').slice(0,40),url:v}:{name:v.slice(0,80)};
+  const r=await LV.api.lifeSet(null,'wish',patch),row=Array.isArray(r)&&r.length===1?r[0]:r;
+  if(row?.ok===false||row?.success===false||!row?.id)throw new Error('未確認已存，請先看清單有沒有這項。');
+  if(pengWishDraft===raw)pengWishDraft='';
+  if(LV.life?.items&&!LV.life.items.some(x=>x.id===row.id)){
+   LIFE_READ.epoch++;LV.life={...LV.life,items:[...LV.life.items,{...patch,...row,kind:'wish',status:row.status||'active'}]};
+  }
+  toast('只存進想買清單，沒有送出詢價或下單');reloadLife()
+ }catch(e){pengWishError=e?.kind==='state'||e?.kind==='forbidden'?'沒存上，原本的文字還在。':'沒確認已存，原字保留。重試前請先看清單。';}
+ finally{pengWishBusy=false;LV.sig='';paint();if(S.tab==='life'&&S.sub.life==='wish'&&pengWishError)$('#wishIn')?.focus()}
+};
 ACT.wishcmp=id=>{const w=W(id);if(!w)return;LV.wishRun[id]='peng';LV.sig='';paint();botAsk('peng',`請比價「${w.name}」${w.url?'（'+w.url+'）':''}，列三家含運總價與到貨時間，推薦一家`,'wish:'+id)};
 ACT.wishkim=id=>{const w=W(id);if(!w)return;LV.wishRun[id]='kim';LV.sig='';paint();botAsk('kim',`「${w.name}」${w.noPrice?'':nt(w.price)} 值得現在買嗎？`,'wish:'+id)};
 ACT.wishpick=()=>toast('比價結果在朋朋的對話裡，選好跟朋朋說');
@@ -2817,8 +2859,56 @@ async function ltNew(name){if(!ltLegacy()){try{return await LV.api.lifeSet(null,
  return LV.api.lifeSet(null,'rout',{name,cat:'_todo'})}
 ACT.ltadd=()=>{const t=$('#ltIn'),v=t?t.value.trim():'';if(!v){S.err='lt';render('keep');const x=$('#ltIn');if(x)x.focus();return}S.err='';
  ltNew(v.slice(0,200)).then(()=>{const x=$('#ltIn');if(x)x.value='';toast('加進待辦了：'+clip(v,24));return reloadLife()}).catch(e=>toast('沒存上：'+LERR(e)))};
-ACT.ltdone=id=>{const t=LT(id);if(!t)return;closeThen(()=>lw(id,null,{status:'done'},'做完了：'+clip(t.name,24),{patch:{status:'active'}}))};
-ACT.ltundo=id=>{const t=LT(id);if(!t)return;closeThen(()=>lw(id,null,{status:'active'},'改回沒做',{patch:{status:'done'}}))};
+const PENG_TODO=new Map(),PENG_RECENT=new Map();
+const pengOnline=()=>!!LV.life&&S.st!=='offline'&&LV.net!=='offline';
+function pengTodoPaint(){
+ const a=document.activeElement,action=a?.matches('.peng-complete'),key=action?a.dataset.id:null;
+ LV.sig='';paint();
+ if(action&&key&&S.tab==='life'&&S.sub.life==='overview'&&!S.sheet){
+  const el=[...document.querySelectorAll('#view .peng-complete:not(:disabled)')].find(b=>b.dataset.id===key);
+  (el||$('#peng-room-heading'))?.focus({preventScroll:true})
+ }
+}
+function pengTodoAck(id,status,t){
+ LIFE_READ.epoch++;LIFE_READ.guards.set(id,{status,until:Date.now()+60e3});
+ if(LV.life?.items)LV.life={...LV.life,items:LV.life.items.map(row=>String(row.id)===id&&isLT(row)?{...row,status}:row)};
+ if(status==='done'){PENG_RECENT.delete(id);PENG_RECENT.set(id,{name:t.name,note:t.note||''});if(PENG_RECENT.size>12)PENG_RECENT.delete(PENG_RECENT.keys().next().value)}
+ else PENG_RECENT.delete(id);
+ PENG_TODO.delete(id);pengTodoPaint();toast(status==='done'?'做完了：'+clip(t.name,24):'已復原：'+clip(t.name,24))
+}
+async function pengTodoCheck(id,status,t){
+ try{
+  const list=await readLife(),row=list.items.find(x=>String(x.id)===id&&isLT(x));
+  if(row?.status===status){pengTodoAck(id,status,t);return true}
+ }catch(e){}
+ PENG_TODO.set(id,{mode:'check',status,t});pengTodoPaint();toast('還不能確認這筆有沒有存好，請查結果');return false
+}
+async function pengTodoSet(value,status,check=false){
+ const id=String(value||''),m=PENG_TODO.get(id),t=LT(id)||m?.t;
+ if(!id||!t||!pengOnline()||m?.mode==='busy')return;
+ if(m?.mode==='check'){if(!check)return;status=m.status}
+ else if(check||t.done===(status==='done'))return;
+ PENG_TODO.set(id,{mode:'busy',status,t});pengTodoPaint();
+ if(check){await pengTodoCheck(id,status,t);return}
+ try{
+  const r=await LV.api.lifeSet(id,null,{status});
+  if(r===false||r?.ok===false||r?.success===false){PENG_TODO.set(id,{mode:'failed',status,t});pengTodoPaint();toast('沒存上，原本狀態沒變');return}
+  const row=Array.isArray(r)&&r.length===1?r[0]:r;
+  if(String(row?.id||'')===id&&row?.status===status){pengTodoAck(id,status,t);reloadLife();return}
+ }catch(e){
+  if(['forbidden','auth','state','validation'].includes(e?.kind)){
+   PENG_TODO.set(id,{mode:'failed',status,t});pengTodoPaint();toast('沒存上，原本狀態沒變');return
+  }
+ }
+ // 逾時或未回明確收據，先只讀同一 ID，不自動重送。
+ await pengTodoCheck(id,status,t)
+}
+ACT.pengTodoDone=id=>pengTodoSet(id,'done');
+ACT.pengTodoUndo=id=>pengTodoSet(id,'active');
+ACT.pengTodoRead=id=>pengTodoSet(id,'',true);
+ACT.ltdone=id=>{if(LT(id))closeThen(()=>ACT.pengTodoDone(id))};
+ACT.ltundo=id=>{if(LT(id))closeThen(()=>ACT.pengTodoUndo(id))};
+WRITE.push('pengTodoDone','pengTodoUndo');
 ACT.ltdel=id=>{const t=LT(id);if(!t)return;closeThen(()=>{goneAdd(t);lw(id,null,{status:'dropped'},'刪掉了，72 小時內可救回',{patch:{status:t.done?'done':'active'}})})};
 ACT.ltrestore=id=>{LV.api.lifeSet(id,null,{status:'active'}).then(()=>{goneDel(id);if(LV.lifeGone)LV.lifeGone=LV.lifeGone.filter(g=>g.id!==id);toast('救回來了，放回待辦');return reloadLife()}).catch(e=>toast('沒救回：'+LERR(e)))};
 ACT.ltsave=id=>{const t=LT(id);if(!t)return;const v=(($('#ltName')||{}).value||'').trim(),n2=(($('#ltNote')||{}).value||'').trim();if(!v){toast('要寫做什麼');return}
@@ -6934,30 +7024,122 @@ ACT.progressTodo=id=>{
 }}
 
 
-/* 生活：決定何時做與哪裡找分開；只讀原資料及原入口，不增加後端欄位。 */
+/* 朋朋房間：先操作，再去用途分頁。沿用原卡、寫入和資料權限。 */
+const PENG_SECTIONS={
+ overview:{label:'今天',hint:'一眼看要做的',path:'M5 5h14v14H5zM5 9h14M9 3v4m6-4v4m-5 6h4'},
+ todo:{label:'待辦',hint:'新增和勾完成',path:'M8 6h12M8 12h12M8 18h12M3 6l1 1 2-2m-3 7 1 1 2-2m-3 7 1 1 2-2'},
+ wish:{label:'購物',hint:'想買、看訂單',path:'M5 8h14l1 12H4L5 8zm4 2V7a3 3 0 0 1 6 0v3'},
+ rout:{label:'例行與備品',hint:'家裡要顧的事',path:'m3 11 9-8 9 8M5 10v10h14V10m-9 10v-6h4v6'}
+};
+const pengGroup=k=>k==='ord'?'wish':k==='sup'?'rout':Object.hasOwn(PENG_SECTIONS,k)?k:'overview';
+const PENG_LAST={wish:'wish',rout:'rout'};
+const pengGlyph=p=>`<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="${p}"/></svg>`;
+const pengTabTitle=()=>({
+ overview:'今天',todo:'待辦',wish:'想買清單',ord:'訂單',rout:'例行',sup:'備品'
+}[S.sub.life]||'今天');
+function pengRoomNav(key){
+ const g=pengGroup(key),next=g==='wish'?[['wish','想買清單'],['ord','訂單']]:g==='rout'?[['rout','例行'],['sup','備品']]:[];
+ return `<nav class="peng-nav" aria-label="朋朋房間入口">${Object.entries(PENG_SECTIONS).map(([id,x])=>`<button type="button" class="peng-nav-btn" data-act="pengSection" data-id="life:${id}" aria-pressed="${g===id}"><span class="peng-icon">${pengGlyph(x.path)}</span><span><b>${x.label}</b><small>${x.hint}</small></span></button>`).join('')}</nav>
+ ${next.length?`<div class="peng-switch" role="group" aria-label="${g==='wish'?'購物清單':'例行與備品清單'}">${next.map(([id,n])=>`<button type="button" data-act="pengSub" data-id="${id}" aria-pressed="${key===id}">${n}</button>`).join('')}</div>`:''}`;
+}
+function pengRoomFocus(key,target){
+ const available=Object.hasOwn(PENG_SECTIONS,key)||key==='ord'||key==='sup';if(!available)return;
+ ACT.sub('life:'+key);requestAnimationFrame(()=>{const el=target?$(target):$('#peng-room-heading');if(el)el.focus({preventScroll:!target})});
+}
+ACT.pengSection=id=>{const key=String(id||'').replace(/^life:/,'');pengRoomFocus(PENG_LAST[key]||key)};
+ACT.pengSub=id=>pengRoomFocus(id);
+ACT.lifeCapture=()=>pengRoomFocus('todo','#ltIn');
+function pengKnownRoutine(r){
+ const text=String(r.raw2?.last_date||''),m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(text),cycle=Number(r.raw2?.cycle_days);
+ if(!m||!Number.isInteger(cycle)||cycle<1)return false;
+ const y=+m[1],mo=+m[2],d=+m[3],n=Date.UTC(y,mo-1,d),check=new Date(n);
+ return check.getUTCFullYear()===y&&check.getUTCMonth()+1===mo&&check.getUTCDate()===d&&n<=Math.floor((Date.now()+288e5)/864e5)*864e5;
+}
 function lifeOverview(){
- const online=!!LV.life&&!E(),todo=ltodos().filter(t=>!t.done),due=over(),buy=tobuy();
- const picks=[[ 'rout','該做的例行',due.map(t=>t.name),'看例行' ],
-               [ 'todo','還沒做的事',todo.map(t=>t.name),'看待辦' ],
-               [ 'sup','快用完的備品',buy.map(t=>t.name),'看備品' ]];
- const banner=S.st==='offline'?'離線，顯示上次讀到的生活清單。':!online?'生活清單還沒讀到，先不把它當成沒事。':'';
- const row=([id,title,names,cta])=>`<article class="card life-summary" aria-label="${title}"><div><h3>${title}</h3><p>${online?(names.length?names.length+' 項 · '+esc(names.slice(0,2).join('、'))+(names.length>2?' 等':''):'目前沒有'):'尚未讀到'}</p></div><button type="button" class="btn ghost" data-act="sub" data-id="life:${id}">${cta}</button></article>`;
- return `<section class="sec life-queue" aria-label="生活概覽"><div class="life-queue-head"><div><h2>先看要處理的</h2><p class="note">沒寫日期的待辦不當成逾期。</p></div>
-  <button type="button" class="btn pri" data-act="lifeCapture" ${online?'':'disabled'}>新增待辦</button></div>
-  ${banner?`<p class="note" role="status">${banner}</p>`:''}
-  <div class="life-summary-list">${picks.map(row).join('')}</div>
-  <p class="note life-separate">想買的東西和訂單分開看，不混進今天要做的事。</p>
-  </section>`;
+ const has=!!LV.life&&!E(),fresh=has&&S.st!=='offline'&&LV.net!=='offline';
+ const todo=has?ltodos().filter(t=>!t.done):[],routine=has?over().filter(pengKnownRoutine):[],stock=has?tobuy():[];
+ const doneIds=has?[...PENG_RECENT.keys()].reverse().filter(id=>LT(id)?.done):[];
+ const checkIds=has?[...PENG_TODO].filter(([id,m])=>m.mode==='check'&&!todo.some(t=>t.id===id)&&!doneIds.includes(id)).map(([id])=>id):[];
+ const action=(t,undo=false)=>{
+  const state=PENG_TODO.get(t.id),busy=state?.mode==='busy',check=state?.mode==='check',verb=undo?'復原':'完成';
+  const name=t.note?`${t.name}，${t.note}`:`${t.name}`;
+  const label=busy?'處理中':check?'查結果':state?.mode==='failed'?'再試'+verb:verb;
+  return `<button type="button" class="peng-complete" data-act="${check?'pengTodoRead':undo?'pengTodoUndo':'pengTodoDone'}" data-id="${esc(t.id)}" aria-label="${esc(label+'：'+name)}"${!fresh||busy?' disabled':''}>${!busy&&!check&&!undo?'<span aria-hidden="true">✓</span> ':''}${label}</button>`
+ };
+ const rec=(id,check=false)=>{
+  const t=LT(id)||PENG_TODO.get(id)?.t||PENG_RECENT.get(id);if(!t)return '';
+  return `<li class="peng-action-row"><span class="peng-recent-name"><b>${esc(t.name)}</b>${t.note?`<small>${esc(t.note)}</small>`:''}<small>${check?'尚未確認':'已完成'}</small></span>${action({...t,id},true)}</li>`
+ };
+ const recent=doneIds.length||checkIds.length?`<div class="peng-recent"><h4>剛才的操作</h4><ul class="peng-queue">${doneIds.map(id=>rec(id)).join('')}${checkIds.map(id=>rec(id,true)).join('')}</ul></div>`:'';
+ const section=(key,title,hint,list,open,verb,empty)=>`<section class="peng-work-card peng-work-${key}" aria-label="${title}">
+  <div class="peng-work-head"><div><h3>${title}</h3><p>${hint}</p></div>${has?`<span class="peng-number" aria-label="${list.length} 項">${list.length}</span>`:''}</div>
+    ${list.length?`<ul class="peng-queue">${list.slice(0,4).map(x=>`<li${key==='todo'?' class="peng-action-row"':''}><button type="button" data-act="sheet" data-id="${esc(open+x.id)}"><span><b>${esc(x.name)}</b>${key==='todo'&&x.note?`<small class="peng-task-note">${esc(x.note)}</small>`:''}</span>${key!=='todo'?`<span class="peng-row-verb">${verb}</span>`:''}</button>${key==='todo'?action(x):''}</li>`).join('')}</ul>`:`<p class="peng-empty">${has?empty:'尚未讀到清單'}</p>`}
+  ${key==='todo'?recent:''}
+  <button type="button" class="peng-text" data-act="pengSub" data-id="${key}">看全部${key==='todo'?'待辦':key==='rout'?'例行':'備品'}</button>
+ </section>`;
+ return `<div class="peng-today" aria-label="今天的生活安排">
+   <div class="peng-today-head"><p>先做眼前的事；想買和到貨到購物看。</p><button type="button" class="peng-primary" data-act="lifeCapture"${fresh?'':' disabled'}><span aria-hidden="true">＋</span> 新增待辦</button></div>
+   ${!has||!fresh?`<p class="peng-read-note" role="status">${has?'目前離線，顯示上次讀到的資料。':'生活清單尚未讀到，不代表沒有待辦。'}</p>`:''}
+   <div class="peng-work">
+    ${section('todo','還沒做的事','不限定今天，也不把未安排當逾期',todo,'ltodo:','開待辦','目前沒有未完成的待辦。')}
+    <div class="peng-side">
+     ${section('rout','該做的例行','只列有日期和週期可核對的項目',routine,'rout:','看日期','目前沒有確認到期的例行。')}
+     ${section('sup','快用完的備品','檢查補貨，不會自動下單',stock,'ledit:','備品資料','目前沒有標成需要補貨的備品。')}
+    </div>
+   </div>
+ </div>`;
 }
 {const renderLife=zoneLife;zoneLife=function(){
- const own=S.sub.life==='overview',base=renderLife();
- const tp=document.createElement('template');tp.innerHTML=base;
+ const key=S.sub.life;if(key==='ord'||key==='wish')PENG_LAST.wish=key;if(key==='sup'||key==='rout')PENG_LAST.rout=key;
+ const base=renderLife(),tp=document.createElement('template');tp.innerHTML=base;
  const seg=tp.content.querySelector('[aria-label="生活分類"]');if(!seg)return base;
- if(own)tp.content.querySelector('.zh[data-z=life]')?.classList.add('life-overview-hero');
- seg.classList.add('life-nav');seg.insertAdjacentHTML('afterbegin',`<button type="button" aria-pressed="${own}" data-act="sub" data-id="life:overview">概覽</button>`);
- return tp.innerHTML;
+ const head=tp.content.querySelector('.zh[data-z=life]'),title=head?.querySelector('h1');
+ const load=LV.life?'待辦、購物、日常照顧':'生活清單尚未讀到';
+ const replacement=document.createElement('template');
+ replacement.innerHTML=`<header class="peng-room-head"><div><h1>朋朋房間</h1><p>${load}</p></div>
+  <button type="button" class="peng-room-chat" data-act="bot" data-id="peng">${bm('peng')}<span>找朋朋</span></button></header>`+
+  pengRoomNav(key)+`<h2 class="peng-page-title" id="peng-room-heading" tabindex="-1">${pengTabTitle()}</h2>`;
+ // 既有目標與動態仍可用，移到操作清單之後，不用先捲過整張大卡。
+ if(head){if(title){const sub=document.createElement('h2');sub.textContent='生活目標';title.replaceWith(sub)}
+  head.classList.add('life-overview-hero');
+  const details=document.createElement('details');details.className='peng-goals';details.innerHTML='<summary>目標與房間動態</summary>';
+  details.append(head);if(key==='overview')tp.content.append(details);
+ }
+ seg.replaceWith(replacement.content);
+ return tp.innerHTML
 }}
-ACT.lifeCapture=()=>{ACT.sub('life:todo');requestAnimationFrame(()=>{const f=$('#ltIn');if(f)f.focus();});};
+// The purchase action in the wishlist opens a review, never auto-sends from a card.
+ACT.pengBuyCheck=id=>{
+ const w=W(id);if(!w||w.st==='bought')return;ACT.sheet('peng-buy:'+id)
+};
+ACT.pengBuyTalk=(id,el)=>{
+ const w=W(id);if(!w||w.st==='bought')return;
+ // Open the original item's conversation only. Nothing is sent until the person actually sends it.
+ closeThen(()=>openChat('peng','wish:'+id,el,null))
+};
+{const previousLife=zoneLife;zoneLife=function(){
+ const h=previousLife();if(S.sub.life!=='wish')return h;
+ const tp=document.createElement('template');tp.innerHTML=h;
+ tp.content.querySelectorAll('.stack .card[data-card]').forEach(el=>{
+  const w=W(el.dataset.card);if(!w)return;
+  // The two faces previously mapped to the same Pompom name and distinct implicit sends.
+  el.querySelectorAll('button[data-act="ai"]').forEach(btn=>{
+   if(/^(peng|mon)\|/.test(btn.dataset.id||''))btn.remove()
+  });
+  el.querySelectorAll('button[data-act="wishbuy"]').forEach(btn=>btn.remove());
+  if(w.noPrice){const p=el.querySelector('.wtx .amt');if(p)p.textContent='還沒有價格'}
+  const actions=document.createElement('div');actions.className='peng-wish-actions btns';
+  actions.innerHTML=B('商品詳情','sheet','wdet:'+w.id,'ghost')+B('看購買選項','pengBuyCheck',w.id,'ghost');
+  if(!el.querySelector('[data-act="wishfind"]')&&!el.querySelector('[data-act="wishcmp"]')&&!w.cmp)actions.insertAdjacentHTML('beforeend',B('請朋朋比價','wishfind',w.id,'ghost'));
+  el.append(actions)
+ });
+ return tp.innerHTML
+}}
+{const previousSheet=sheetHTML;sheetHTML=function(){
+ if(!String(S.sheet||'').startsWith('peng-buy:'))return previousSheet.apply(this,arguments);
+ const id=S.sheet.slice('peng-buy:'.length),w=W(id);if(!w)return shHead('這項已不在清單');
+ return shHead('購買選項')+`<div class="peng-shop-panel"><h3>${esc(w.name)}</h3><p>${w.noPrice?'還沒有核對過的價格。':'清單記錄 NT$ '+esc(nt(w.price))+'，不代表店家目前報價。'}</p><p>去這一項的對話只會開啟，不會送出、下單或付款。</p><button class="btn pri" type="button" data-act="pengBuyTalk" data-id="${esc(id)}">開啟這項的朋朋對話</button></div>`
+}}
 {const _oc=openChat;openChat=function(b,ctx,el,auto){return _oc(b==='mon'?'peng':b,ctx,el,auto)}}
 {const _sa=say;say=function(b,text,ctx){return _sa(b==='mon'?'peng':b,text,ctx)}}
 })();
