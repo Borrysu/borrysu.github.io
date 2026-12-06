@@ -1130,7 +1130,7 @@ scanRow=function(){const on=!!S.scan,turn=on&&Date.now()-(S.scanAt||0)<900;
 
 /* ---------- 生活 ---------- */
 routRow=function(r){const ov=routDue(r),pct=routRatio(r)<0?null:Math.min(100,Math.round(routRatio(r)*100));
- return `<div class="rowi" data-card="${esc(r.id)}"><div class="rowb peng-care-row"><button class="tx" data-act="sheet" data-id="rout:${esc(r.id)}" aria-label="例行資料：${esc(r.name)}"><b>${esc(r.name)}</b><small>${esc(routHistory(r))}</small>${pct===null?'':`<span class="bar${ov?' over':''}"><i style="width:${pct}%"></i></span>`}</button><span class="rt">${mb('做完','done',r.id)}</span></div></div>`};
+ return `<div class="rowi" data-card="${esc(r.id)}"><div class="rowb peng-care-row"><button class="tx" data-act="sheet" data-id="rout:${esc(r.id)}" aria-label="例行資料：${esc(r.name)}"><b>${esc(r.name)}</b><small>${esc(routHistory(r))}</small>${pct===null?'':`<span class="bar${ov?' over':''}"><i style="width:${pct}%"></i></span>`}</button><span class="rt">${routControl(r)}</span></div></div>`};
 function wishSt(w){const pk=w.pick!=null&&Array.isArray(w.cmp),f=fin(w),bought=w.st==='bought',p=w.ord&&PAY['p'+w.ord];
  return [aiF('peng','wish:'+w.id,bought?'買了':p?(p.bad?'金額不對':p.st==='paid'?'付好了':'等你付'):''),
   aiF('mon','wish:'+w.id,w.cmp==='run'?'比價中':Array.isArray(w.cmp)&&!pk?'比好了':''),
@@ -2472,12 +2472,19 @@ async function readLife(api=LV.api){
    if(Date.now()>=sg.until||(!supEq(now,sg.prior)&&!supEq(now,sg.expect))){SUP_GUARDS.delete(id)}
    else return {...row,...sg.expect}
   }
+  const rg=ROUT_GUARDS.get(id);
+  if(rg&&routExact(row,id)){
+   const now=routDate(row);
+   if(Date.now()>=rg.until||(now!==rg.prior&&now!==rg.expect))ROUT_GUARDS.delete(id);
+   else return {...row,last_date:rg.expect}
+  }
   const g=LIFE_READ.guards.get(id);if(!g)return row;
   if(row.status===g.status||Date.now()>=g.until){LIFE_READ.guards.delete(String(row.id));return row}
   return {...row,status:g.status}
  });
  for(const [id,g] of LIFE_READ.guards)if(Date.now()>=g.until)LIFE_READ.guards.delete(id);
  for(const [id,g] of SUP_GUARDS)if(Date.now()>=g.until)SUP_GUARDS.delete(id);
+ for(const [id,g] of ROUT_GUARDS)if(Date.now()>=g.until)ROUT_GUARDS.delete(id);
  LV.life={...d,items};return d
 }
 const reloadLife=()=>readLife().then(()=>{LV.sig='';paint()}).catch(()=>{});
@@ -2499,14 +2506,14 @@ function routHistory(r){
 }
 function botAsk(b,text,ctx){openChat(b,ctx||'',null,()=>say(b,text,ctx||''))}
 ACT.bindok=()=>toast(LV.life?'朋朋已經接上了':'生活讀不到，重新整理再試');ACT.unbind=()=>toast('朋朋接在逐流的生活房間，不用解除');
-ACT.done=id=>{const r=DB.rout.find(x=>x.id===id);if(!r)return;lw(id,'rout',{last_date:today()},`${r.name}做完了，從今天重新算`,{patch:{last_date:r.last||''}})};
-ACT.saverout=id=>{const r=DB.rout.find(x=>x.id===id);if(!r)return;const d=($('#rDate')||{}).value||'',cyInput=($('#rCyc')||{}).value||'',c=careCycle(cyInput);
+ACT.done=id=>routMark(id,'done');
+ACT.saverout=id=>{if(ROUT_OP.has(String(id))){toast('先等完成日期確認');return}const r=DB.rout.find(x=>x.id===id);if(!r)return;const d=($('#rDate')||{}).value||'',cyInput=($('#rCyc')||{}).value||'',c=careCycle(cyInput);
  if((d&&careDay(d)===null)||(cyInput&&c===null)){toast('請填實際日期，週期要是正整數天');return}
  const patch={},undo={};if(d!==r.last){patch.last_date=d;undo.last_date=r.last||''}
  if(c!==null&&c!==r.cyc){patch.cycle_days=c;undo.cycle_days=r.raw2.cycle_days??null}
  if(!Object.keys(patch).length){closeThen(()=>toast('沒有改到資料'));return}
  closeThen(()=>lw(id,'rout',patch,'存好了',{patch:undo}))};
-ACT.routdel=id=>{const r=DB.rout.find(x=>x.id===id);if(!r)return;closeThen(()=>lw(id,'rout',{status:'dropped'},'拿掉了：'+r.name,{patch:{status:'active'}}))};
+ACT.routdel=id=>{if(ROUT_OP.has(String(id))){toast('先等完成日期確認');return}const r=DB.rout.find(x=>x.id===id);if(!r)return;closeThen(()=>lw(id,'rout',{status:'dropped'},'拿掉了：'+r.name,{patch:{status:'active'}}))};
 ACT.buy=id=>{const u=DB.sup.find(x=>x.id===id);if(!u)return;lw(id,'sup',{need:true},`${u.name}排進購物清單`,{patch:{need:false}})};
 ACT.bought=id=>{const u=DB.sup.find(x=>x.id===id);if(!u)return;lw(id,'sup',{need:false,last_date:today()},`${u.name}買好了`,{patch:{need:true,last_date:u.raw2.last_date||''}})};
 ACT.copy=()=>{const t=tobuy().map(u=>'・'+u.name).join('\n');try{navigator.clipboard.writeText(t).then(()=>toast('購物清單複製好了'),()=>toast('複製不了，長按選字'))}catch(e){toast('複製不了，長按選字')}};
@@ -2535,7 +2542,7 @@ ACT.wishmark=id=>{const w=W(id);if(!w)return;const b=w.st!=='bought';closeThen((
 ACT.ordgot=ACT.ordback=()=>toast('訂單還沒有後端，朋朋下單後會跟你說');
 // 例行的抽屜：設計稿的日期是寫死的，換成真的上次日期，欄位加 id 才存得回去
 {const _s=sheetHTML;sheetHTML=function(){const a=(S.sheet||'').split(':');if(a[0]!=='rout'||!LV.life)return _s();const r=DB.rout.find(x=>x.id===a[1]);if(!r)return shHead('這項不在了');
- return shHead(esc(r.name))+`<p style="margin-top:8px">${esc(routHistory(r))}</p><label class="f">上次做的日期<input id="rDate" type="date" value="${esc(r.last)}" max="${today()}"></label><label class="f">多久一次（天）<input id="rCyc" type="number" inputmode="numeric" min="1" value="${r.cyc??''}"></label><div class="btns">${B('存好這一項','saverout',r.id,'pri wide')}</div><div class="mrow">${mb('✓ 剛做完','done',r.id)}${mb('拿掉這一項','routdel',r.id)}</div>`}}
+ return shHead(esc(r.name))+`<p style="margin-top:8px">${esc(routHistory(r))}</p><label class="f">上次做的日期<input id="rDate" type="date" value="${esc(r.last)}" max="${today()}"></label><label class="f">多久一次（天）<input id="rCyc" type="number" inputmode="numeric" min="1" value="${r.cyc??''}"></label><div class="btns">${B('存好這一項','saverout',r.id,'pri wide')}</div><div class="mrow">${routControl(r)}${mb('拿掉這一項','routdel',r.id)}</div>${routBox(String(r.id))}`}}
 {const f=wishCard;wishCard=function(){const h=f.apply(this,arguments);return LV.life?h.replace('<small>示意圖</small>',''):h}}   // 真資料的縮圖是品名首字，不是示意圖
 WRITE.push('add','done','saverout','routdel','buy','bought','wishadd','wishdel','wishmark');
 
@@ -7516,6 +7523,116 @@ ACT.stockDraft=(_,el)=>{
   const label=m?.mode==='busy'?'等清單確認':m?.mode==='check'?'未確認':b.dataset.act==='buy'?'快用完':'買好了';
   b.textContent=label;b.setAttribute('aria-label',label+'：'+supName(u));b.classList.add('peng-stock-mark')
  });
+ return t.innerHTML
+}}
+// Only the exact routine and confirmed completion date may leave the due queue.
+const ROUT_OP=new Map(),ROUT_UNDO=new Map(),ROUT_GUARDS=new Map();
+function routExact(x,id){return x?.kind==='rout'&&String(x.id)===id&&!['dropped','deleted','done','archived'].includes(x.status)}
+const routDate=x=>String(x?.last_date??'');
+function routGet(id){return LV.life?.items?.find(x=>routExact(x,id))}
+function routControl(r){
+ const id=String(r.id),m=ROUT_OP.get(id),tag=m?.mode==='busy'?'等清單確認':m?.mode==='check'?'未確認':r.last===today()?'今天做過':'記為今天做完';
+ return `<button class="btn ghost peng-stock-mark" type="button" data-act="done" data-id="${esc(id)}" aria-label="${tag}：${esc(r.name)}"${m||!careReady()||r.last===today()?' disabled':''}>${tag}</button>`
+}
+function routBox(only){
+ const rows=[];
+ for(const [id,m] of ROUT_OP){
+  if(only&&only!==id)continue;
+  rows.push(`<li><span><b>${esc(m.name)}</b><small>${m.mode==='busy'?'等清單確認':'未確認這筆，沒有重送'}</small></span>${m.mode==='check'?`<button type="button" class="btn ghost" data-act="routRead" data-id="${esc(id)}" aria-label="查結果：${esc(m.name)}"${!careReady()?' disabled':''}>查結果</button>`:''}</li>`)
+ }
+ for(const [id,m] of [...ROUT_UNDO].reverse()){
+  if((only&&only!==id)||ROUT_OP.has(id)||!routGet(id)||routDate(routGet(id))!==m.to)continue;
+  rows.push(`<li><span><b>${esc(m.name)}</b><small>已記今天做完</small></span><button type="button" class="btn ghost" data-act="routUndo" data-id="${esc(id)}" aria-label="復原完成：${esc(m.name)}"${!careReady()?' disabled':''}>復原</button></li>`)
+ }
+ return rows.length?`<section class="peng-stock-notes" aria-label="例行完成紀錄"><h3>剛才記的完成日期</h3><ul>${rows.join('')}</ul></section>`:''
+}
+function routPaint(id){
+ const el=document.activeElement,active=el?.dataset.id===id&&/^(done|routRead|routUndo)$/.test(el.dataset.act||'');
+ LV.sig='';paint();
+ if(active&&careHere('rout')){
+  const scope=S.sheet?'#sheet':'#view';
+  const target=[...document.querySelectorAll(scope+' [data-act][data-id]')].find(x=>x.dataset.id===id&&!x.disabled&&/^(routUndo|routRead|done)$/.test(x.dataset.act));
+  (target||$(S.sheet?'#sClose':'#peng-room-heading'))?.focus({preventScroll:true})
+ }
+}
+function routAccept(m,row){
+ LIFE_READ.epoch++;
+ ROUT_GUARDS.set(m.id,{expect:m.to,prior:m.from,until:Date.now()+45e3});
+ if(LV.life?.items)LV.life={...LV.life,items:LV.life.items.map(x=>routExact(x,m.id)?{...x,...row}:x)};
+ ROUT_OP.delete(m.id);
+ if(m.undo)ROUT_UNDO.delete(m.id);
+ else{
+  ROUT_UNDO.delete(m.id);ROUT_UNDO.set(m.id,m);
+  if(ROUT_UNDO.size>12)ROUT_UNDO.delete(ROUT_UNDO.keys().next().value)
+ }
+ routPaint(m.id);
+ toast((m.undo?'已復原原日期：':'已記今天做完：')+m.name)
+}
+async function routSource(m){
+ const result=await m.api.life();
+ if(m.api!==LV.api||ROUT_OP.get(m.id)!==m||!Array.isArray(result?.items))return null;
+ return result.items.find(x=>routExact(x,m.id))||null
+}
+async function routReadBack(m,manual=false){
+ try{
+  const row=await routSource(m);
+  if(row&&routDate(row)===m.to){routAccept(m,row);return}
+  if(manual&&row&&routDate(row)===m.from){
+   ROUT_OP.delete(m.id);routPaint(m.id);
+   toast('清單仍是原日期，沒有重送。要重記可以再按。');return
+  }
+  if(manual&&row){
+   ROUT_OP.delete(m.id);ROUT_UNDO.delete(m.id);ROUT_GUARDS.delete(m.id);
+   await reloadLife();routPaint(m.id);toast('原卡已有新的日期，沒有重送');return
+  }
+ }catch(e){}
+ if(ROUT_OP.get(m.id)!==m)return;
+ m.mode='check';routPaint(m.id);toast('還不能確認這筆完成日期。可查結果，沒有重送。')
+}
+async function routMark(id,type){
+ id=String(id||'');
+ if(!id||!careReady()||!LV.api?.life||!LV.api?.lifeSet)return;
+ const pending=ROUT_OP.get(id);
+ if(type==='read'){
+  if(pending?.mode!=='check')return;
+  pending.mode='busy';routPaint(id);await routReadBack(pending,true);return
+ }
+ if(pending)return;
+ const row=routGet(id),old=ROUT_UNDO.get(id),undo=type==='undo';
+ if(!row)return;
+ const from=routDate(row);
+ if(undo&&(!old||old.to!==from)){ROUT_UNDO.delete(id);routPaint(id);toast('原卡已有新日期，沒有覆寫');return}
+ const to=undo?old.from:today();
+ if(from===to)return;
+ const m={id,name:row.name,api:LV.api,from,to,undo,mode:'busy',raw:row.last_date??null};
+ ROUT_OP.set(id,m);routPaint(id);
+ let check;
+ try{check=await routSource(m)}catch(e){}
+ if(!check||routDate(check)!==from){
+  ROUT_OP.delete(id);
+  if(check){ROUT_UNDO.delete(id);ROUT_GUARDS.delete(id);await reloadLife()}
+  routPaint(id);toast(check?'原卡已有新日期，沒有覆寫':'原卡沒有讀到，這次沒有儲存');return
+ }
+ try{
+  const s=await m.api.lifeSet(id,'rout',{last_date:undo&&to===''?old.raw:to}),r=Array.isArray(s)&&s.length===1?s[0]:s;
+  if(r===false||r?.ok===false||r?.success===false){
+   ROUT_OP.delete(id);routPaint(id);toast('沒存上：'+m.name);return
+  }
+ }catch(e){
+  if(['forbidden','auth','state','validation','shape'].includes(e?.kind)){
+   ROUT_OP.delete(id);routPaint(id);toast('沒存上：'+m.name);return
+  }
+ }
+ await routReadBack(m)
+}
+ACT.routRead=id=>routMark(id,'read');
+ACT.routUndo=id=>routMark(id,'undo');
+WRITE.push('routRead','routUndo');
+{const before=zoneLife;zoneLife=function(){
+ const h=before();if(S.sub.life!=='rout'||E()||!LV.life)return h;
+ const t=document.createElement('template');t.innerHTML=h;
+ const anchor=t.content.querySelector('.peng-care-queue,#pengCareForm,.addtop,#peng-room-heading');
+ anchor?.insertAdjacentHTML('afterend',routBox(''));
  return t.innerHTML
 }}
 {const _oc=openChat;openChat=function(b,ctx,el,auto){return _oc(b==='mon'?'peng':b,ctx,el,auto)}}
