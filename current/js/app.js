@@ -270,10 +270,11 @@ function zoneLife(){const s=S.sub.life,rs=routs(),o=over(),tb=tobuy();let h=zone
  if(s==='overview')return h+lifeOverview();
  if(s==='wish'||s==='ord')return h+lifeShop(s);
  if(s==='rout'){h+=rs.length?`<section class="sec" style="margin-top:14px"><h2 class="vh">例行，最該做的在上面</h2><div class="rows stg">${rs.map(r=>routRow(r)).join('')}</div><div class="mrow">${mb('＋ 新增','add')}</div></section>`:emptyBox('還沒有例行事項','加第一項，例如澆花、剪頭髮，之後點一下就歸零。',B('新增第一項例行','add',null,'pri'))}
- else{const ss=sups();if(!ss.length)return h+emptyBox('還沒有備品清單','把常用的東西加進來，快用完時點一下，就會排進購物清單。',B('新增第一樣備品','add',null,'pri'));
-  h+=`<section class="sec" style="margin-top:14px">${sh('','要買',tb.length+' 樣',tb.length?`<button class="more" data-act="copy">複製購物清單</button>`:'')}${tb.length?`<div class="rows">${tb.map(u=>`<div class="rowi" data-card="${esc(u.id)}"><div class="rowb"><span class="tx"><b>${esc(u.name)}</b><small>${esc(u.cat)}・${u.last?'上次買 '+esc(u.last):'未記上次購買日期'}</small></span><span class="rt">${mb('✓ 買好了','bought',u.id)}</span></div></div>`).join('')}</div>${S.bound?aifs([aiF('peng','sup:cart',S.cart?'放好了':'')]):''}`:`<div class="card"><p>沒有要買的。</p></div>`}</section>`;
+ else{if(!LV.life)return h+'<p class="note" role="status">備品清單尚未讀到，不代表沒有要補貨。</p>';
+  const ss=sups();if(!ss.length)return h+emptyBox('還沒有備品清單','把常用的東西加進來，快用完時點一下，就會排進購物清單。',B('新增第一樣備品','add',null,'pri'));
+  h+=`<section class="sec" data-stock-part="need" style="margin-top:14px">${sh('','要補貨',tb.length+' 樣',tb.length?`<button class="more" data-act="copy">複製購物清單</button>`:'')}${tb.length?`<div class="rows">${tb.map(u=>`<div class="rowi" data-card="${esc(u.id)}"><div class="rowb"><span class="tx"><b>${esc(u.name)}</b><small>${esc(u.cat)}・${u.last?'上次買 '+esc(u.last):'未記上次購買日期'}</small></span><span class="rt">${mb('✓ 買好了','bought',u.id)}</span></div></div>`).join('')}</div>${S.bound?aifs([aiF('peng','sup:cart',S.cart?'放好了':'')]):''}`:`<div class="card"><p>沒有要買的。</p></div>`}</section>`;
   const cats=[...new Set(ss.filter(u=>!u.buy).map(u=>u.cat))];
-  h+=`<section class="sec">${sh('','家裡還有的')}<div class="rows">${cats.map(c=>{const a=ss.filter(u=>!u.buy&&u.cat===c),op=!!S.open['c'+c];return `<div class="rowi"><button class="rowb" data-act="open" data-id="c${esc(c)}" aria-expanded="${op}"><span class="tx"><b>${esc(c)}</b><small>${a.length} 樣</small></span><span class="rt"><span class="chev" aria-hidden="true">${op?'⌃':'⌄'}</span></span></button></div>${op?a.map(u=>`<div class="rowi" data-card="${esc(u.id)}"><div class="rowb"><span class="tx"><b style="font-weight:500">${esc(u.name)}</b><small>${u.last?'上次買 '+esc(u.last):'未記上次購買日期'}</small></span><span class="rt">${mb('快用完了','buy',u.id)}</span></div></div>`).join(''):''}`}).join('')}</div></section>`}
+  h+=`<section class="sec" data-stock-part="ready">${sh('','家裡還有的')}<div class="rows">${cats.map(c=>{const a=ss.filter(u=>!u.buy&&u.cat===c),op=!!S.open['c'+c];return `<div class="rowi"><button class="rowb" data-act="open" data-id="c${esc(c)}" aria-expanded="${op}"><span class="tx"><b>${esc(c)}</b><small>${a.length} 樣</small></span><span class="rt"><span class="chev" aria-hidden="true">${op?'⌃':'⌄'}</span></span></button></div>${op?a.map(u=>`<div class="rowi" data-card="${esc(u.id)}"><div class="rowb"><span class="tx"><b style="font-weight:500">${esc(u.name)}</b><small>${u.last?'上次買 '+esc(u.last):'未記上次購買日期'}</small></span><span class="rt">${mb('快用完了','buy',u.id)}</span></div></div>`).join(''):''}`}).join('')}</div></section>`}
  return h}
 const zonePage=z=>({proj:zoneProj,opp:zoneOpp,money:zoneMoney,life:zoneLife,daqi:daqiPage}[z]());
 
@@ -7221,7 +7222,7 @@ function pengRoomNav(key){
 }
 function pengRoomFocus(key,target){
  const available=Object.hasOwn(PENG_SECTIONS,key)||key==='ord'||key==='sup';if(!available)return;
- ACT.sub('life:'+key);requestAnimationFrame(()=>{const el=target?$(target):$('#peng-room-heading');if(el)el.focus({preventScroll:!target})});
+ ACT.sub('life:'+key);requestAnimationFrame(()=>{if(S.tab!=='life'||S.sub.life!==key||S.sheet||S.page)return;const el=target?$(target):$('#peng-room-heading');if(el)el.focus({preventScroll:!target})});
 }
 ACT.pengSection=id=>{const key=String(id||'').replace(/^life:/,'');pengRoomFocus(PENG_LAST[key]||key)};
 ACT.pengSub=id=>pengRoomFocus(id);
@@ -7240,10 +7241,10 @@ function lifeOverview(){
  const recent=doneIds.length||checkIds.length?`<div class="peng-recent"><h4>剛才的操作</h4><ul class="peng-queue">${doneIds.map(id=>rec(id)).join('')}${checkIds.map(id=>rec(id,true)).join('')}</ul></div>`:'';
  const section=(key,title,hint,list,open,verb,empty)=>`<section class="peng-work-card peng-work-${key}" aria-label="${title}">
   <div class="peng-work-head"><div><h3>${title}</h3><p>${hint}</p></div>${has?`<span class="peng-number" aria-label="${list.length} 項">${list.length}</span>`:''}</div>
-    ${list.length?`<ul class="peng-queue">${list.slice(0,4).map(x=>`<li${key==='todo'?' class="peng-action-row"':''}><button type="button" data-act="sheet" data-id="${esc(open+x.id)}"><span><b>${esc(x.name)}</b>${key==='todo'&&x.note?`<small class="peng-task-note">${esc(x.note)}</small>`:''}</span>${key!=='todo'?`<span class="peng-row-verb">${verb}</span>`:''}</button>${key==='todo'?action(x):''}</li>`).join('')}</ul>`:`<p class="peng-empty">${has?empty:'尚未讀到清單'}</p>`}
+    ${list.length?`<ul class="peng-queue">${list.slice(0,4).map(x=>`<li${key==='todo'?' class="peng-action-row"':''}><button type="button" data-act="sheet" data-id="${esc(open+x.id)}"><span><b>${esc(x.name)}</b>${key==='todo'&&x.note?`<small class="peng-task-note">${esc(x.note)}</small>`:key==='sup'?`<small class="peng-task-note">${esc(x.cat)}</small>`:''}</span>${key!=='todo'?`<span class="peng-row-verb">${verb}</span>`:''}</button>${key==='todo'?action(x):''}</li>`).join('')}</ul>`:`<p class="peng-empty">${has?empty:'尚未讀到清單'}</p>`}
   ${key==='todo'?recent:''}
   ${key==='rout'?`<div class="mrow"><button type="button" class="peng-text" data-act="pengCareQueue" data-id="due">看全部到期${has?`（${list.length}）`:''}</button></div>
-  ${pendingCare?`<div class="peng-recent"><p class="note">另有 ${pendingCare} 項缺日期或週期，不列入到期。</p><button type="button" class="peng-text" data-act="pengCareQueue" data-id="missing">看待補資料（${pendingCare}）</button></div>`:''}`:`<button type="button" class="peng-text" data-act="pengSub" data-id="${key}">看全部${key==='todo'?'待辦':'備品'}</button>`}
+  ${pendingCare?`<div class="peng-recent"><p class="note">另有 ${pendingCare} 項缺日期或週期，不列入到期。</p><button type="button" class="peng-text" data-act="pengCareQueue" data-id="missing">看待補資料（${pendingCare}）</button></div>`:''}`:key==='sup'?`<button type="button" class="peng-text" data-act="pengStockQueue" data-id="need">看要補貨${has?`（${list.length}）`:''}</button>`:`<button type="button" class="peng-text" data-act="pengSub" data-id="todo">看全部待辦</button>`}
  </section>`;
  return `<div class="peng-today" aria-label="今天的生活安排">
    <div class="peng-today-head"><p>先做眼前的事；想買和到貨到購物看。</p><button type="button" class="peng-primary" data-act="lifeCapture"${fresh?'':' disabled'}><span aria-hidden="true">＋</span> 新增待辦</button></div>
@@ -7796,4 +7797,38 @@ WRITE.push('routRead','routUndo');
 }}
 {const _oc=openChat;openChat=function(b,ctx,el,auto){return _oc(b==='mon'?'peng':b,ctx,el,auto)}}
 {const _sa=say;say=function(b,text,ctx){return _sa(b==='mon'?'peng':b,text,ctx)}}
+
+// Today reaches the exact restock queue. The shelf and shopping remain separate.
+const PENG_STOCK_LABELS={all:'全部',need:'要補貨',ready:'家裡還有'};
+let pengStockScope='all';
+const stockScopeButton=id=>'#pengStockScope [data-id="'+id+'"]';
+ACT.pengStockQueue=id=>{
+ if(S.tab!=='life'||S.sub.life!=='overview'||!Object.hasOwn(PENG_STOCK_LABELS,id))return;
+ pengStockScope=id;pengRoomFocus('sup',stockScopeButton(id));
+ $(stockScopeButton(id))?.focus({preventScroll:true})
+};
+ACT.pengStockFilter=id=>{
+ if(S.tab!=='life'||S.sub.life!=='sup'||!Object.hasOwn(PENG_STOCK_LABELS,id))return;
+ pengStockScope=id;render('keep');$(stockScopeButton(id))?.focus({preventScroll:true})
+};
+{const renderStock=zoneLife;zoneLife=function(){
+ const base=renderStock();if(S.sub.life!=='sup'||E()||!LV.life)return base;
+ const t=document.createElement('template');t.innerHTML=base;
+ const head=t.content.querySelector('#peng-room-heading');if(!head)return base;
+ const all=sups(),n=tobuy().length;
+ const counts={all:all.length,need:n,ready:all.length-n};
+ head.insertAdjacentHTML('afterend',`<section class="peng-care-queue" id="peng-stock-filters" aria-label="備品清單篩選"><div class="peng-care-filters" id="pengStockScope" role="group" aria-label="依備品狀態篩選">${Object.entries(PENG_STOCK_LABELS).map(([id,label])=>`<button type="button" aria-pressed="${pengStockScope===id}" aria-controls="peng-stock-list" data-act="pengStockFilter" data-id="${id}"><span>${label}</span><b>${counts[id]}</b></button>`).join('')}</div>
+ <p class="note" role="status">${pengStockScope==='need'?'只看已標為快用完的備品。':pengStockScope==='ready'?'未標快用完的備品，可展開分類查看。':'要補貨和家裡還有的分開列。'}${careReady()?'':' 離線，顯示上次讀到的清單。'}</p></section>`);
+ if(pengStockScope!=='all'){
+  for(const el of t.content.querySelectorAll('[data-stock-part]'))if(el.dataset.stockPart!==pengStockScope)el.remove();
+  if(all.length&&pengStockScope==='ready'&&!counts.ready){
+   const mark=t.content.querySelector('[data-stock-part="ready"]');mark?.insertAdjacentHTML('beforeend','<p class="note">沒有尚有庫存的備品。可切回全部或要補貨。</p>')
+  }
+ }
+ const parts=[...t.content.querySelectorAll('[data-stock-part]')],content=document.createElement('section');
+ content.id='peng-stock-list';content.setAttribute('aria-label',PENG_STOCK_LABELS[pengStockScope]+'備品');
+ if(parts.length){parts[0].before(content);content.append(...parts)}
+ else{t.content.querySelector('#peng-stock-filters')?.after(content);content.textContent='清單還沒有備品。'}
+ return t.innerHTML
+}}
 })();
