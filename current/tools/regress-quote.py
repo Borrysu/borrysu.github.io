@@ -55,7 +55,9 @@ def check(w,browser):
             p.locator('#view [data-id="life:wish"][aria-pressed]').click()
             p.locator('#view .card[data-card="lw15"] .wtop').click(timeout=8000)
             p.locator('#sheet [data-act=wishfind]').first.click()
-            assert '【比價單：' in p.locator('#cText').input_value()
+            assert '【請比價】' in p.locator('#cText').input_value()
+            assert '【比價單：' not in p.locator('#cText').input_value()
+            p.locator('#cText').fill('只找保固一年的耳機')
             assert not p.evaluate('qtest.reply("lw15")'), '草稿不等於已送出'
             p.locator('#chat [data-act=chatsend]').click()
             p.locator('#cClose').click()

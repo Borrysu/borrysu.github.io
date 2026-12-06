@@ -38,3 +38,18 @@ vm.runInContext('quotePending.set("wish:70",{ref:"'+key('3')+'",at:Date.now()-32
 assert.equal(match('70')?.unconfirmed,1);
 assert(!match('70')?.info?.price);
 console.log('PASS 精確比對 7/70、缺單號顯示未核對、重問未讀回不能復用舊報價');
+
+ctx.LV.monMsgs=[askA,mk(2,'wish:A',a,'bot',880),{...mk(3,'wish:A','','user'),body:'謝謝，我看一下'}];
+assert.equal(match('A')?.info?.price,'NT$ 880');
+ctx.LV.monMsgs.push({...mk(4,'wish:A','','user'),body:'【請比價】這次只看有保固'});
+assert.equal(match('A')?.unbound,1);
+assert(!match('A')?.info?.price);
+ctx.LV.monMsgs.push(mk(5,'wish:A','','bot',1080));
+assert(!match('A')?.info?.price);
+const editable=vm.runInContext('quoteEnvelope({ref:"'+b+'"},"【比價單：'+a+'】\\n這次只看有保固")',ctx);
+assert(editable.startsWith('【比價單：'+b+'】\n【請比價】這次只看有保固'));
+ctx.LV.monMsgs.push({...mk(6,'wish:A',b,'user'),body:editable},mk(7,'wish:A',a,'bot',880));
+assert(!match('A')?.info?.price);
+ctx.LV.monMsgs.push(mk(8,'wish:A',b,'bot',1080));
+assert.equal(match('A')?.info?.price,'NT$ 1080');
+console.log('PASS 編輯只改需求不改原卡與識別碼；普通聊天不清空；無單號重問不讀舊價');

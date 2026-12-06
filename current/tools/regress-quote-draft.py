@@ -19,8 +19,11 @@ with sync_playwright() as pw:
    card.click()
    p.locator('#sheet [data-act=wishfind]').first.click()
    box=p.locator('#cText')
-   expect(box).to_have_value(__import__('re').compile('比價單'))
-   text=box.input_value()
+   expect(box).to_have_value(__import__('re').compile('請比價'))
+   expect(p.locator('#pengQuoteScope')).to_be_visible()
+   assert '比價單：' not in box.input_value()
+   text='新條件：只有一年以上保固，預算 1200'
+   box.fill(text)
    p.evaluate("window.__zl.paint('keep')")
    expect(box).to_have_value(text)
    assert box.get_attribute('data-explicit-send')=='true'
@@ -36,6 +39,8 @@ with sync_playwright() as pw:
    expect(p.locator('#cErr')).to_be_hidden()
    p.locator('#cClose').click()
    p.wait_for_function("window.__zl.LV.monMsgs.some(m=>m.ctx==='wish:lw15'&&m.kind==='bot')")
+   result=p.evaluate("async()=> (await __zl.LV.api.msgs(null,'peng','ctx:wish:lw15')).filter(m=>m.kind==='user')")
+   assert len(result)==1 and '【比價單：' in result[0]['body'] and (text.strip() in result[0]['body']),result
    card.click()
    expect(p.locator('#sheet [data-act=wcsave]').first).to_be_visible()
    print(f'PASS {w} draft preserved, sent, price only on original card',flush=True)

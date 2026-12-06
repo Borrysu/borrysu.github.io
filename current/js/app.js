@@ -728,9 +728,12 @@ ACT.chathead=(id,el)=>openChat(headBot(),'',el);
 ACT.chatclose=()=>{if(S.chat)back()};
 ACT.chatinfo=()=>{const i=$('#cInfo'),b=$('#cInfoB'),o=i.hidden;i.hidden=!o;b.setAttribute('aria-expanded',o);b.textContent=o?'收起說明':'能做什麼'};
 ACT.chatq=id=>{if(S.chat)say(S.chat.b,id,S.chat.ctx)};
-ACT.chatsend=()=>{const t=$('#cText'),v=t?t.value.trim():'',e=$('#cErr');if(!S.chat||!t)return;if(!v){e.hidden=false;t.focus();return}
- if(window.__zlPendGo&&/^就這樣(做|派|辦)?[。！!\s]*$/.test(v)){t.value='';window.__zlPendGo();return}
- e.hidden=true;t.value='';t.style.height='';say(S.chat.b,v,S.chat.ctx)};
+ACT.chatsend=()=>{const t=$('#cText'),v=t?t.value.trim():'',e=$('#cErr'),on=S.chat;if(!on||!t)return;if(!v){e.hidden=false;t.focus();return}
+ const draft=on.quoteDraft,bind=draft&&on.b==='peng'&&on.ctx===draft.ctx,body=bind?quoteEnvelope(draft,v):v;
+ if(!body){toast('先寫這次想比的條件');t.focus();return}
+ if(!bind&&window.__zlPendGo&&/^就這樣(做|派|辦)?[。！!\s]*$/.test(v)){t.value='';window.__zlPendGo();return}
+ if(bind){delete on.quoteDraft;$('#pengQuoteScope')?.remove()}
+ e.hidden=true;t.value='';t.style.height='';say(on.b,body,on.ctx)};
 {const _s=ACT.sheet;ACT.sheet=function(id,el){const a=id.split(':');if(a[0]==='talk')return ACT.talk(a[1],el);if(a[0]==='bot')return ACT.bot(a[1],el);if(a[0]==='proj')return ACT.page(id);_s.call(this,id)}}
 {const _c=ACT.cmd;ACT.cmd=function(id){_c.apply(this,arguments);const i=id.indexOf(':'),b=id.slice(0,i),c=id.slice(i+1);if(CH[b]){CH[b].push({w:'me',t:c},{w:'bot',t:'好，我去做，做完回在這裡。',fresh:1});arrive(b)}}}
 WRITE.push('chatsend','chatq','pay','payfix','wishadd','wishcmp','wishpick','wishkim','wishbuy','wishdel','wishmark','wishup','wishdn','dinapply','askdin');
@@ -2236,11 +2239,11 @@ function ctxTag(b,ctx){const a=(ctx||'').split(':'),k=a[0];let on='';
  const room=ROOMN[S.tab]||'';if(!on&&!room)return '';
  return `［老大在逐流${room?'的'+room:''}${on?'，正在看'+on:''}］\n`}
 function sendTo(b,text,ctx){const a=(ctx||'').split(':'),id=ctxItem(ctx),d=a[0]==='dec'?DB.dec.find(x=>x.id===a[1]):null,body=d?`關於「${d.proj}：${d.q}」：${text}`:ctxTag(b,ctx)+text;
- const qr=b==='peng'&&/^(?:wish|sup):/.test(ctx||'')?quoteRef({kind:'user',body}):'';
+ const qr=b==='peng'&&/^(?:wish|sup):[^:]+$/.test(ctx||'')?quoteRef({kind:'user',body}):'';
  if(qr)quotePending.set(ctx,{ref:qr,at:Date.now()});
  const w={w:'bot',wait:1,local:1,b,fresh:1};CH[b]=CH[b].filter(m=>m.t!==HI(b)&&m.t!=='讀取中…');CH[b].push({w:'me',t:text,fresh:1,local:1},w);mood(b,'thinking');hop($('#cAv'));logSync();
  CPT0=Date.now();LV.api.say(id,body,b,id?null:(ctx||null)).then(()=>{CH[b]=CH[b].filter(m=>!m.local);if(b!=='daqi'){WAITB[b]=1;waitFaces()}if(qr)setTimeout(loadMon,3500);setTimeout(loadMsgs,800)})
-  .catch(e=>{if(qr&&quotePending.get(ctx)?.ref===qr)quotePending.delete(ctx);const i=CH[b].indexOf(w);if(i>-1)CH[b].splice(i,1,{w:'bot',t:'沒送出：'+LERR(e)+'。這句還在上面，可以再傳一次。',b,fresh:1});CH[b].forEach(m=>{delete m.local});mood(b,'idle');logSync()})}
+  .catch(e=>{if(qr)setTimeout(loadMon,3500);const i=CH[b].indexOf(w);if(i>-1)CH[b].splice(i,1,{w:'bot',t:qr?'還沒確認這次比價有沒有送出。可先看本項對話，暫時不帶入舊價格。':'沒送出：'+LERR(e)+'。這句還在上面，可以再傳一次。',b,fresh:1});CH[b].forEach(m=>{delete m.local});mood(b,'idle');logSync()})}
 say=function(b,text,ctx){
  if(b==='jiji'){const id=(ctx||'').split(':')[1];
   if(id&&/建資料夾|要做/.test(text)&&/建/.test(text)){CH.jiji.push({w:'me',t:text,fresh:1});oppDo(id,'build','要做了，Mac 的程式會建案子資料夾');CH.jiji.push({w:'bot',t:'已送出「要做，建資料夾」，進度看這張卡。（這是直接動作，不是集集回話）',fresh:1});logSync();return}
@@ -2870,24 +2873,38 @@ function todoHTML(){const a=ltodos(),open=a.filter(t=>!t.done),done=a.filter(t=>
 const quoteHeader=/^【比價單：([a-f0-9-]{36})】(?:\r?\n|$)/;
 const quoteBody=m=>{const raw=String(m?.body||'').trimStart();return m?.kind==='user'?raw.replace(/^［老大在逐流[^\r\n］]*］\r?\n/,''):raw};
 const quoteRef=m=>(quoteBody(m).match(quoteHeader)||[])[1]||'';
+const quoteExplicit=/^(?:【請比價】|(?:請|麻煩)(?:朋朋)?(?:幫我)?(?:重新|再)?比價(?=$|[\s：:「『，,我要這只]|備品|一下))/;
+const quoteIntent=m=>quoteRef(m)||quoteExplicit.test(quoteBody(m).replace(/^【比價單：[^\r\n】]*】(?:\r?\n|$)/,'').trimStart());
+function quoteEnvelope(draft,text){
+ const request=String(text||'').replace(/^【比價單：[^\r\n】]*】(?:\r?\n|$)/,'').trim();
+ if(!request)return '';
+ const intent=/^(?:【請比價】|請比價備品)/.test(request)?request:'【請比價】'+request;
+ return '【比價單：'+draft.ref+'】\n'+intent+'\n回覆第一行請原樣帶上「【比價單：'+draft.ref+'】」，只能回這張卡與這次請求。';
+}
 const quotePending=new Map();
+const quoteHint='<p class="note" id="pengQuoteScope">這次比價已綁定原項。可改需求，按傳送才會送出。</p>';
 function quoteAsk(ctx,body){
  const ref=crypto.randomUUID();
  return openChat('peng',ctx,null,()=>{
   // A card-specific quote draft must never be moved or sent by generic chat timers.
+  if(S.chat?.b!=='peng'||S.chat.ctx!==ctx)return;
   S.chat.explicitReview=true;
-  $('#cText')?.setAttribute('data-explicit-send','true');
-  say('peng',`【比價單：${ref}】\n${body}\n回覆第一行請原樣帶上「【比價單：${ref}】」，只能回這張卡與這次請求。`,ctx);
+  S.chat.quoteDraft={ctx,ref};
+  const field=$('#cText');
+  field?.setAttribute('data-explicit-send','true');
+  if(!$('#pengQuoteScope'))field?.closest('.cin')?.insertAdjacentHTML('beforebegin',quoteHint);
+  say('peng',body,ctx);
  });
 }
 function quoteMatch(ctx,ms,now=Date.now()){
  const inWindow=m=>m&&m.ctx===ctx&&m.bot==='peng'&&m.at>now-14*864e5&&m.at<=now;
  const newer=(a,b)=>a.at-b.at||a.id-b.id;
- const q=ms.filter(m=>inWindow(m)&&m.kind==='user'&&quoteRef(m)).sort(newer).at(-1);
+ const q=ms.filter(m=>inWindow(m)&&m.kind==='user'&&quoteIntent(m)).sort(newer).at(-1);
  const sent=quotePending.get(ctx);
  if(sent&&(!q||quoteRef(q)!==sent.ref))return {unconfirmed:1,at:sent.at};
  if(!q)return null;
  const ref=quoteRef(q);
+ if(!ref)return {unmatched:1,unbound:1,at:q.at};
  if(sent)quotePending.delete(ctx);
  const after=ms.filter(m=>inWindow(m)&&m.kind==='bot'&&newer(m,q)>0);
  const r=after.filter(m=>quoteRef(m)===ref).sort(newer).at(-1);
@@ -5060,7 +5077,7 @@ function wcDet(w,p,i){let site='';try{site=p.url?new URL(p.url).hostname.replace
   +(!p.saved?`<div class="btns">${B('存這個方案到這張卡','wcsave',w.id+'|'+i+'|'+p.replyId,'pri wide')}</div>`:'')+`</div>`}
 {const _s=sheetHTML;sheetHTML=function(){const a=(S.sheet||'').split(':');if(a[0]!=='wdet')return _s();const w=W(a.slice(1).join(':'));if(!w)return shHead('這項不在了');
  const {ps,rp,gen}=wcPlans(w);let sel=LV.wcSel[w.id];if(sel!=null&&!ps[sel])sel=null;
- const st=rp&&rp.msg?`<p class="wd2-st">${bm('peng','','sm')}<span>朋朋回了・${LMD(rp.msg.at)} ${LHM(rp.msg.at)}${ps.length>1?`・比了 ${ps.length} 個方案`:''}</span></p>`:rp&&rp.run?`<p class="wd2-st run">${bm('peng','thinking','sm')}<span>比價中・${LHM(rp.at)} 已送出，只顯示這次回覆</span></p>`:rp?.unconfirmed||rp?.unmatched?`<p class="wd2-st dim"><span>${rp.unconfirmed?'還沒核對到這次請求，可先開原對話確認':'有回覆沒帶這次的比價單號，價格沒有帶進卡片'}</span></p>`:`<p class="wd2-st dim">${bm('peng','','sm')}<span>還沒比價</span></p>`;
+ const st=rp&&rp.msg?`<p class="wd2-st">${bm('peng','','sm')}<span>朋朋回了・${LMD(rp.msg.at)} ${LHM(rp.msg.at)}${ps.length>1?`・比了 ${ps.length} 個方案`:''}</span></p>`:rp&&rp.run?`<p class="wd2-st run">${bm('peng','thinking','sm')}<span>比價中・${LHM(rp.at)} 已送出，只顯示這次回覆</span></p>`:rp?.unconfirmed||rp?.unmatched?`<p class="wd2-st dim"><span>${rp.unconfirmed?'還沒核對到這次請求，可先開原對話確認':rp.unbound?'這次比價沒有單號，前次價格不會帶入。可開原對話，再從這張卡發起比價。':'有回覆沒帶這次的比價單號，價格沒有帶進卡片'}</span></p>`:`<p class="wd2-st dim">${bm('peng','','sm')}<span>還沒比價</span></p>`;
  const ch=ps.find(p=>p.cheap),top=ch||ps[0];
  const sum=top?(ch?`最划算 ${wcPrice(ch).big}・${esc(clip(ch.name,16))}`:`${esc(wcPrice(top).big)}・${esc(clip(top.name,16))}`):'還沒有價格';
  const cols=ps.length<=3?ps.length:2;
@@ -7456,7 +7473,9 @@ ACT.cartbuy=()=>{if(!tobuy().length){toast('沒有要補貨的備品');return}AC
 let stockReviewKey='',stockComposeKey='',stockCompose='';
 function stockChat(on=S.chat){return on?.b==='peng'&&on.ctx==='sup:cart'}
 {const f=chatShell;chatShell=function(on){
- const h=f.apply(this,arguments);return stockChat(on)||on.explicitReview?h.replace(/(<textarea id="cText")([^>]*>)(<\/textarea>)/,(_,start,attrs,end)=>start+' data-explicit-send="true"'+attrs+(stockChat(on)?esc(stockCompose):'')+end):h
+ const h=f.apply(this,arguments),manual=stockChat(on)||on.explicitReview;
+ const body=manual?h.replace(/(<textarea id="cText")([^>]*>)(<\/textarea>)/,(_,start,attrs,end)=>start+' data-explicit-send="true"'+attrs+(stockChat(on)?esc(stockCompose):'')+end):h;
+ return on.quoteDraft?body.replace('<div class="cin">',quoteHint+'<div class="cin">'):body;
 }}
 document.addEventListener('input',e=>{if(e.target.id==='cText'&&stockChat())stockCompose=e.target.value});
 {const f=ACT.chatsend;ACT.chatsend=function(){
