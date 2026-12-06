@@ -22,6 +22,10 @@ window.pengTest={
  }
 };
 """
+from shell_fixture import fixture_shell
+a,z=APP.rsplit('})();',1);
+PATCHED_APP=a+HOOK+'})();'+z
+PATCHED_SHELL=fixture_shell(ROOT,PATCHED_APP)
 server = http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(http.server.SimpleHTTPRequestHandler,directory=str(ROOT)))
 threading.Thread(target=server.serve_forever,daemon=True).start()
 url=f'http://127.0.0.1:{server.server_port}/'
@@ -45,8 +49,10 @@ def test_browser(browser,w,h,mode):
             if not u.startswith(url) or r.request.method!='GET':
                 if not u.startswith('https://fonts.googleapis.com/'): external.append(u)
                 r.abort()
+            elif r.request.is_navigation_request():
+                r.fulfill(content_type='text/html; charset=utf-8',body=PATCHED_SHELL)
             elif '/js/app.js?' in u:
-                a,b=APP.rsplit('})();',1);r.fulfill(status=200,content_type='text/javascript',body=a+HOOK+'})();'+b)
+                r.fulfill(content_type='text/javascript',body=PATCHED_APP)
             else:r.continue_()
         ctx.route('**/*',handle)
         p=ctx.new_page();p.on('pageerror',lambda e:errs.append(str(e)))
