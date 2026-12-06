@@ -376,9 +376,9 @@ function render(dir){const R=document.documentElement,stockFocus=document.active
  if(S.sheet){const sp=S.sheet.split(':');sh.dataset.b=sp[0]==='bot'?sp[1]:({opp:'jiji',sub:'tata',rout:'peng',bind:'peng',proj:'daqi',talk:'daqi'}[sp[0]]||'');const ch=sheetHTML(),same=shownSheet===S.sheet,common=ch.includes('card-contract')&&sh.querySelector('.card-contract');
  if(!same||sh.__h!==ch){
   if(common&&same){const native=[...sh.querySelectorAll('.card-manage[open],.card-choices[open]')].map(el=>el.classList.contains('card-manage')?'.card-manage':'.card-choices');morphInto(sh,ch);native.forEach(sel=>{const det=sh.querySelector(sel);if(det)det.open=true})}
-  else{const keepClose=same&&document.activeElement===sh.querySelector('#sClose'),edit=same?routInputs(sh,true):null;
+  else{const keepClose=same&&document.activeElement===sh.querySelector('#sClose'),edit=same?{...routInputs(sh,true),...supInputs(sh,true)}:null;
    sh.innerHTML=ch;
-   if(edit)for(const el of sh.querySelectorAll('[data-rout-draft]'))if(Object.hasOwn(edit,el.id))el.value=edit[el.id];
+   if(edit)for(const el of sh.querySelectorAll('[data-rout-draft],[data-sup-draft]'))if(Object.hasOwn(edit,el.id))el.value=edit[el.id];
    if(keepClose)sh.querySelector('#sClose')?.focus({preventScroll:true})
   }
  }sh.__h=ch;sh.hidden=false;sc.hidden=false;if(shownSheet!==S.sheet){if(!shownSheet)requestAnimationFrame(()=>{sh.classList.add('in');sc.classList.add('in')});sh.scrollTop=0;const c=$('#sClose');if(c)c.focus({preventScroll:true})}}
@@ -3206,16 +3206,16 @@ function swDecorate(h){const t=document.createElement('template');t.innerHTML=h;
 const LF={rout:[['name','名稱','text'],['last_date','上次做的日期','date'],['cycle_days','多久一次（天）','number']],
  sup:[['name','名稱','text'],['cat','分類','text'],['note','備註','area']],
  wish:[['name','品名','text'],['price','價格（NT$）','number'],['shop','店家','text'],['url','網址','url'],['note','規格或備註','area']]};
-{const _s=sheetHTML;sheetHTML=function(){const a=(S.sheet||'').split(':');if(a[0]!=='ledit')return _s();const id=a.slice(1).join(':'),prior=routEditing(id)?.prior,li=LI(id)||(prior?{k:'rout',x:prior}:null);if(!li)return shHead('這項不在了');
+{const _s=sheetHTML;sheetHTML=function(){const a=(S.sheet||'').split(':');if(a[0]!=='ledit')return _s();const id=a.slice(1).join(':'),prior=routEditing(id)?.prior||supEditing(id)?.prior,li=LI(id)||(prior?{k:prior.kind,x:prior}:null);if(!li)return shHead('這項不在了');
  if(li.k==='todo'){S.sheet='ltodo:'+li.x.id;return sheetHTML()}
- const x=li.x,fs=LF[li.k]||LF.sup,keep=li.k==='rout'?' data-rout-draft':'';
+ const x=li.x,fs=LF[li.k]||LF.sup,keep=li.k==='rout'?' data-rout-draft':li.k==='sup'?' data-sup-draft':'';
  return shHead('編輯'+LKN[li.k]+'：'+esc(clip(x.name,16)))+fs.map(([k,l,ty])=>{const v=x[k]==null?'':String(x[k]);
-  return ty==='area'?`<label class="f">${l}<textarea id="le_${k}" rows="3" maxlength="500">${esc(v)}</textarea></label>`
+  return ty==='area'?`<label class="f">${l}<textarea id="le_${k}"${keep} rows="3" maxlength="500">${esc(v)}</textarea></label>`
    :`<label class="f">${l}<input id="le_${k}"${keep} type="${ty}"${ty==='number'?' inputmode="numeric" min="0"':''}${ty==='date'?` max="${today()}"`:''} maxlength="${k==='url'?500:200}" autocomplete="off" value="${esc(ty==='date'?v.slice(0,10):v)}"></label>`}).join('')
-  +`${S.err==='le'?'<p class="err" role="alert">▲ 名稱不能空白。</p>':''}<div class="btns">${B('存好這一項','lsave',x.id,'pri wide')}</div><div class="mrow">${mb('🗑 刪除','ldel',x.id)}</div>${li.k==='rout'?routEditBox(String(x.id)):''}`}}
+  +`${S.err==='le'?'<p class="err" role="alert">▲ 名稱不能空白。</p>':''}<div class="btns">${B('存好這一項','lsave',x.id,'pri wide')}</div><div class="mrow">${mb('🗑 刪除','ldel',x.id)}</div>${li.k==='rout'?routEditBox(String(x.id)):li.k==='sup'?supEditBox(String(x.id)):''}`}}
 ACT.ledit=id=>{swCloseAll(true);S.err='';ACT.sheet('ledit:'+id)};
-ACT.lsave=id=>{const li=LI(id);if(!li||(li.k==='rout'&&routEditBlocked(id)))return;const fs=LF[li.k]||LF.sup,p={},old={};
- for(const [k,,ty] of fs){const el=$('#le_'+k);if(!el)continue;let v=el.value.trim();
+ACT.lsave=id=>{const li=LI(id);if(!li||(li.k==='rout'&&routEditBlocked(id))||(li.k==='sup'&&supEditBlocked(id)))return;const fs=LF[li.k]||LF.sup,p={},old={};
+ for(const [k,,ty] of fs){const el=$('#le_'+k);if(!el||(li.k==='sup'&&el.value===el.defaultValue))continue;let v=el.value.trim();
   if(k==='name'&&!v){S.err='le';render('keep');return}
   if(ty==='number'){if(v===''){if(k==='cycle_days')continue;v=null}else{v=Math.max(0,+v);if(!isFinite(v))continue;if(k==='cycle_days')v=Math.max(1,Math.round(v))}}
   if(li.k==='rout'&&k==='last_date'&&v&&careDay(v)===null){toast('請填實際完成日期');return}
@@ -3223,13 +3223,15 @@ ACT.lsave=id=>{const li=LI(id);if(!li||(li.k==='rout'&&routEditBlocked(id)))retu
   const o=li.x[k]==null?(ty==='number'?null:''):li.x[k];if(String(v==null?'':v)===String(o==null?'':ty==='date'?String(o).slice(0,10):o))continue;p[k]=v;old[k]=o}
  S.err='';if(!Object.keys(p).length){closeThen(()=>toast('沒有改到東西'));return}
  if(li.k==='rout')return routEditWrite(id,p,{msg:'存好了：'+clip(p.name||li.x.name,20),undo:old,close:true});
+ if(li.k==='sup')return supEditWrite(id,p,{msg:'存好了：'+clip(p.name||li.x.name,20),undo:old,close:true});
  closeThen(()=>lw(id,null,p,'存好了：'+clip(p.name||li.x.name,20),{patch:old}))};
 ACT.ldel=id=>{const li=LI(id);if(!li)return;
  if(li.k==='rout'){if(routEditBlocked(id))return;swCloseAll(true);
   return routEditWrite(id,{status:'dropped'},{msg:'刪掉了：'+clip(li.x.name,16),undo:{status:'active'},dropName:li.x.name,close:true})}
+ if(li.k==='sup')return supEditWrite(id,{status:'dropped'},{msg:'移除了：'+li.x.name,undo:{status:'active'},dropName:li.x.name,close:true});
  swCloseAll(true);const st=li.x.status==='done'?'done':'active';
  closeThen(()=>{lgoneAdd(id,li.k,li.x.name);lw(id,null,{status:'dropped'},`刪掉了：${clip(li.x.name,16)}，72 小時內可救回`,{patch:{status:st}}).then(()=>{if(LV.api.lifeGone)LV.api.lifeGone().then(d=>{LV.lifeGone=Array.isArray(d)?d:LV.lifeGone;LV.sig='';paint()}).catch(()=>{})})})};
-ACT.lrestore=id=>{if(lgone('rout').some(r=>r.id===id))return routEditWrite(id,{status:'active'},{msg:'救回來了',restore:true});LV.api.lifeSet(id,null,{status:'active'}).then(()=>{goneDel(id);if(LV.lifeGone)LV.lifeGone=LV.lifeGone.filter(g=>g.id!==id);toast('救回來了');return reloadLife()}).catch(e=>toast('沒救回：'+LERR(e)))};
+ACT.lrestore=id=>{if(lgone('sup').some(r=>String(r.id)===String(id)))return supEditWrite(id,{status:'active'},{msg:'救回來了',restore:true});if(lgone('rout').some(r=>r.id===id))return routEditWrite(id,{status:'active'},{msg:'救回來了',restore:true});LV.api.lifeSet(id,null,{status:'active'}).then(()=>{goneDel(id);if(LV.lifeGone)LV.lifeGone=LV.lifeGone.filter(g=>g.id!==id);toast('救回來了');return reloadLife()}).catch(e=>toast('沒救回：'+LERR(e)))};
 ACT.ltrestore=ACT.lrestore;
 {const f=ACT.mine;ACT.mine=id=>{swCloseAll(true);return f(id)}}
 WRITE.push('ledit','lsave','ldel','lrestore','cartbuy');
@@ -7532,7 +7534,7 @@ ACT.careView=k=>{
  return tp.innerHTML
 }}
 // Stock marks and request drafts are separate actions; neither view nor mark sends a message.
-const SUP_OP=new Map(),SUP_UNDO=new Map(),SUP_GUARDS=new Map();
+const SUP_OP=new Map(),SUP_UNDO=new Map(),SUP_GUARDS=new Map(),SUP_EDITS=new Map();
 const supSnap=row=>({need:row.need===true,last_date:row.last_date||''});
 const supEq=(a,b)=>a.need===b.need&&a.last_date===b.last_date;
 function supExact(row,id){return row?.kind==='sup'&&String(row.id)===id&&typeof row.need==='boolean'}
@@ -7564,24 +7566,26 @@ function supFinish(m){
 }
 async function supReadBack(m){
  try{
-  const previous=LIFE_READ.epoch,list=await readLife();
-  if(SUP_OP.get(m.u.id)!==m)return;
-  const row=list.items.find(x=>supExact(x,m.u.id));
-  if(row&&supEq(supSnap(row),m.to)&&LIFE_READ.epoch===previous){supFinish(m);return}
+  const proof={},list=await readLife(m.api,proof);
+  if(SUP_OP.get(m.u.id)!==m||m.api!==LV.api)return;
+  const rows=list.items.filter(x=>supExact(x,m.u.id)&&x.status!=='dropped');
+  if(rows.length===1&&supEq(supSnap(rows[0]),m.to)&&supFresh(proof)){supFinish(m);return}
  }catch(e){}
+ if(SUP_OP.get(m.u.id)!==m||m.api!==LV.api)return;
  m.mode='check';supPaint(m.u.id);toast('還不能確認這筆，有需要請按「查結果」。沒有重送。')
 }
 async function supMark(id,type){
  id=String(id||'');
  if(!id||!careReady())return;
- const pending=SUP_OP.get(id);
+ if(supEditing(id)){toast('先確認這筆備品的編輯結果。');return}
+ let pending=SUP_OP.get(id);if(pending&&pending.api!==LV.api){SUP_OP.delete(id);pending=null;}
  if(pending?.mode==='busy')return;
  if(type==='read'){
   if(pending?.mode!=='check')return;
   pending.mode='busy';supPaint(id);await supReadBack(pending);return
  }
  if(pending?.mode==='check')return;
- const u=supEntry(id),receipt=SUP_UNDO.get(id);
+ const u=supEntry(id),seen=SUP_UNDO.get(id),receipt=seen?.api===LV.api?seen:null;
  if(!u)return;
  const undo=type==='undo',need=type==='need';
  if(undo&&(!receipt||!supEq(u.state,receipt.to))){
@@ -7591,13 +7595,15 @@ async function supMark(id,type){
  const from=u.state,to=undo?receipt.from:{need,last_date:need?from.last_date:today()};
  const patch={need:to.need};
  if(to.last_date!==from.last_date)patch.last_date=to.last_date;
- const m={u,from,to,undo,mode:'busy'};SUP_OP.set(id,m);supPaint(id);
+ const m={u,from,to,undo,mode:'busy',api:LV.api};SUP_OP.set(id,m);supPaint(id);
  try{
-  const s=await LV.api.lifeSet(id,'sup',patch),r=Array.isArray(s)&&s.length===1?s[0]:s;
+  const s=await m.api.lifeSet(id,'sup',patch),r=Array.isArray(s)&&s.length===1?s[0]:s;
+  if(SUP_OP.get(id)!==m||m.api!==LV.api)return;
   if(r===false||r?.ok===false||r?.success===false){
    SUP_OP.delete(id);supPaint(id);toast('沒存上：'+supName(u));return
   }
  }catch(e){
+  if(SUP_OP.get(id)!==m||m.api!==LV.api)return;
   if(['forbidden','auth','state','validation'].includes(e?.kind)){
    SUP_OP.delete(id);supPaint(id);toast('沒存上：'+supName(u));return
   }
@@ -7609,13 +7615,92 @@ ACT.buy=id=>supMark(id,'need');
 ACT.bought=id=>supMark(id,'bought');
 ACT.supRead=id=>supMark(id,'read');
 ACT.supUndo=id=>supMark(id,'undo');
-WRITE.push('supRead','supUndo');
+WRITE.push('supRead','supUndo','supEditRead');
+function supInputs(scope=$('#sheet'),dirty=false){
+ return Object.fromEntries([...scope.querySelectorAll('[data-sup-draft]')].filter(el=>!dirty||el.value!==el.defaultValue).map(el=>[el.id,el.value]))
+}
+function supEditing(id){const m=SUP_EDITS.get(String(id));return m?.api===LV.api?m:undefined}
+const supFresh=proof=>!!proof.seq&&proof.seq===LIFE_READ.applied&&proof.seq===LIFE_READ.issued&&proof.epoch===LIFE_READ.epoch;
+const supRow=id=>LV.life?.items?.find(row=>row.kind==='sup'&&String(row.id)===String(id)&&row.status!=='dropped');
+const supSame=(row,patch)=>!!row&&Object.entries(patch).every(([k,v])=>String(row[k]??'')===String(v??''));
+function supEditBlocked(id){
+ const m=SUP_OP.get(String(id)),e=supEditing(id);
+ if(m?.api!==LV.api&&!e)return false;
+ toast(m?.api===LV.api?'先確認這筆備品的補貨狀態。你填的內容還在。':e.mode==='check'?'先查這筆編輯結果，不會重送。':'這筆備品正在儲存。你填的內容還在。');return true
+}
+function supEditBox(id){
+ const entries=[...SUP_EDITS.values()].filter(m=>m.api===LV.api&&(!id||id===m.id));
+ if(!entries.length)return '';
+ return `<section class="peng-stock-notes" aria-label="備品編輯狀態"><h3>備品編輯</h3><ul>${entries.map(m=>`<li><span><b>${esc(m.name)}</b><small>${m.mode==='check'?'尚未確認，沒有重送':'等這筆備品確認'}</small></span>${m.mode==='check'?B('查編輯結果','supEditRead',m.id,'ghost'):''}</li>`).join('')}</ul></section>`
+}
+function supEditEnd(m,ok,row,label){
+ if(supEditing(m.id)!==m)return;
+ if(ok){
+  LIFE_READ.epoch++;
+  let items=LV.life?.items||[];
+  if(m.patch.status==='dropped'){
+   items=items.filter(x=>String(x.id)!==m.id);
+   SUP_UNDO.delete(m.id);SUP_GUARDS.delete(m.id);
+   if(m.cfg.dropName)lgoneAdd(m.id,'sup',m.cfg.dropName)
+  }else if(row){
+   const found=items.some(x=>String(x.id)===m.id);
+   items=found?items.map(x=>String(x.id)===m.id?{...row}:x):[...items,row];
+   const old=SUP_UNDO.get(m.id);
+   if(old)old.u={...old.u,name:row.name,cat:CLN(row.cat)||'其他'}
+  }
+  if(LV.life)LV.life={...LV.life,items};
+  if(m.cfg.restore){goneDel(m.id);if(LV.lifeGone)LV.lifeGone=LV.lifeGone.filter(g=>String(g.id)!==m.id)}
+ }
+ const closing=ok&&m.cfg.close&&S.sheet&&m.sheet===S.sheet&&JSON.stringify(supInputs())===m.inputs;
+ SUP_EDITS.delete(m.id);supPaint(m.id);
+ const undo=ok&&m.cfg.undo?()=>supEditWrite(m.id,m.cfg.undo,{msg:'備品已復原',restore:m.patch.status==='dropped',expect:m.patch}):null;
+ if(closing)closeThen(()=>toast(label,undo));else toast(label,undo)
+}
+async function supEditRead(m,manual=false,receipt=null){
+ try{
+  const proof={},data=await readLife(m.api,proof);
+  if(supEditing(m.id)!==m)return;
+  const rows=supFresh(proof)?data.items.filter(row=>row.kind==='sup'&&String(row.id)===m.id):[];
+  const row=rows.length===1?rows[0]:null;
+  if(row&&supSame(row,m.patch)){supEditEnd(m,true,row,m.cfg.msg);return}
+  if(!rows.length&&supFresh(proof)&&m.patch.status==='dropped'){
+   if(receipt?.status==='dropped'){supEditEnd(m,true,receipt,m.cfg.msg);return}
+   const g=await m.api.lifeGone?.();
+   if(supEditing(m.id)!==m)return;
+   if(supFresh(proof)&&g?.some(x=>x.kind==='sup'&&String(x.id)===m.id)){supEditEnd(m,true,null,m.cfg.msg);return}
+  }
+  if(manual&&row){supEditEnd(m,false,row,supSame(row,m.before)?'清單仍是原狀態。可以手動重試。':'備品已有其他更新。請先核對，沒有重送。');return}
+ }catch(e){}
+ if(supEditing(m.id)!==m)return;
+ m.mode='check';supPaint(m.id);toast('這筆編輯尚未確認。草稿還在，查結果不會重送。')
+}
+async function supEditWrite(id,patch,cfg){
+ id=String(id||'');if(!id||supEditBlocked(id)||!careReady())return;
+ const row=supRow(id),gone=lgone('sup').find(x=>String(x.id)===id);
+ if(!row&&!(cfg.restore&&gone))return;
+ if(cfg.expect&&(row?!supSame(row,cfg.expect):cfg.expect.status!=='dropped')){toast('這筆備品已有其他更新，沒有覆寫。');return}
+ const m={id,patch,cfg,api:LV.api,name:row?.name||gone?.name||'這筆備品',mode:'busy',prior:row?{...row}:null,
+  before:Object.fromEntries(Object.keys(patch).map(k=>[k,row?.[k]])),sheet:S.sheet,inputs:JSON.stringify(supInputs())};
+ SUP_EDITS.set(id,m);supPaint(id);
+ let receipt;
+ try{
+   const r=await m.api.lifeSet(id,'sup',patch),item=Array.isArray(r)&&r.length===1?r[0]:r;
+   if(supEditing(id)!==m)return;
+   if(r===false||item?.ok===false||item?.success===false){supEditEnd(m,false,null,'沒存上，草稿還在。');return}
+   if(item?.kind==='sup'&&String(item.id)===id&&supSame(item,patch))receipt=item
+ }catch(e){
+   if(supEditing(id)!==m)return;
+   if([400,401,403,422].includes(e?.status)){supEditEnd(m,false,null,'沒存上，草稿還在。');return}
+ }
+ await supEditRead(m,false,receipt)
+}
+ACT.supEditRead=id=>{const m=supEditing(id);if(m?.mode!=='check'||!careReady())return;m.mode='busy';supPaint(m.id);void supEditRead(m,true)};
 function supNotes(){
  if(!SUP_OP.size&&!SUP_UNDO.size)return '';
  const rows=[];
- for(const [id,m] of [...SUP_OP].reverse())rows.push(`<li><span><b>${esc(supName(m.u))}</b><small>${m.mode==='busy'?'等清單確認':'未確認寫入，沒有重送'}</small></span>${m.mode==='check'?`<button type="button" class="btn ghost" data-act="supRead" data-id="${esc(id)}" aria-label="${esc('查結果：'+supName(m.u))}"${!careReady()?' disabled':''}>查結果</button>`:''}</li>`);
+ for(const [id,m] of [...SUP_OP].reverse())if(m.api===LV.api)rows.push(`<li><span><b>${esc(supName(m.u))}</b><small>${m.mode==='busy'?'等清單確認':'未確認寫入，沒有重送'}</small></span>${m.mode==='check'?`<button type="button" class="btn ghost" data-act="supRead" data-id="${esc(id)}" aria-label="${esc('查結果：'+supName(m.u))}"${!careReady()?' disabled':''}>查結果</button>`:''}</li>`);
  for(const [id,m] of [...SUP_UNDO].reverse()){
-  if(SUP_OP.has(id)||!supEntry(id)||!supEq(supEntry(id).state,m.to))continue;
+  if(m.api!==LV.api||SUP_OP.get(id)?.api===LV.api||!supEntry(id)||!supEq(supEntry(id).state,m.to))continue;
   rows.push(`<li><span><b>${esc(supName(m.u))}</b><small>${m.to.need?'列入補貨':'已記為買好'}</small></span><button type="button" class="btn ghost" data-act="supUndo" data-id="${esc(id)}" aria-label="${esc('復原：'+supName(m.u))}"${!careReady()?' disabled':''}>復原</button></li>`)
  }
  return rows.length?`<section class="peng-stock-notes" aria-label="備品操作紀錄"><h3>剛才的備品調整</h3><ul>${rows.join('')}</ul></section>`:''
@@ -7658,13 +7743,13 @@ ACT.stockDraft=(_,el)=>{
  const h=before();if(S.sub.life!=='sup'||E()||!LV.life)return h;
  const t=document.createElement('template');t.innerHTML=h;
  const q=t.content.querySelector('#peng-room-heading');if(q){
-  const a=t.content.querySelector('#pengCareForm,.addtop')||q;a.insertAdjacentHTML('afterend',supNotes())
+  const a=t.content.querySelector('#pengCareForm,.addtop')||q;a.insertAdjacentHTML('afterend',supNotes()+supEditBox(''))
  }
  t.content.querySelectorAll('[data-act="cartbuy"]').forEach(b=>{b.className='btn ghost peng-stock-review-btn';b.removeAttribute('aria-label');b.removeAttribute('title');b.textContent='查看本次補貨清單'});
  t.content.querySelectorAll('[data-act="buy"],[data-act="bought"]').forEach(b=>{
   const id=b.dataset.id,u=supEntry(id);if(!u)return;
-  const m=SUP_OP.get(id);b.disabled=!careReady()||!!m;
-  const label=m?.mode==='busy'?'等清單確認':m?.mode==='check'?'未確認':b.dataset.act==='buy'?'快用完':'買好了';
+  const seen=SUP_OP.get(id),m=seen?.api===LV.api?seen:null,edit=supEditing(id);b.disabled=!careReady()||!!m||!!edit;
+  const label=edit?'等編輯確認':m?.mode==='busy'?'等清單確認':m?.mode==='check'?'未確認':b.dataset.act==='buy'?'快用完':'買好了';
   b.textContent=label;b.setAttribute('aria-label',label+'：'+supName(u));b.classList.add('peng-stock-mark')
  });
  return t.innerHTML
