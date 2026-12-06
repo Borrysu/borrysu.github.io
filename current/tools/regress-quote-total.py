@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Synthetic quote cards: no price guessing, no external connections."""
+import http.server, os, functools, threading
+from pathlib import Path
+from playwright.sync_api import sync_playwright, expect
+from shell_fixture import fixture_shell
+
+root=Path(__file__).resolve().parents[1]
+code=(root/'js/app.js').read_text()
+marker='window.__zl=Object.assign(window.__zl||{},{LV,ACT,GL,DB,CAL,MZ,S,paint:d=>paint(d)});'
+assert code.count(marker)==1
+code=code.replace(marker,marker+'''
+window.__totalTest=async()=>{
+ const api=__zl.LV.api, life=api.lifeSet.bind(api),msgs=api.msgs.bind(api),st=window.__totalTrace={writes:[]};
+ const now=Date.now(),ctx='wish:lw15',ref='aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa';
+ const header='【比價單：'+ref+'】\\n';
+ const paragraphs=[
+ '方案：尺寸未定\\n價格：NT$ 699–1,299\\n運費：待確認',
+ '方案：會員優惠\\n價格：NT$ 800（含運，折價券後）\\n運費：免運',
+ '方案：官網配送\\n價格：NT$ 1,010（含運）\\n運費：免運',
+ '方案：實體店配送\\n價格：TWD 1,234.50\\n運費：配送免運'
+ ].join('\\n\\n');
+ st.rows=[{id:5001,kind:'user',ctx,bot:'peng',at:now-3000,body:header+'【請比價】'},{id:5002,kind:'bot',ctx,bot:'peng',at:now-1000,body:header+paragraphs}];
+ api.msgs=async(...a)=>a[1]==='peng'&&['all','ctx:'+ctx].includes(a[2])?st.rows:msgs(...a);
+ api.lifeSet=async(...a)=>{st.writes.push(a);return life(...a)};
+ await loadMon();
+};
+''')
+shell=fixture_shell(root,code)
+srv=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(http.server.SimpleHTTPRequestHandler,directory=str(root)))
+threading.Thread(target=srv.serve_forever,daemon=True).start()
+local=f'http://127.0.0.1:{srv.server_port}/'
+with sync_playwright() as p:
+ b=p.chromium.launch(executable_path=os.environ['PW_CHROMIUM'])
+ for width in (390,1440):
+  with b.new_context(viewport={'width':width,'height':910},service_workers='block') as c:
+   def route(r):
+    if not r.request.url.startswith(local) or r.request.method!='GET':return r.abort()
+    if r.request.is_navigation_request():return r.fulfill(body=shell,content_type='text/html; charset=utf-8')
+    if '/js/app.js?' in r.request.url:return r.fulfill(body=code,content_type='text/javascript')
+    return r.continue_()
+   c.route('**/*',route);page=c.new_page();errs=[];page.on('pageerror',lambda e:errs.append(str(e)))
+   page.goto(local+'?mock=1&tip=0')
+   page.wait_for_function("()=>__zl?.S.st==='ok'")
+   page.locator('#tabs [data-id=life]').click()
+   page.wait_for_function("()=>__zl?.LV.life")
+   page.locator('#view [data-id="life:wish"][aria-pressed]').click()
+   page.evaluate("__totalTest()")
+   page.locator('#view .card[data-card=lw15]').get_by_role('button',name='商品詳情').click()
+   sheet=page.locator('#sheet')
+   expect(sheet.get_by_label('報價核對')).to_contain_text('2 項總價待核對')
+   expect(sheet.locator('.wc-sum')).to_contain_text('NT$ 1,010')
+   expect(sheet.locator('.wc-card.cheap')).to_contain_text('官網配送')
+   expect(sheet.locator('.wc-card.cheap')).not_to_contain_text('800')
+   for title,raw in [('尺寸未定','699–1,299'),('會員優惠','折價券後')]:
+    sheet.get_by_role('button',name=__import__('re').compile(title+' 總價待核對')).click()
+    expect(sheet.locator('.wc-det')).to_contain_text(raw)
+    expect(sheet.locator('[data-act=wcsave]')).to_have_count(0)
+   page.evaluate("()=>__zl.ACT.wcsave('lw15|1|5002')")
+   expect(page.locator('#toast')).to_contain_text('含運總價還沒核對')
+   assert page.evaluate('__totalTrace.writes.length')==0
+   sheet.get_by_role('button',name=__import__('re').compile('官網配送')).click()
+   sheet.get_by_role('button',name='存這個含運價到這張卡').click()
+   page.wait_for_function("()=>__totalTrace.writes.length===1")
+   assert page.evaluate('__totalTrace.writes[0][2].price')==1010
+   assert page.evaluate('__totalTrace.writes[0][0]')=='lw15'
+   cells=[['US$ 12 (含運)','免運',None],['NT$ 0（含運）','免運',None],['NT$ 800 起','未定',None],['NT$ 800（含運）','另付運費',None],['NT$ 800（含運）','門市自取免運',None],['NT$ 800（含運）','免運',800],['台幣 1,234.50 元','宅配免運',1234.5],['NT$ 900','',None],['NT$ 1,0','免運',None]]
+   result=page.evaluate("rows=>rows.map(([v,s])=>__zlWC.quoteAmount(v,s).amount)",cells)
+   assert result==[row[2] for row in cells],result
+   assert not errs,errs
+   print(f'PASS {width}: ranges/discounts stay conditional, cheapest exact total only, blocked misleading save, writes exact card',flush=True)
+ b.close()
+srv.shutdown()

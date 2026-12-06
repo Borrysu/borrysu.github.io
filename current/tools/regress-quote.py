@@ -37,7 +37,7 @@ def message(i,ctx,key='',kind='bot',price=0,label='',bot='peng'):
     header=f'【比價單：{key}】\n' if key else ''
     sid=ctx.split(':',1)[1] if ':' in ctx else ''
     ask=('【請比價】（'+('備品編號 ' if ctx.startswith('sup') else '想買編號 ')+sid+'）')
-    return dict(id=i,ctx=ctx,kind=kind,bot=bot,at=stamp-100000+i*10,body=header+(ask if kind=='user' else f'方案：{label}\n價格：NT$ {price}\n連結：https://example.test/{i}'))
+    return dict(id=i,ctx=ctx,kind=kind,bot=bot,at=stamp-100000+i*10,body=header+(ask if kind=='user' else f'方案：{label}\n價格：NT$ {price}（含運）\n連結：https://example.test/{i}'))
 A='aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa'
 B='bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb'
 C='cccccccc-cccc-4ccc-cccc-cccccccccccc'
