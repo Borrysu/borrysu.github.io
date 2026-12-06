@@ -599,7 +599,7 @@ document.addEventListener('input',e=>{if(e.target?.id==='wishIn'){pengWishDraft=
 ACT.wishadd=()=>{const t=$('#wishIn'),v=t?t.value.trim():'';if(!v){S.err='wish';render('keep');const x=$('#wishIn');if(x)x.focus();return}S.err='';
  const url=/^https?:\/\/|^[\w-]+(\.[\w-]+)+\//.test(v),w={id:'w'+(++seq+10),raw:v,load:1,st:'want',col:'#3d5a4a',ch:'新'};DB.wish.unshift(w);render('keep');
  setTimeout(()=>{w.load=0;w.name=(url?'從網址讀到的品名':v.slice(0,24))+'（示意）';w.spec=url?'規格照網址那一款':'朋朋挑了最多人買的一款，規格可以改';w.price=1590;w.shop='示意商城 B';w.url=url?v.replace(/^https?:\/\//,'').slice(0,40):'朋朋搜尋「'+v.slice(0,12)+'」';if(!url)w.ch=v.slice(0,1);
-  if(!document.activeElement||document.activeElement.id!=='cText')render('keep');toast('朋朋補齊了：品名、圖片、價格、店家')},RM?500:1500)};
+  if(!document.activeElement||!isChatInput(document.activeElement))render('keep');toast('朋朋補齊了：品名、圖片、價格、店家')},RM?500:1500)};
 ACT.wishcmp=id=>{const w=W(id);w.cmp='run';render('keep');setTimeout(()=>{w.cmp=mkCmp(w.price);render('keep');toast('比好了，對照卡放在這張卡上')},RM?500:1600)};
 ACT.wishpick=id=>{const a=id.split(':'),w=W(a[0]),old=w.pick;w.pick=+a[1];render('keep');toast(`選了${w.cmp[+a[1]].shop}`,()=>{w.pick=old;render('keep')})};
 ACT.wishkim=id=>{const w=W(id);w.kim='run';render('keep');setTimeout(()=>{w.kim=w.id==='w2'?{v:'值得，但不急',why:'你每天剪接戴 6 小時，降噪對工作有幫助；可是現在買會壓到 12/10 前的現金。',todo:'等 12/10 發薪後買，或等雙 12 的價格。'}:{v:'可買可不買',why:`${nt(w.price)} 不算小錢，這一樣對工作沒有直接幫助。`,todo:'放 7 天，還想要再買。'};S.open['w:'+id]=true;render('keep')},RM?500:1500)};
@@ -712,6 +712,8 @@ function answer(b,text,ctx){const a=(ctx||'').split(':');
  return{w:'bot',t:`好，「${text.slice(0,40)}」我去做，做完回在這裡，進度在首頁「正在跑」。`}}
 function say(b,text,ctx){const w={w:'bot',wait:1,b,fresh:1};CH[b].push({w:'me',t:text,fresh:1},w);mood(b,'thinking');hop($('#cAv'));logSync();
  setTimeout(()=>{const i=CH[b].indexOf(w);if(i<0)return;CH[b].splice(i,1,Object.assign(answer(b,text,ctx),{fresh:1}));arrive(b)},RM?400:1100)}
+const chatInput=()=>$('#pengReviewText')||$('#cText');
+const isChatInput=t=>t?.id==='pengReviewText'||t?.id==='cText';
 function chatSync(){const c=$('#chat'),sc=$('#cscrim'),hd=$('#chead'),on=S.chat;
  if(on){if(!shownChat||shownChat.b!==on.b||shownChat.ctx!==on.ctx){c.dataset.b=on.b;c.style.setProperty('--cc',`var(--c-${on.b})`);c.innerHTML=chatShell(on)}
   logSync();
@@ -728,16 +730,16 @@ ACT.chathead=(id,el)=>openChat(headBot(),'',el);
 ACT.chatclose=()=>{if(S.chat)back()};
 ACT.chatinfo=()=>{const i=$('#cInfo'),b=$('#cInfoB'),o=i.hidden;i.hidden=!o;b.setAttribute('aria-expanded',o);b.textContent=o?'收起說明':'能做什麼'};
 ACT.chatq=id=>{if(S.chat)say(S.chat.b,id,S.chat.ctx)};
-ACT.chatsend=()=>{const t=$('#cText'),v=t?t.value.trim():'',e=$('#cErr'),on=S.chat;if(!on||!t)return;if(!v){e.hidden=false;t.focus();return}
+ACT.chatsend=()=>{const t=chatInput(),v=t?t.value.trim():'',e=$('#cErr'),on=S.chat;if(!on||!t)return;if(!v){e.hidden=false;t.focus();return}
  const draft=on.quoteDraft,bind=draft&&on.b==='peng'&&on.ctx===draft.ctx,body=bind?quoteEnvelope(draft,v):v;
  if(!body){toast('先寫這次想比的條件');t.focus();return}
- if(!bind&&window.__zlPendGo&&/^就這樣(做|派|辦)?[。！!\s]*$/.test(v)){t.value='';window.__zlPendGo();return}
+ if(on.b!=='peng'&&!bind&&window.__zlPendGo&&/^就這樣(做|派|辦)?[。！!\s]*$/.test(v)){t.value='';window.__zlPendGo();return}
  if(bind){delete on.quoteDraft;$('#pengQuoteScope')?.remove()}
  e.hidden=true;t.value='';t.style.height='';say(on.b,body,on.ctx)};
 {const _s=ACT.sheet;ACT.sheet=function(id,el){const a=id.split(':');if(a[0]==='talk')return ACT.talk(a[1],el);if(a[0]==='bot')return ACT.bot(a[1],el);if(a[0]==='proj')return ACT.page(id);_s.call(this,id)}}
 {const _c=ACT.cmd;ACT.cmd=function(id){_c.apply(this,arguments);const i=id.indexOf(':'),b=id.slice(0,i),c=id.slice(i+1);if(CH[b]){CH[b].push({w:'me',t:c},{w:'bot',t:'好，我去做，做完回在這裡。',fresh:1});arrive(b)}}}
 WRITE.push('chatsend','chatq','pay','payfix','wishadd','wishcmp','wishpick','wishkim','wishbuy','wishdel','wishmark','wishup','wishdn','dinapply','askdin');
-document.addEventListener('input',e=>{const t=e.target;if(t.id==='cText'){t.style.height='auto';t.style.height=Math.min(96,t.scrollHeight+2)+'px';const x=$('#cErr');if(x)x.hidden=true}});
+document.addEventListener('input',e=>{const t=e.target;if(isChatInput(t)){t.style.height='auto';t.style.height=Math.min(96,t.scrollHeight+2)+'px';const x=$('#cErr');if(x)x.hidden=true}});
 document.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.shiftKey||e.isComposing||e.keyCode===229)return;const t=e.target;
  if(t.id==='wishIn'){e.preventDefault();ACT.wishadd()}
  else if(t.id==='cText'&&!t.hasAttribute('data-explicit-send')&&!(window.matchMedia&&matchMedia('(pointer:coarse)').matches)){e.preventDefault();if(S.st==='offline'){toast('離線中，這個動作連上線再做');return}ACT.chatsend()}});
@@ -2897,7 +2899,7 @@ function quoteAsk(ctx,body){
   if(S.chat?.b!=='peng'||S.chat.ctx!==ctx)return;
   S.chat.explicitReview=true;
   S.chat.quoteDraft={ctx,ref};
-  const field=$('#cText');
+  const field=chatInput();
   field?.setAttribute('data-explicit-send','true');
   if(!$('#pengQuoteScope'))field?.closest('.cin')?.insertAdjacentHTML('beforebegin',quoteHint);
   say('peng',body,ctx);
@@ -3617,7 +3619,7 @@ ydSec=function(){const a=ydJobs();if(!a.length)return '';
   return `<h2 class="dq dfull dhead"${at}>${esc(t.h)}</h2>${t.d?`<p class="dwhy dsum">${esc(t.d)}</p>`:''}${why||''}`});return r}}
 // 要你做：還沒好、加註記、問大器、不做了（都先打開跟大器的對話並帶好這張卡，字由老大自己改了再送）
 function ydAsk(id,pre){const j=((LV.hub&&LV.hub.jobs)||[]).find(x=>x.id===id);const t=j?ydFace(j):'這件';
- ACT.close&&ACT.close();setTimeout(()=>openChat('daqi','',null,()=>{const i=$('#cText');if(i&&pre){i.value=`關於「${t}」：${pre}`;i.focus();try{i.setSelectionRange(i.value.length,i.value.length)}catch(e){}}}),250)}
+ ACT.close&&ACT.close();setTimeout(()=>openChat('daqi','',null,()=>{const i=chatInput();if(i&&pre){i.value=`關於「${t}」：${pre}`;i.focus();try{i.setSelectionRange(i.value.length,i.value.length)}catch(e){}}}),250)}
 ACT.ydnot=id=>ydAsk(id,'我還沒做好，因為');
 ACT.ydnote=id=>ydAsk(id,'註記：');
 ACT.ydq=id=>ydAsk(id,'');
@@ -4127,7 +4129,7 @@ function pstDetail(p,s,i){const c=p.raw||{},o=stepOf(s),tg=stepTags(o),live=s.st
  return `<div class="pstd">${rows||'<p class="note">這步還沒有更多資料。按「✎ 改」可以補備註、模型與技能。</p>'}${msg}</div>`}
 // 步驟列已在主模板內提供唯一收合按鈕；不再包第二層按鈕。
 ACT.pstask=v=>{const [id,i]=v.split('|'),p=DB.proj.find(q=>q.id===id),s=p&&p.raw&&(p.raw.progressSteps||[])[+i];if(!s)return;
- const names={'大器':'daqi','逐流監工':'jian','霸霸':'baba','塔塔':'tata','集集':'jiji','朋朋':'peng','金金':'kim','萌萌':'peng','定定':'din','肉咖':'rouka'},a=pstMeta(s),sel=$('#pstAssistant'),bot=names[sel?sel.value:a['助理']]||'daqi'; openChat(BOTS[bot]?bot:'daqi','proj:'+id,null,()=>{const t=$('#cText');if(t){t.value=`第 ${+i+1} 步「${s.name}」現在做到哪？`;t.focus()}})};
+ const names={'大器':'daqi','逐流監工':'jian','霸霸':'baba','塔塔':'tata','集集':'jiji','朋朋':'peng','金金':'kim','萌萌':'peng','定定':'din','肉咖':'rouka'},a=pstMeta(s),sel=$('#pstAssistant'),bot=names[sel?sel.value:a['助理']]||'daqi'; openChat(BOTS[bot]?bot:'daqi','proj:'+id,null,()=>{const t=chatInput();if(t){t.value=`第 ${+i+1} 步「${s.name}」現在做到哪？`;t.focus()}})};
 /* ---------- v84（2026-11-23）：老大面板意見 msg 245、253（先做的部分） ----------
    245「編修按鈕在卡片點開之後沒辦法顯示，就改不到卡片裡面」→ 詳情頁、彈出卡打開時，右下角浮一顆「✎ 編修」，一樣能進編修模式。
    253「應該要是可以展延的內容而不是自己省略！」→ 清單的標題與小字不再用「…」截斷，整句顯示。
@@ -4220,7 +4222,7 @@ function jobOwner(j){const r=j.raw||{},pj=normT(r.project),tt=normT(j.title||r.t
    270「霸霸是白色的」→ 霸霸改白身體、深色眼睛、淡描邊。 */
 let PREFILL=0;
 {const _s=say;say=function(b,text,ctx){if(!PREFILL)return _s.apply(this,arguments);
- const put=(n)=>{const t=$('#cText');if(t){t.value=String(text||'');t.focus();try{t.setSelectionRange(t.value.length,t.value.length)}catch(e){}t.dispatchEvent(new Event('input',{bubbles:true}))}else if(n<20)setTimeout(()=>put(n+1),80)};put(0)}}
+ const put=(n)=>{const t=chatInput();if(t){t.value=String(text||'');t.focus();try{t.setSelectionRange(t.value.length,t.value.length)}catch(e){}t.dispatchEvent(new Event('input',{bubbles:true}))}else if(n<20)setTimeout(()=>put(n+1),80)};put(0)}}
 {const _o=openChat;openChat=function(b,ctx,el,auto){
  if(LV.api&&LV.api.msgs&&!LV.api.__ctxWrap){const m=LV.api.msgs.bind(LV.api);LV.api.__ctxWrap=1;
   LV.api.msgs=async(id,bb,sc)=>{if(sc)return m(id,bb,sc);const ms=await m(id,bb);   // v131：有 scope（總聊天／子聊天）就交給資料庫分，不再用名字猜
@@ -4332,7 +4334,7 @@ function pcBtns(txt,about,skip){txt=String(txt||'');const out=[],seen={},add=(k,
  (txt.match(PC_WIN)||[]).forEach(w=>add('w:'+w,B(bm('daqi')+'跟'+esc(w)+'說','pcsay',`daqi|請轉給${w}：關於「${a}」，`,'pc-b')));
  return out}
 ACT.pcsay=v=>{const i=v.indexOf('|'),b=v.slice(0,i),t=v.slice(i+1),bb=BOTS[b]?b:'daqi';
- const go=()=>openChat(bb,'',null,()=>{const x=$('#cText');if(x){x.value=t;x.focus();try{x.setSelectionRange(t.length,t.length)}catch(e){}}});
+ const go=()=>openChat(bb,'',null,()=>{const x=chatInput();if(x){x.value=t;x.focus();try{x.setSelectionRange(t.length,t.length)}catch(e){}}});
  if(S.sheet)closeThen(()=>setTimeout(go,60));else go()};
 ACT.pccopy=p=>{const ok=()=>toast('位置複製好了，回電腦貼到「前往資料夾」');try{navigator.clipboard.writeText(p).then(ok,()=>toast('複製被擋住了，請長按路徑自己選取'))}catch(e){toast('複製被擋住了，請長按路徑自己選取')}};
 const pcLines=t=>{const out=[];String(t||'').replace(/\r/g,'').split('\n').map(x=>x.trim()).filter(Boolean).forEach(l=>{if(l.length>56)l.replace(/([。；！？])/g,'$1\n').split(/\n|｜/).map(x=>x.trim()).filter(Boolean).forEach(x=>out.push(x));else l.split('｜').map(x=>x.trim()).filter(Boolean).forEach(x=>out.push(x))});
@@ -7212,7 +7214,7 @@ ACT.pengBuyTalk=(id,el)=>{
  // Open the original item's conversation only. Nothing is sent until the person actually sends it.
  closeThen(()=>openChat('peng','wish:'+id,el,()=>{
   if(!S.chat||S.chat.b!=='peng'||S.chat.ctx!=='wish:'+id)return;
-  S.chat.explicitReview=true;$('#cText')?.setAttribute('data-explicit-send','true')
+  S.chat.explicitReview=true;chatInput()?.setAttribute('data-explicit-send','true')
  }))
 };
 {const previousLife=zoneLife;zoneLife=function(){
@@ -7480,15 +7482,15 @@ ACT.cartbuy=()=>{if(!tobuy().length){toast('沒有要補貨的備品');return}AC
 let stockReviewKey='',stockComposeKey='',stockCompose='';
 function stockChat(on=S.chat){return on?.b==='peng'&&on.ctx==='sup:cart'}
 {const f=chatShell;chatShell=function(on){
- const h=f.apply(this,arguments),manual=stockChat(on)||on.explicitReview;
- const body=manual?h.replace(/(<textarea id="cText")([^>]*>)(<\/textarea>)/,(_,start,attrs,end)=>start+' data-explicit-send="true"'+attrs+(stockChat(on)?esc(stockCompose):'')+end):h;
+ const h=f.apply(this,arguments),peng=on.b==='peng',manual=peng||on.explicitReview;
+ const body=manual?h.replace(/(<textarea id="cText")([^>]*>)(<\/textarea>)/,(_,start,attrs,end)=>(peng?'<textarea id="pengReviewText"':start)+' data-explicit-send="true"'+attrs+(stockChat(on)?esc(stockCompose):'')+end):h;
  return on.quoteDraft?body.replace('<div class="cin">',quoteHint+'<div class="cin">'):body;
 }}
-document.addEventListener('input',e=>{if(e.target.id==='cText'&&stockChat())stockCompose=e.target.value});
+document.addEventListener('input',e=>{if(isChatInput(e.target)&&stockChat())stockCompose=e.target.value});
 {const f=ACT.chatsend;ACT.chatsend=function(){
- const consume=stockChat()&&$('#cText')?.value.trim()&&careReady();
+ const consume=stockChat()&&chatInput()?.value.trim()&&careReady();
  const out=f.apply(this,arguments);
- if(consume&&stockChat()&&!$('#cText')?.value.trim())stockCompose='';
+ if(consume&&stockChat()&&!chatInput()?.value.trim())stockCompose='';
  return out
 }}
 const stockReview=()=>tobuy().map(u=>({id:u.id,name:u.name,cat:u.cat,note:u.raw2?.note||''}));
@@ -7505,7 +7507,7 @@ ACT.stockDraft=(_,el)=>{
  if(stockComposeKey!==stockReviewKey||!stockCompose.trim())stockCompose=`請先幫我找這些備品並比價。這次只要店家和價格選項，不要進行後續動作。\n${lines}`;
  stockComposeKey=stockReviewKey;
  closeThen(()=>openChat('peng','sup:cart',el,()=>{
-  const t=$('#cText');if(!t)return;
+  const t=chatInput();if(!t)return;
   if(!t.value.trim())t.value=stockCompose;
   t.dispatchEvent(new Event('input',{bubbles:true}));t.focus();t.setSelectionRange(t.value.length,t.value.length)
  }))

@@ -18,7 +18,7 @@ with sync_playwright() as pw:
    card=p.locator('#view .card[data-card="lw15"] .wtop')
    card.click()
    p.locator('#sheet [data-act=wishfind]').first.click()
-   box=p.locator('#cText')
+   box=p.locator('#pengReviewText')
    expect(box).to_have_value(__import__('re').compile('請比價'))
    expect(p.locator('#pengQuoteScope')).to_be_visible()
    assert '比價單：' not in box.input_value()
@@ -34,7 +34,7 @@ with sync_playwright() as pw:
     text=box.input_value()
    p.wait_for_timeout(4500)
    expect(box).to_have_value(text)
-   assert p.evaluate(r"""async()=>{const rows=await __zl.LV.api.msgs(null,'peng','all');return !rows.some(m=>m.body.includes(document.querySelector('#cText').value.split('\n')[0]))}"""), '先比價不能在沒按傳送時發訊'
+   assert p.evaluate(r"""async()=>{const rows=await __zl.LV.api.msgs(null,'peng','all');return !rows.some(m=>m.body.includes(document.querySelector('#pengReviewText').value.split('\n')[0]))}"""), '先比價不能在沒按傳送時發訊'
    p.locator('#chat [data-act=chatsend]').click()
    expect(p.locator('#cErr')).to_be_hidden()
    p.locator('#cClose').click()

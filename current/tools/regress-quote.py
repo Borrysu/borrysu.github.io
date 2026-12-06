@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Browser acceptance for card-scoped quotes. Synthetic messages, no external requests."""
-import functools, http.server, os, threading
+import functools, http.server, os, re, threading
 from datetime import datetime, timezone
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
@@ -44,6 +44,9 @@ def check(w,browser):
     with browser.new_context(viewport={'width':w,'height':850},is_mobile=w<700,has_touch=w<700,service_workers='block') as c:
         def route(r):
             if not r.request.url.startswith(url) or r.request.method!='GET':return r.abort()
+            if r.request.is_navigation_request():
+                html=re.sub(r'(src="js/app\.js\?[^"]+") integrity="[^"]+"',r'\g<1>', (ROOT/'index.html').read_text())
+                return r.fulfill(status=200,content_type='text/html; charset=utf-8',body=html)
             if '/js/app.js?' not in r.request.url:return r.continue_()
             x,y=APP.rsplit('})();',1);r.fulfill(status=200,content_type='text/javascript',body=x+HOOK+'})();'+y)
         c.route('**/*',route)
@@ -55,9 +58,9 @@ def check(w,browser):
             p.locator('#view [data-id="life:wish"][aria-pressed]').click()
             p.locator('#view .card[data-card="lw15"] .wtop').click(timeout=8000)
             p.locator('#sheet [data-act=wishfind]').first.click()
-            assert '【請比價】' in p.locator('#cText').input_value()
-            assert '【比價單：' not in p.locator('#cText').input_value()
-            p.locator('#cText').fill('只找保固一年的耳機')
+            assert '【請比價】' in p.locator('#pengReviewText').input_value()
+            assert '【比價單：' not in p.locator('#pengReviewText').input_value()
+            p.locator('#pengReviewText').fill('只找保固一年的耳機')
             assert not p.evaluate('qtest.reply("lw15")'), '草稿不等於已送出'
             p.locator('#chat [data-act=chatsend]').click()
             p.locator('#cClose').click()

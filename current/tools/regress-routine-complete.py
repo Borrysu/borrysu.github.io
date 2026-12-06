@@ -1,5 +1,5 @@
 from pathlib import Path
-import functools, http.server, threading, datetime, os
+import functools, http.server, threading, datetime, os, re
 from playwright.sync_api import sync_playwright, expect
 root=Path(__file__).resolve().parents[1]
 code=(root/'js/app.js').read_text()
@@ -48,6 +48,9 @@ with sync_playwright() as api:
     def route(r):
      if r.request.method!='GET':bad.append(r.request.url);return r.abort()
      if not r.request.url.startswith(base+'/'):return r.abort()
+     if r.request.is_navigation_request():
+      html=re.sub(r'(src="js/app\.js\?[^"]+") integrity="[^"]+"',r'\g<1>',(root/'index.html').read_text())
+      return r.fulfill(body=html,content_type='text/html; charset=utf-8')
      if 'app.js?' in r.request.url:return r.fulfill(body=code,content_type='text/javascript')
      return r.continue_()
     c.route('**/*',route);p=c.new_page();p.on('pageerror',lambda e:errors.append(str(e)));p.set_default_timeout(5500)
