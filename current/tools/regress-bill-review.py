@@ -24,6 +24,10 @@ Object.assign(window.__zl,{
  }
 });
 """
+from shell_fixture import fixture_shell
+a,z=APP.rsplit('})();',1);
+PATCHED_APP=a+HOOK+'})();'+z
+PATCHED_SHELL=fixture_shell(ROOT,PATCHED_APP)
 server = http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(http.server.SimpleHTTPRequestHandler,directory=str(ROOT)))
 threading.Thread(target=server.serve_forever,daemon=True).start()
 base=f'http://127.0.0.1:{server.server_port}/'
@@ -35,9 +39,10 @@ def exercise(b,w,scheme):
             if not u.startswith(base) or r.request.method!='GET':
                 if r.request.method!='GET': external_writes.append(u)
                 return r.abort()
+            if r.request.is_navigation_request():
+                return r.fulfill(body=PATCHED_SHELL,content_type='text/html; charset=utf-8')
             if '/js/app.js?' in u:
-                a,z=APP.rsplit('})();',1)
-                return r.fulfill(content_type='text/javascript',body=a+HOOK+'})();'+z)
+                return r.fulfill(body=PATCHED_APP,content_type='text/javascript')
             r.continue_()
         c.route('**/*',route)
         p=c.new_page();p.on('pageerror',lambda e:errors.append(str(e)))
