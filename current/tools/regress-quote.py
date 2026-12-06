@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Browser acceptance for card-scoped quotes. Synthetic messages, no external requests."""
-import functools, http.server, os, re, threading
+import functools, http.server, os, threading
 from datetime import datetime, timezone
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
@@ -25,6 +25,10 @@ window.qtest={
 };
 """
 CHANGED= 'function quoteMatch' in APP
+from shell_fixture import fixture_shell
+a,z=APP.rsplit('})();',1);
+PATCHED_APP=a+HOOK+'})();'+z
+PATCHED_SHELL=fixture_shell(ROOT,PATCHED_APP)
 server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(http.server.SimpleHTTPRequestHandler,directory=str(ROOT)))
 threading.Thread(target=server.serve_forever,daemon=True).start()
 url=f'http://127.0.0.1:{server.server_port}/'
@@ -45,10 +49,9 @@ def check(w,browser):
         def route(r):
             if not r.request.url.startswith(url) or r.request.method!='GET':return r.abort()
             if r.request.is_navigation_request():
-                html=re.sub(r'(src="js/app\.js\?[^"]+") integrity="[^"]+"',r'\g<1>', (ROOT/'index.html').read_text())
-                return r.fulfill(status=200,content_type='text/html; charset=utf-8',body=html)
+                return r.fulfill(status=200,content_type='text/html; charset=utf-8',body=PATCHED_SHELL)
             if '/js/app.js?' not in r.request.url:return r.continue_()
-            x,y=APP.rsplit('})();',1);r.fulfill(status=200,content_type='text/javascript',body=x+HOOK+'})();'+y)
+            r.fulfill(status=200,content_type='text/javascript',body=PATCHED_APP)
         c.route('**/*',route)
         p=c.new_page(); p.set_default_timeout(6500); errors=[];p.on('pageerror',lambda e:errors.append(str(e)));p.clock.install(time=now)
         p.goto(url+'?mock=1&tip=0',wait_until='domcontentloaded')

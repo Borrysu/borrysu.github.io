@@ -1,5 +1,5 @@
 from pathlib import Path
-import functools, http.server, threading, datetime, os, re
+import functools, http.server, threading, datetime, os
 from playwright.sync_api import sync_playwright, expect
 root=Path(__file__).resolve().parents[1]
 code=(root/'js/app.js').read_text()
@@ -34,6 +34,9 @@ window.__routineTest=()=>{
  __zl.LV.life={...__zl.LV.life,items:[...__zl.LV.life.items,...fx.map(x=>({...x}))]};
  __zl.LV.sig='';__zl.ACT.pengSub('rout');__zl.paint('keep')
 };''')
+from shell_fixture import fixture_shell
+PATCHED_APP=code
+PATCHED_SHELL=fixture_shell(root,PATCHED_APP)
 class Quiet(http.server.SimpleHTTPRequestHandler):
  def log_message(self,*a):pass
 s=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,directory=str(root)))
@@ -49,9 +52,8 @@ with sync_playwright() as api:
      if r.request.method!='GET':bad.append(r.request.url);return r.abort()
      if not r.request.url.startswith(base+'/'):return r.abort()
      if r.request.is_navigation_request():
-      html=re.sub(r'(src="js/app\.js\?[^"]+") integrity="[^"]+"',r'\g<1>',(root/'index.html').read_text())
-      return r.fulfill(body=html,content_type='text/html; charset=utf-8')
-     if 'app.js?' in r.request.url:return r.fulfill(body=code,content_type='text/javascript')
+      return r.fulfill(body=PATCHED_SHELL,content_type='text/html; charset=utf-8')
+     if 'app.js?' in r.request.url:return r.fulfill(body=PATCHED_APP,content_type='text/javascript')
      return r.continue_()
     c.route('**/*',route);p=c.new_page();p.on('pageerror',lambda e:errors.append(str(e)));p.set_default_timeout(5500)
     p.clock.set_fixed_time(datetime.datetime(2026,12,6,16,5,tzinfo=datetime.timezone.utc))
