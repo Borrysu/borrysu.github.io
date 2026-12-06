@@ -362,7 +362,7 @@ function morphNode(o,n){if(o.nodeType!==n.nodeType)return false;if(o.nodeType===
  if(o.classList&&o.classList.contains('bm')&&o.classList.contains('bf')&&o.firstChild)return true;
  if(o.nodeName==='SVG'||o.nodeName==='svg'){if(o.innerHTML!==n.innerHTML)o.innerHTML=n.innerHTML;return true}
  morphKids(o,n);return true}
-function render(dir){const R=document.documentElement;fixTop();
+function render(dir){const R=document.documentElement,stockFocus=document.activeElement?.closest('#pengStockScope [data-act=pengStockFilter]')?.dataset.id;fixTop();
  if(tabsOf().indexOf(S.tab)<0)S.tab='today';
  R.dataset.layout=S.layout;R.dataset.skin=S.skin;if(decs().length)delete R.dataset.calm;else R.dataset.calm='1';R.dataset.tab=S.page&&S.page.indexOf('zone:')===0?S.page.split(':')[1]:S.tab;
  const fl=$('#fontlink'),href=`https://fonts.googleapis.com/css2?${FONTS[S.skin]}&display=swap`;if(fl.getAttribute('href')!==href)fl.setAttribute('href',href);
@@ -386,6 +386,9 @@ function render(dir){const R=document.documentElement;fixTop();
  shownSheet=S.sheet;
  {const wide=matchMedia('(min-width:1000px)').matches,tb=document.querySelector('.tabs'),tp=$('#top');if(tp)R.style.setProperty('--toph',tp.offsetHeight+'px');bgs.forEach(e=>{if(e)e.inert=!!((S.sheet||S.page)&&!(wide&&(e===tb||e===tp)))})}   /* v222（msg 1095／1099／1148）：寬螢幕開著卡片或詳情時，左邊房間與頂列「逐流」仍可按 */pg.inert=!!S.sheet;   /* v179：寬螢幕開著任務頁時，左邊房間導覽（.tabs）沒被頁面蓋住，不能設成 inert，不然整排點不動（老大 msg 1099） */
  $('#app').classList.toggle('over',!!(S.sheet||S.page));
+ if(stockFocus&&document.activeElement===document.body&&S.tab==='life'&&S.sub.life==='sup'&&!S.sheet&&!S.page){
+  document.querySelector('#pengStockScope [data-id="'+stockFocus+'"]')?.focus({preventScroll:true});
+ }
  try{localStorage.setItem('zl3',JSON.stringify({layout:S.layout,skin:S.skin}))}catch(e){}}
 
 /* ---------- 導航：自己記堆疊，系統返回也走同一條 ---------- */
