@@ -7534,20 +7534,26 @@ ACT.careView=k=>{
  return tp.innerHTML
 }}
 // Stock marks and request drafts are separate actions; neither view nor mark sends a message.
-const SUP_OP=new Map(),SUP_UNDO=new Map(),SUP_GUARDS=new Map(),SUP_EDITS=new Map();
+const SUP_OP=new Map(),SUP_UNDO=new Map(),SUP_GUARDS=new Map(),SUP_EDITS=new Map(),SUP_RETRY=new Map();
 const supSnap=row=>({need:row.need===true,last_date:row.last_date||''});
 const supEq=(a,b)=>a.need===b.need&&a.last_date===b.last_date;
 function supExact(row,id){return row?.kind==='sup'&&String(row.id)===id&&typeof row.need==='boolean'}
 function supEntry(id){
- const row=LV.life?.items?.find(x=>supExact(x,id));if(!row)return null;
+ const rows=LV.life?.items?.filter(x=>supExact(x,id)&&x.status!=='dropped');if(rows?.length!==1)return null;const [row]=rows;
  return {id,name:row.name,cat:CLN(row.cat)||'其他',state:supSnap(row)}
 }
 const supName=u=>u.name+'，'+u.cat;
+function supRetryOf(id){
+ const m=SUP_RETRY.get(String(id)),u=supEntry(String(id));
+ if(!m||m.api!==LV.api||!u||!supEq(u.state,m.from))return null;
+ return {m,u,label:m.undo?'再試復原':m.to.need?'再標快用完':'再試標為買好'}
+}
 function supPaint(id){
- const el=document.activeElement,active=el?.dataset.id===id&&/^(buy|bought|supRead|supUndo)$/.test(el.dataset.act||'');
+ const el=document.activeElement,active=el?.dataset.id===id&&/^(buy|bought|supRead|supUndo|supTry)$/.test(el.dataset.act||'');
  LV.sig='';paint();
  if(active&&careHere('sup')&&!S.sheet){
-  const target=[...document.querySelectorAll('#view [data-act][data-id]')].find(x=>x.dataset.id===id&&!x.disabled&&/^(supUndo|supRead|buy|bought)$/.test(x.dataset.act));
+  const options=[...document.querySelectorAll('#view [data-act][data-id]')].filter(x=>x.dataset.id===id&&!x.disabled);
+  const target=options.find(x=>x.dataset.act==='supTry')||options.find(x=>x.dataset.act==='supRead')||options.find(x=>/^(supUndo|buy|bought)$/.test(x.dataset.act));
   (target||$('#peng-room-heading'))?.focus({preventScroll:true})
  }
 }
@@ -7564,12 +7570,20 @@ function supFinish(m){
  if(!m.to.need)S.open['c'+m.u.cat]=true;
  supPaint(m.u.id);toast((m.undo?'已復原：':m.to.need?'列入補貨：':'已記為買好：')+supName(m.u))
 }
-async function supReadBack(m){
+async function supReadBack(m,manual=false){
  try{
   const proof={},list=await readLife(m.api,proof);
   if(SUP_OP.get(m.u.id)!==m||m.api!==LV.api)return;
   const rows=list.items.filter(x=>supExact(x,m.u.id)&&x.status!=='dropped');
-  if(rows.length===1&&supEq(supSnap(rows[0]),m.to)&&supFresh(proof)){supFinish(m);return}
+  if(rows.length===1&&supFresh(proof)){
+   const current=supSnap(rows[0]);
+   if(supEq(current,m.to)){supFinish(m);return}
+   if(manual&&supEq(current,m.from)){
+    SUP_OP.delete(m.u.id);SUP_RETRY.delete(m.u.id);SUP_RETRY.set(m.u.id,m);
+    if(SUP_RETRY.size>12)SUP_RETRY.delete(SUP_RETRY.keys().next().value);
+    supPaint(m.u.id);toast('這筆備品仍是原狀態。沒有重送，可手動再試。');return
+   }
+  }
  }catch(e){}
  if(SUP_OP.get(m.u.id)!==m||m.api!==LV.api)return;
  m.mode='check';supPaint(m.u.id);toast('還不能確認這筆，有需要請按「查結果」。沒有重送。')
@@ -7579,10 +7593,10 @@ async function supMark(id,type){
  if(!id||!careReady())return;
  if(supEditing(id)){toast('先確認這筆備品的編輯結果。');return}
  let pending=SUP_OP.get(id);if(pending&&pending.api!==LV.api){SUP_OP.delete(id);pending=null;}
- if(pending?.mode==='busy')return;
+ if(pending?.mode==='busy'||pending?.mode==='reading')return;
  if(type==='read'){
   if(pending?.mode!=='check')return;
-  pending.mode='busy';supPaint(id);await supReadBack(pending);return
+  pending.mode='reading';supPaint(id);await supReadBack(pending,true);return
  }
  if(pending?.mode==='check')return;
  const u=supEntry(id),seen=SUP_UNDO.get(id),receipt=seen?.api===LV.api?seen:null;
@@ -7595,7 +7609,7 @@ async function supMark(id,type){
  const from=u.state,to=undo?receipt.from:{need,last_date:need?from.last_date:today()};
  const patch={need:to.need};
  if(to.last_date!==from.last_date)patch.last_date=to.last_date;
- const m={u,from,to,undo,mode:'busy',api:LV.api};SUP_OP.set(id,m);supPaint(id);
+ const m={u,from,to,undo,mode:'busy',api:LV.api};SUP_RETRY.delete(id);SUP_OP.set(id,m);supPaint(id);
  try{
   const s=await m.api.lifeSet(id,'sup',patch),r=Array.isArray(s)&&s.length===1?s[0]:s;
   if(SUP_OP.get(id)!==m||m.api!==LV.api)return;
@@ -7615,7 +7629,11 @@ ACT.buy=id=>supMark(id,'need');
 ACT.bought=id=>supMark(id,'bought');
 ACT.supRead=id=>supMark(id,'read');
 ACT.supUndo=id=>supMark(id,'undo');
-WRITE.push('supRead','supUndo','supEditRead');
+ACT.supTry=id=>{
+ const retry=supRetryOf(id);if(!retry){SUP_RETRY.delete(String(id));supPaint(String(id));toast('清單已有新狀態，沒有重送。');return}
+ const m=retry.m;return supMark(id,m.undo?'undo':m.to.need?'need':'bought')
+};
+WRITE.push('supRead','supUndo','supEditRead','supTry');
 function supInputs(scope=$('#sheet'),dirty=false){
  return Object.fromEntries([...scope.querySelectorAll('[data-sup-draft]')].filter(el=>!dirty||el.value!==el.defaultValue).map(el=>[el.id,el.value]))
 }
@@ -7640,7 +7658,7 @@ function supEditEnd(m,ok,row,label){
   let items=LV.life?.items||[];
   if(m.patch.status==='dropped'){
    items=items.filter(x=>String(x.id)!==m.id);
-   SUP_UNDO.delete(m.id);SUP_GUARDS.delete(m.id);
+   SUP_UNDO.delete(m.id);SUP_GUARDS.delete(m.id);SUP_RETRY.delete(m.id);
    if(m.cfg.dropName)lgoneAdd(m.id,'sup',m.cfg.dropName)
   }else if(row){
    const found=items.some(x=>String(x.id)===m.id);
@@ -7696,11 +7714,19 @@ async function supEditWrite(id,patch,cfg){
 }
 ACT.supEditRead=id=>{const m=supEditing(id);if(m?.mode!=='check'||!careReady())return;m.mode='busy';supPaint(m.id);void supEditRead(m,true)};
 function supNotes(){
- if(!SUP_OP.size&&!SUP_UNDO.size)return '';
+ if(!SUP_OP.size&&!SUP_UNDO.size&&!SUP_RETRY.size)return '';
  const rows=[];
- for(const [id,m] of [...SUP_OP].reverse())if(m.api===LV.api)rows.push(`<li><span><b>${esc(supName(m.u))}</b><small>${m.mode==='busy'?'等清單確認':'未確認寫入，沒有重送'}</small></span>${m.mode==='check'?`<button type="button" class="btn ghost" data-act="supRead" data-id="${esc(id)}" aria-label="${esc('查結果：'+supName(m.u))}"${!careReady()?' disabled':''}>查結果</button>`:''}</li>`);
+ for(const [id,m] of [...SUP_OP].reverse())if(m.api===LV.api){
+  const checking=m.mode==='reading',show=checking||m.mode==='check';
+  const label=checking?'查詢中…':'查結果';
+  rows.push(`<li><span><b>${esc(supName(m.u))}</b><small>${show?'未確認寫入，沒有重送':'等清單確認'}</small></span>${show?`<button type="button" class="btn ghost" data-act="supRead" data-id="${esc(id)}" aria-label="${esc(label+'：'+supName(m.u))}"${checking?' aria-disabled="true"':''}${!careReady()?' disabled':''}>${label}</button>`:''}</li>`)
+ }
+ for(const [id] of [...SUP_RETRY].reverse()){
+  const r=supRetryOf(id);if(!r||supEditing(id)||SUP_OP.get(id)?.api===LV.api)continue;
+  rows.push(`<li><span><b>${esc(supName(r.u))}</b><small>清單仍是原狀態，沒有重送</small></span><button type="button" class="btn ghost" data-act="supTry" data-id="${esc(id)}" aria-label="${esc(r.label+'：'+supName(r.u))}"${!careReady()?' disabled':''}>${r.label}</button></li>`)
+ }
  for(const [id,m] of [...SUP_UNDO].reverse()){
-  if(m.api!==LV.api||SUP_OP.get(id)?.api===LV.api||!supEntry(id)||!supEq(supEntry(id).state,m.to))continue;
+  if(m.api!==LV.api||SUP_OP.get(id)?.api===LV.api||supRetryOf(id)?.m.undo||!supEntry(id)||!supEq(supEntry(id).state,m.to))continue;
   rows.push(`<li><span><b>${esc(supName(m.u))}</b><small>${m.to.need?'列入補貨':'已記為買好'}</small></span><button type="button" class="btn ghost" data-act="supUndo" data-id="${esc(id)}" aria-label="${esc('復原：'+supName(m.u))}"${!careReady()?' disabled':''}>復原</button></li>`)
  }
  return rows.length?`<section class="peng-stock-notes" aria-label="備品操作紀錄"><h3>剛才的備品調整</h3><ul>${rows.join('')}</ul></section>`:''
@@ -7749,7 +7775,7 @@ ACT.stockDraft=(_,el)=>{
  t.content.querySelectorAll('[data-act="buy"],[data-act="bought"]').forEach(b=>{
   const id=b.dataset.id,u=supEntry(id);if(!u)return;
   const seen=SUP_OP.get(id),m=seen?.api===LV.api?seen:null,edit=supEditing(id);b.disabled=!careReady()||!!m||!!edit;
-  const label=edit?'等編輯確認':m?.mode==='busy'?'等清單確認':m?.mode==='check'?'未確認':b.dataset.act==='buy'?'快用完':'買好了';
+  const label=edit?'等編輯確認':m?.mode==='busy'||m?.mode==='reading'?'等清單確認':m?.mode==='check'?'未確認':b.dataset.act==='buy'?'快用完':'買好了';
   b.textContent=label;b.setAttribute('aria-label',label+'：'+supName(u));b.classList.add('peng-stock-mark')
  });
  return t.innerHTML
