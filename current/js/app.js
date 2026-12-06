@@ -2462,7 +2462,7 @@ fin=function(w){if(w.noPrice)return {k:'unknown',t:'等朋朋補價格',why:'還
   :{k:'over',t:'會低於安全線',why:`能花的現金 ${nt(MZ.cash)}，扣掉安全線 ${MZ.safe} 個月後只剩 ${nt(Math.max(0,room))}，買這個會低於安全線。`}};
 // A read started before a confirmed change cannot replace it.
 const LIFE_READ={issued:0,applied:0,epoch:0,guards:new Map()};
-async function readLife(api=LV.api){
+async function readLife(api=LV.api,proof=null){
  const seq=++LIFE_READ.issued,epoch=LIFE_READ.epoch,d=await api.life();
  if(!d||!Array.isArray(d.items))throw new Error('生活清單格式不對');
  if(api!==LV.api||seq<LIFE_READ.applied||epoch!==LIFE_READ.epoch)return d;
@@ -2487,7 +2487,7 @@ async function readLife(api=LV.api){
  for(const [id,g] of LIFE_READ.guards)if(Date.now()>=g.until)LIFE_READ.guards.delete(id);
  for(const [id,g] of SUP_GUARDS)if(Date.now()>=g.until)SUP_GUARDS.delete(id);
  for(const [id,g] of ROUT_GUARDS)if(Date.now()>=g.until)ROUT_GUARDS.delete(id);
- LV.life={...d,items};return d
+ LV.life={...d,items};if(proof)Object.assign(proof,{seq,epoch});return d
 }
 const reloadLife=()=>readLife().then(()=>{LV.sig='';paint()}).catch(()=>{});
 function lw(id,kind,patch,msg,undo){return LV.api.lifeSet(id,kind,patch).then(r=>{reloadLife();if(msg)toast(msg,undo?()=>LV.api.lifeSet(undo.id||id,kind,undo.patch).then(reloadLife).then(()=>toast('還原了')).catch(e=>toast('沒還原：'+LERR(e))):null);return r}).catch(e=>{toast('沒存上：'+LERR(e));reloadLife()})}
@@ -2871,10 +2871,10 @@ function ltGone(){const m=new Map();(LV.lifeGone||[]).filter(g=>g.kind==='todo'|
 function todoRow(t){return `<div class="rowi" data-card="${esc(t.id)}"><div class="rowb" style="align-items:flex-start"><button class="tx" data-act="sheet" data-id="ltodo:${esc(t.id)}" style="min-height:44px"><b>${esc(t.name)}</b><small>${t.note?esc(clip(t.note,40))+'・':''}${t.by&&t.by!=='Borry'?esc(nickOf(t.by))+' 加的・':''}${t.at?LMD(Date.parse(t.at))+' 加入':''}</small></button><span class="rt">${pengTodoAction(t)}</span></div></div>`}
 const nickOf=n=>({'AI協作':'大器','Borry':'你'}[n]||n);
 const LTDRAFT={text:'',rev:0,saving:false,ime:null};
-function todoHTML(){const a=ltodos(),open=a.filter(t=>!t.done),checks=[...PENG_TODO].filter(([id,m])=>m.mode==='check'&&(!LT(id)||LT(id).done)),checkIds=new Set(checks.map(([id])=>id)),done=a.filter(t=>t.done&&!checkIds.has(t.id)),gone=E()?[]:ltGone(),od=!!S.open.ltdone,og=!!S.open.ltgone;
+function todoHTML(){const a=ltodos(),open=a.filter(t=>!t.done),checks=pengTodoOps().filter(([id,m])=>(m.mode==='check'&&(!LT(id)||LT(id).done))||(m.mode==='failed'&&LT(id)?.done)),checkIds=new Set(checks.map(([id])=>id)),done=a.filter(t=>t.done&&!checkIds.has(t.id)),gone=E()?[]:ltGone(),od=!!S.open.ltdone,og=!!S.open.ltgone;
  let h=`<div class="wadd"><label class="vh" for="ltIn">新增待辦</label><input id="ltIn" data-card-draft type="text" value="${esc(LTDRAFT.text)}" placeholder="要做的事，例：預約牙醫" enterkeyhint="done" autocomplete="off" maxlength="200"><button class="btn pri" data-act="ltadd"${LTDRAFT.saving||!pengOnline()?' disabled':''}>${LTDRAFT.saving?'新增中…':'加進去'}</button></div><span class="vh" role="status">${LTDRAFT.saving?'正在新增待辦':''}</span>${S.err==='lt'?'<p class="err" role="alert">▲ 還沒寫字。寫要做的事就好。</p>':''}`;
  if(!LV.life||!pengOnline())h+=`<p class="note" role="status">${LV.life?'目前離線，可看上次讀到的待辦。':'尚未讀到待辦，不能判斷是否有未完成事項。'}</p>`;
- if(checks.length)h+=`<section class="sec" aria-label="待確認的操作">${sh('','待確認的操作') }<ul class="peng-queue">${checks.map(([id,m])=>{const t=LT(id)||m.t;return `<li class="peng-action-row"><span class="peng-recent-name"><b>${esc(t.name)}</b><small>${m.status==='done'?'完成尚未確認':'復原尚未確認'}</small></span>${pengTodoAction({...t,id},m.status!=='done')}</li>`}).join('')}</ul></section>`;
+ if(checks.length)h+=`<section class="sec" aria-label="待確認的操作">${sh('','待確認的操作') }<ul class="peng-queue">${checks.map(([id,m])=>{const t=LT(id)||m.t;return `<li class="peng-action-row"><span class="peng-recent-name"><b>${esc(t.name)}</b><small>${m.mode==='failed'?'清單仍是已完成':m.status==='done'?'完成尚未確認':'復原尚未確認'}</small></span>${pengTodoAction({...t,id},m.status!=='done')}</li>`}).join('')}</ul></section>`;
  h+=open.length?`<section class="sec" style="margin-top:14px"><h2 class="vh">待辦，新的在上面</h2><div class="rows stg">${open.map(todoRow).join('')}</div></section>`:LV.life?emptyBox('沒有未完成的待辦','想到要做的事寫在上面，做完點一下打勾。'):'';
  if(done.length)h+=`<section class="sec"><div class="rows"><div class="rowi"><button class="rowb" data-act="open" data-id="ltdone" aria-expanded="${od}"><span class="tx"><b>做完的 ${done.length} 項</b></span><span class="rt"><span class="chev" aria-hidden="true">${od?'⌃':'⌄'}</span></span></button></div>${od?done.map(t=>`<div class="rowi" data-card="${esc(t.id)}"><div class="rowb"><button class="tx" data-act="sheet" data-id="ltodo:${esc(t.id)}" style="min-height:44px"><b style="font-weight:500"><s>${esc(t.name)}</s></b></button><span class="rt">${pengTodoAction(t,true)}</span></div></div>`).join(''):''}</div></section>`;
  if(gone.length)h+=`<section class="sec"><div class="rows"><div class="rowi"><button class="rowb" data-act="open" data-id="ltgone" aria-expanded="${og}"><span class="tx"><b>最近刪掉的 ${gone.length} 項</b><small>72 小時內可以救回</small></span><span class="rt"><span class="chev" aria-hidden="true">${og?'⌃':'⌄'}</span></span></button></div>${og?gone.map(t=>`<div class="rowi"><div class="rowb"><span class="tx"><b style="font-weight:500">${esc(t.name)}</b></span><span class="rt">${mb('↺ 救回','ltrestore',t.id)}</span></div></div>`).join(''):''}</div></section>`;
@@ -2963,9 +2963,11 @@ ACT.ltadd=async()=>{const t=$('#ltIn');
  try{await reloadLife()}finally{LTDRAFT.saving=false;render('keep')}
 };
 const PENG_TODO=new Map(),PENG_RECENT=new Map();
+const pengTodoOp=id=>{const op=PENG_TODO.get(id);return op?.api===LV.api?op:undefined};
+const pengTodoOps=()=>[...PENG_TODO].filter(([,op])=>op.api===LV.api);
 const pengOnline=()=>!!LV.life&&S.st!=='offline'&&LV.net!=='offline';
 function pengTodoAction(t,undo=false){
-  const state=PENG_TODO.get(t.id),busy=state?.mode==='busy',check=state?.mode==='check',verb=undo?'復原':'完成';
+  const state=pengTodoOp(t.id),busy=state?.mode==='busy',check=state?.mode==='check',verb=undo?'復原':'完成';
   const name=t.note?`${t.name}，${t.note}`:`${t.name}`;
   const label=busy?'處理中':check?'查結果':state?.mode==='failed'?'再試'+verb:verb;
   return `<button type="button" class="btn sm peng-complete" data-act="${check?'pengTodoRead':undo?'pengTodoUndo':'pengTodoDone'}" data-id="${esc(t.id)}" aria-label="${esc(label+'：'+name)}"${!pengOnline()||busy?' disabled':''}>${!busy&&!check&&!undo?'<span aria-hidden="true">✓</span> ':''}${label}</button>`
@@ -2985,32 +2987,55 @@ function pengTodoAck(id,status,t){
  else PENG_RECENT.delete(id);
  PENG_TODO.delete(id);pengTodoPaint();toast(status==='done'?'做完了：'+clip(t.name,24):'已復原：'+clip(t.name,24))
 }
-async function pengTodoCheck(id,status,t){
+async function pengTodoCheck(id,op,manual=false){
+ const current=()=>PENG_TODO.get(id)===op&&LV.api===op.api;
+ if(!current())return;
  try{
-  const list=await readLife(),row=list.items.find(x=>String(x.id)===id&&isLT(x));
-  if(row?.status===status){pengTodoAck(id,status,t);return true}
+  const proof={},list=await readLife(op.api,proof);
+  if(!current())return;
+  const fresh=proof.seq===LIFE_READ.applied&&proof.seq===LIFE_READ.issued&&proof.epoch===LIFE_READ.epoch&&pengOnline();
+  const matches=fresh?list.items.filter(row=>String(row.id)===id&&isLT(row)):[];
+  const row=matches.length===1?matches[0]:null;
+  if(row?.status===op.status){pengTodoAck(id,op.status,op.t);return true}
+  if(manual&&row&&op.from!==undefined&&row.status===op.from){
+   // Remove a stale local confirmation guard only after this fresh exact read.
+   LIFE_READ.guards.delete(id);
+   LV.life={...LV.life,items:LV.life.items.map(item=>String(item.id)===id&&isLT(item)?row:item)};
+   op.mode='failed';pengTodoPaint();toast('清單目前仍是原狀態。這次沒有重送，可以再按一次。');return false
+  }
  }catch(e){}
- PENG_TODO.set(id,{mode:'check',status,t});pengTodoPaint();toast('還不能確認這筆有沒有存好，請查結果');return false
+ if(!current())return;
+ op.mode='check';pengTodoPaint();toast('還不能確認這筆有沒有存好，請查結果');return false
 }
 async function pengTodoSet(value,status,check=false){
- const id=String(value||''),m=PENG_TODO.get(id),t=LT(id)||m?.t;
+ const id=String(value||''),m=pengTodoOp(id),t=LT(id)||m?.t;
  if(!id||!t||!pengOnline()||m?.mode==='busy')return;
- if(m?.mode==='check'){if(!check)return;status=m.status}
- else if(check||t.done===(status==='done'))return;
- PENG_TODO.set(id,{mode:'busy',status,t});pengTodoPaint();
- if(check){await pengTodoCheck(id,status,t);return}
+ let op;
+ if(m?.mode==='check'){
+  if(!check||m.api!==LV.api)return;
+  op=m;op.mode='busy';
+ }else{
+  if(check||t.done===(status==='done'))return;
+  op={mode:'busy',status,t,from:t.raw2?.status,api:LV.api};
+  PENG_TODO.set(id,op);
+ }
+ const current=()=>PENG_TODO.get(id)===op&&LV.api===op.api;
+ pengTodoPaint();
+ if(check){await pengTodoCheck(id,op,true);return}
  try{
-  const r=await LV.api.lifeSet(id,null,{status});
-  if(r===false||r?.ok===false||r?.success===false){PENG_TODO.set(id,{mode:'failed',status,t});pengTodoPaint();toast('沒存上，原本狀態沒變');return}
+  const r=await op.api.lifeSet(id,null,{status});
+  if(!current())return;
+  if(r===false||r?.ok===false||r?.success===false){op.mode='failed';pengTodoPaint();toast('沒存上，原本狀態沒變');return}
   const row=Array.isArray(r)&&r.length===1?r[0]:r;
   if(String(row?.id||'')===id&&row?.status===status){pengTodoAck(id,status,t);reloadLife();return}
  }catch(e){
+  if(!current())return;
   if(['forbidden','auth','state','validation'].includes(e?.kind)){
-   PENG_TODO.set(id,{mode:'failed',status,t});pengTodoPaint();toast('沒存上，原本狀態沒變');return
+   op.mode='failed';pengTodoPaint();toast('沒存上，原本狀態沒變');return
   }
  }
  // 逾時或未回明確收據，先只讀同一 ID，不自動重送。
- await pengTodoCheck(id,status,t)
+ await pengTodoCheck(id,op)
 }
 ACT.pengTodoDone=id=>pengTodoSet(id,'done');
 ACT.pengTodoUndo=id=>pengTodoSet(id,'active');
@@ -7197,10 +7222,10 @@ function lifeOverview(){
  const todo=has?ltodos().filter(t=>!t.done):[],allRoutine=has?routs():[],routine=allRoutine.filter(routDue),stock=has?tobuy():[];
  const pendingCare=allRoutine.filter(r=>routRatio(r)<0).length;
  const doneIds=has?[...PENG_RECENT.keys()].reverse().filter(id=>LT(id)?.done):[];
- const checkIds=has?[...PENG_TODO].filter(([id,m])=>m.mode==='check'&&!todo.some(t=>t.id===id)&&!doneIds.includes(id)).map(([id])=>id):[];
+ const checkIds=has?pengTodoOps().filter(([id,m])=>m.mode==='check'&&!todo.some(t=>t.id===id)&&!doneIds.includes(id)).map(([id])=>id):[];
  const action=pengTodoAction;
  const rec=(id,check=false)=>{
-  const t=LT(id)||PENG_TODO.get(id)?.t||PENG_RECENT.get(id);if(!t)return '';
+  const t=LT(id)||pengTodoOp(id)?.t||PENG_RECENT.get(id);if(!t)return '';
   return `<li class="peng-action-row"><span class="peng-recent-name"><b>${esc(t.name)}</b>${t.note?`<small>${esc(t.note)}</small>`:''}<small>${check?'尚未確認':'已完成'}</small></span>${action({...t,id},true)}</li>`
  };
  const recent=doneIds.length||checkIds.length?`<div class="peng-recent"><h4>剛才的操作</h4><ul class="peng-queue">${doneIds.map(id=>rec(id)).join('')}${checkIds.map(id=>rec(id,true)).join('')}</ul></div>`:'';
