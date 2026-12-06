@@ -14,6 +14,9 @@ hook="""
  };
 """
 src=(root/'js/app.js').read_text().replace(' let MISS={};',' let MISS={};'+hook)
+from shell_fixture import fixture_shell
+PATCHED_APP=src
+PATCHED_SHELL=fixture_shell(root,PATCHED_APP)
 class Quiet(http.server.SimpleHTTPRequestHandler):
  def log_message(self,*args):pass
 
@@ -40,7 +43,8 @@ def run(b,w,mode):
    if not u.startswith(url) or r.request.method!='GET':
     if not u.startswith('https://fonts.googleapis.com/'):external.append(u)
     r.abort()
-   elif '/js/app.js?' in u:r.fulfill(body=src,content_type='text/javascript')
+   elif r.request.is_navigation_request():r.fulfill(body=PATCHED_SHELL,content_type='text/html; charset=utf-8')
+   elif '/js/app.js?' in u:r.fulfill(body=PATCHED_APP,content_type='text/javascript')
    else:r.continue_()
   ctx.route('**/*',route);p=ctx.new_page();p.on('pageerror',lambda e:errors.append(str(e)))
   p.clock.set_fixed_time(__import__('datetime').datetime.fromisoformat('2026-12-02T04:00:00+00:00'))
