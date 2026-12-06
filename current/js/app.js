@@ -2868,13 +2868,15 @@ function goneAdd(x){const a=goneLocal().filter(g=>g.id!==x.id);a.unshift({id:x.i
 function goneDel(id){goneSave(goneLocal().filter(g=>g.id!==id))}
 function ltGone(){const m=new Map();(LV.lifeGone||[]).filter(g=>g.kind==='todo'||g.cat==='_todo').forEach(g=>m.set(g.id,{id:g.id,name:g.name}));
  goneLocal().forEach(g=>{if(!m.has(g.id))m.set(g.id,g)});const live=new Set(((LV.life&&LV.life.items)||[]).map(x=>x.id));return [...m.values()].filter(g=>!live.has(g.id))}
-function todoRow(t){return `<div class="rowi" data-card="${esc(t.id)}"><div class="rowb" style="align-items:flex-start"><button class="tx" data-act="sheet" data-id="ltodo:${esc(t.id)}" style="min-height:44px"><b>${esc(t.name)}</b><small>${t.note?esc(clip(t.note,40))+'・':''}${t.by&&t.by!=='Borry'?esc(nickOf(t.by))+' 加的・':''}${t.at?LMD(Date.parse(t.at))+' 加入':''}</small></button><span class="rt">${mb('✓ 做完','ltdone',t.id)}</span></div></div>`}
+function todoRow(t){return `<div class="rowi" data-card="${esc(t.id)}"><div class="rowb" style="align-items:flex-start"><button class="tx" data-act="sheet" data-id="ltodo:${esc(t.id)}" style="min-height:44px"><b>${esc(t.name)}</b><small>${t.note?esc(clip(t.note,40))+'・':''}${t.by&&t.by!=='Borry'?esc(nickOf(t.by))+' 加的・':''}${t.at?LMD(Date.parse(t.at))+' 加入':''}</small></button><span class="rt">${pengTodoAction(t)}</span></div></div>`}
 const nickOf=n=>({'AI協作':'大器','Borry':'你'}[n]||n);
 const LTDRAFT={text:'',rev:0,saving:false,ime:null};
-function todoHTML(){const a=ltodos(),open=a.filter(t=>!t.done),done=a.filter(t=>t.done),gone=E()?[]:ltGone(),od=!!S.open.ltdone,og=!!S.open.ltgone;
- let h=`<div class="wadd"><label class="vh" for="ltIn">新增待辦</label><input id="ltIn" data-card-draft type="text" value="${esc(LTDRAFT.text)}" placeholder="要做的事，例：預約牙醫" enterkeyhint="done" autocomplete="off" maxlength="200"><button class="btn pri" data-act="ltadd"${LTDRAFT.saving?' disabled':''}>${LTDRAFT.saving?'新增中…':'加進去'}</button></div><span class="vh" role="status">${LTDRAFT.saving?'正在新增待辦':''}</span>${S.err==='lt'?'<p class="err" role="alert">▲ 還沒寫字。寫要做的事就好。</p>':''}`;
- h+=open.length?`<section class="sec" style="margin-top:14px"><h2 class="vh">待辦，新的在上面</h2><div class="rows stg">${open.map(todoRow).join('')}</div></section>`:emptyBox('沒有待辦','想到要做的事寫在上面，做完點一下打勾。');
- if(done.length)h+=`<section class="sec"><div class="rows"><div class="rowi"><button class="rowb" data-act="open" data-id="ltdone" aria-expanded="${od}"><span class="tx"><b>做完的 ${done.length} 項</b></span><span class="rt"><span class="chev" aria-hidden="true">${od?'⌃':'⌄'}</span></span></button></div>${od?done.map(t=>`<div class="rowi" data-card="${esc(t.id)}"><div class="rowb"><button class="tx" data-act="sheet" data-id="ltodo:${esc(t.id)}" style="min-height:44px"><b style="font-weight:500"><s>${esc(t.name)}</s></b></button><span class="rt">${mb('改回沒做','ltundo',t.id)}</span></div></div>`).join(''):''}</div></section>`;
+function todoHTML(){const a=ltodos(),open=a.filter(t=>!t.done),checks=[...PENG_TODO].filter(([id,m])=>m.mode==='check'&&(!LT(id)||LT(id).done)),checkIds=new Set(checks.map(([id])=>id)),done=a.filter(t=>t.done&&!checkIds.has(t.id)),gone=E()?[]:ltGone(),od=!!S.open.ltdone,og=!!S.open.ltgone;
+ let h=`<div class="wadd"><label class="vh" for="ltIn">新增待辦</label><input id="ltIn" data-card-draft type="text" value="${esc(LTDRAFT.text)}" placeholder="要做的事，例：預約牙醫" enterkeyhint="done" autocomplete="off" maxlength="200"><button class="btn pri" data-act="ltadd"${LTDRAFT.saving||!pengOnline()?' disabled':''}>${LTDRAFT.saving?'新增中…':'加進去'}</button></div><span class="vh" role="status">${LTDRAFT.saving?'正在新增待辦':''}</span>${S.err==='lt'?'<p class="err" role="alert">▲ 還沒寫字。寫要做的事就好。</p>':''}`;
+ if(!LV.life||!pengOnline())h+=`<p class="note" role="status">${LV.life?'目前離線，可看上次讀到的待辦。':'尚未讀到待辦，不能判斷是否有未完成事項。'}</p>`;
+ if(checks.length)h+=`<section class="sec" aria-label="待確認的操作">${sh('','待確認的操作') }<ul class="peng-queue">${checks.map(([id,m])=>{const t=LT(id)||m.t;return `<li class="peng-action-row"><span class="peng-recent-name"><b>${esc(t.name)}</b><small>${m.status==='done'?'完成尚未確認':'復原尚未確認'}</small></span>${pengTodoAction({...t,id},m.status!=='done')}</li>`}).join('')}</ul></section>`;
+ h+=open.length?`<section class="sec" style="margin-top:14px"><h2 class="vh">待辦，新的在上面</h2><div class="rows stg">${open.map(todoRow).join('')}</div></section>`:LV.life?emptyBox('沒有未完成的待辦','想到要做的事寫在上面，做完點一下打勾。'):'';
+ if(done.length)h+=`<section class="sec"><div class="rows"><div class="rowi"><button class="rowb" data-act="open" data-id="ltdone" aria-expanded="${od}"><span class="tx"><b>做完的 ${done.length} 項</b></span><span class="rt"><span class="chev" aria-hidden="true">${od?'⌃':'⌄'}</span></span></button></div>${od?done.map(t=>`<div class="rowi" data-card="${esc(t.id)}"><div class="rowb"><button class="tx" data-act="sheet" data-id="ltodo:${esc(t.id)}" style="min-height:44px"><b style="font-weight:500"><s>${esc(t.name)}</s></b></button><span class="rt">${pengTodoAction(t,true)}</span></div></div>`).join(''):''}</div></section>`;
  if(gone.length)h+=`<section class="sec"><div class="rows"><div class="rowi"><button class="rowb" data-act="open" data-id="ltgone" aria-expanded="${og}"><span class="tx"><b>最近刪掉的 ${gone.length} 項</b><small>72 小時內可以救回</small></span><span class="rt"><span class="chev" aria-hidden="true">${og?'⌃':'⌄'}</span></span></button></div>${og?gone.map(t=>`<div class="rowi"><div class="rowb"><span class="tx"><b style="font-weight:500">${esc(t.name)}</b></span><span class="rt">${mb('↺ 救回','ltrestore',t.id)}</span></div></div>`).join(''):''}</div></section>`;
  return h}
 // 備品：排進「要買」的那一項請萌萌比價；狀態從萌萌那段對話讀（送出時句子裡帶備品編號）
@@ -2962,10 +2964,16 @@ ACT.ltadd=async()=>{const t=$('#ltIn');
 };
 const PENG_TODO=new Map(),PENG_RECENT=new Map();
 const pengOnline=()=>!!LV.life&&S.st!=='offline'&&LV.net!=='offline';
+function pengTodoAction(t,undo=false){
+  const state=PENG_TODO.get(t.id),busy=state?.mode==='busy',check=state?.mode==='check',verb=undo?'復原':'完成';
+  const name=t.note?`${t.name}，${t.note}`:`${t.name}`;
+  const label=busy?'處理中':check?'查結果':state?.mode==='failed'?'再試'+verb:verb;
+  return `<button type="button" class="btn sm peng-complete" data-act="${check?'pengTodoRead':undo?'pengTodoUndo':'pengTodoDone'}" data-id="${esc(t.id)}" aria-label="${esc(label+'：'+name)}"${!pengOnline()||busy?' disabled':''}>${!busy&&!check&&!undo?'<span aria-hidden="true">✓</span> ':''}${label}</button>`
+}
 function pengTodoPaint(){
  const a=document.activeElement,action=a?.matches('.peng-complete'),key=action?a.dataset.id:null;
  LV.sig='';paint();
- if(action&&key&&S.tab==='life'&&S.sub.life==='overview'&&!S.sheet){
+ if(action&&key&&S.tab==='life'&&['overview','todo'].includes(S.sub.life)&&!S.sheet){
   const el=[...document.querySelectorAll('#view .peng-complete:not(:disabled)')].find(b=>b.dataset.id===key);
   (el||$('#peng-room-heading'))?.focus({preventScroll:true})
  }
@@ -7190,12 +7198,7 @@ function lifeOverview(){
  const pendingCare=allRoutine.filter(r=>routRatio(r)<0).length;
  const doneIds=has?[...PENG_RECENT.keys()].reverse().filter(id=>LT(id)?.done):[];
  const checkIds=has?[...PENG_TODO].filter(([id,m])=>m.mode==='check'&&!todo.some(t=>t.id===id)&&!doneIds.includes(id)).map(([id])=>id):[];
- const action=(t,undo=false)=>{
-  const state=PENG_TODO.get(t.id),busy=state?.mode==='busy',check=state?.mode==='check',verb=undo?'復原':'完成';
-  const name=t.note?`${t.name}，${t.note}`:`${t.name}`;
-  const label=busy?'處理中':check?'查結果':state?.mode==='failed'?'再試'+verb:verb;
-  return `<button type="button" class="peng-complete" data-act="${check?'pengTodoRead':undo?'pengTodoUndo':'pengTodoDone'}" data-id="${esc(t.id)}" aria-label="${esc(label+'：'+name)}"${!fresh||busy?' disabled':''}>${!busy&&!check&&!undo?'<span aria-hidden="true">✓</span> ':''}${label}</button>`
- };
+ const action=pengTodoAction;
  const rec=(id,check=false)=>{
   const t=LT(id)||PENG_TODO.get(id)?.t||PENG_RECENT.get(id);if(!t)return '';
   return `<li class="peng-action-row"><span class="peng-recent-name"><b>${esc(t.name)}</b>${t.note?`<small>${esc(t.note)}</small>`:''}<small>${check?'尚未確認':'已完成'}</small></span>${action({...t,id},true)}</li>`
