@@ -111,13 +111,8 @@ section{display:none}section.cur{display:block}
  .stack{grid-template-columns:1fr 1fr}.gal{grid-template-columns:repeat(3,1fr)}
  h2{font-size:42px}.hero h2{font-size:36px}
 }
-@media(prefers-color-scheme:dark){
- :root{--bg:#1d1c21;--paper:#fbfaf6}
- body{color:#f3f1ea}
- .sub,.eyebrow,.foot,.conn{color:#f3f1ea}
- .card,.row,.tk,.bubble,details,.next,.pager a,.tabs button,.opts button,.counts span,.gal figure,.sticker,.qa .from{color:#0b0a10}
- .tabs button.on,.opts button.on,.sticker.s2{color:#fff}
-}
+/* 1206 老大：早報固定亮色，不跟手機深色模式（原深色區塊已移除） */
+:root{color-scheme:light}
 </style></head><body><div class="wrap" id="app"></div>
 <div id="lb" role="dialog" aria-label="看大圖"><div class="bar"><button id="lbm" aria-label="縮小">－</button><button id="lbp" aria-label="放大">＋</button><span class="cap" id="lbc"></span><button id="lbx" aria-label="關閉">✕</button></div><div class="vp" id="lbv"><img id="lbi" alt=""></div></div>
 <script>
