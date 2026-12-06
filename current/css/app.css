@@ -2316,3 +2316,12 @@ html[data-skin="1"] :is(.peng-nav,.peng-today,.peng-switch,.peng-page-title),htm
 .peng-care-queue p{margin:8px 0 0}
 .peng-care-matches{margin-top:12px}
 @media(min-width:700px){.peng-care-filters{grid-template-columns:repeat(3,minmax(120px,220px))}.peng-care-filters button{padding-inline:14px}}
+
+.peng-stock-notes,.peng-stock-review{border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}
+.peng-stock-notes h3,.peng-stock-review p{margin:0 0 8px}
+.peng-stock-notes ul,.peng-stock-review ul{margin:0 0 10px;padding:0;list-style:none}
+.peng-stock-notes li,.peng-stock-review li{border-top:1px solid var(--line);padding:8px 0;overflow-wrap:anywhere}
+.peng-stock-notes li{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.peng-stock-notes li small,.peng-stock-review li small{display:block}
+.peng-stock-notes button,.peng-stock-review button,.peng-stock-mark,.peng-stock-review-btn{min-height:44px}
+.peng-stock-review-btn{white-space:normal}

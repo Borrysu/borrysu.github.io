@@ -737,7 +737,7 @@ WRITE.push('chatsend','chatq','pay','payfix','wishadd','wishcmp','wishpick','wis
 document.addEventListener('input',e=>{const t=e.target;if(t.id==='cText'){t.style.height='auto';t.style.height=Math.min(96,t.scrollHeight+2)+'px';const x=$('#cErr');if(x)x.hidden=true}});
 document.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.shiftKey||e.isComposing||e.keyCode===229)return;const t=e.target;
  if(t.id==='wishIn'){e.preventDefault();ACT.wishadd()}
- else if(t.id==='cText'&&!(window.matchMedia&&matchMedia('(pointer:coarse)').matches)){e.preventDefault();if(S.st==='offline'){toast('離線中，這個動作連上線再做');return}ACT.chatsend()}});
+ else if(t.id==='cText'&&!t.hasAttribute('data-explicit-send')&&!(window.matchMedia&&matchMedia('(pointer:coarse)').matches)){e.preventDefault();if(S.st==='offline'){toast('離線中，這個動作連上線再做');return}ACT.chatsend()}});
 /* 浮動頭像可以拖到左右邊緣停靠；不拖也能用，拖曳只是擺位置 */
 {const hd=$('#chead');let st=null,moved=false;const LM=()=>innerWidth>=1000?230:10;
  hd.addEventListener('pointerdown',e=>{st={x:e.clientX,y:e.clientY,r:hd.getBoundingClientRect()};moved=false;try{hd.setPointerCapture(e.pointerId)}catch(_){}});
@@ -2461,11 +2461,18 @@ async function readLife(api=LV.api){
  if(api!==LV.api||seq<LIFE_READ.applied||epoch!==LIFE_READ.epoch)return d;
  LIFE_READ.applied=seq;
  const items=d.items.map(row=>{
-  const g=LIFE_READ.guards.get(String(row.id));if(!g)return row;
+  const id=String(row.id),sg=SUP_GUARDS.get(id);
+  if(sg&&supExact(row,id)){
+   const now=supSnap(row);
+   if(Date.now()>=sg.until||(!supEq(now,sg.prior)&&!supEq(now,sg.expect))){SUP_GUARDS.delete(id)}
+   else return {...row,...sg.expect}
+  }
+  const g=LIFE_READ.guards.get(id);if(!g)return row;
   if(row.status===g.status||Date.now()>=g.until){LIFE_READ.guards.delete(String(row.id));return row}
   return {...row,status:g.status}
  });
  for(const [id,g] of LIFE_READ.guards)if(Date.now()>=g.until)LIFE_READ.guards.delete(id);
+ for(const [id,g] of SUP_GUARDS)if(Date.now()>=g.until)SUP_GUARDS.delete(id);
  LV.life={...d,items};return d
 }
 const reloadLife=()=>readLife().then(()=>{LV.sig='';paint()}).catch(()=>{});
@@ -3005,7 +3012,6 @@ function swDecorate(h){const t=document.createElement('template');t.innerHTML=h;
  return t.innerHTML}
 {const f=zoneLife;zoneLife=function(){const s=S.sub.life;let h=f();
  if(s==='sup')h=h.replace('<button class="more" data-act="copy">複製購物清單</button>',()=>`<button class="more" data-act="cartbuy">請朋朋買</button>`);
- if(s==='sup'){const c=cartNote();if(c)h=h.replace(/(<section class="sec" style="margin-top:14px">[\s\S]*?<\/section>)/,(m)=>m.replace(/<\/section>$/,c+'</section>'))}
  if(LV.life||!E())h=swDecorate(h);
  return h+(['rout','sup','wish'].includes(s)?goneSec(s):'')}}
 // 「⋯」：生活列＝編輯、刪除；想買卡原本的清單加「編輯」
@@ -3037,15 +3043,6 @@ ACT.ldel=id=>{const li=LI(id);if(!li)return;swCloseAll(true);const st=li.x.statu
 ACT.lrestore=id=>{LV.api.lifeSet(id,null,{status:'active'}).then(()=>{goneDel(id);if(LV.lifeGone)LV.lifeGone=LV.lifeGone.filter(g=>g.id!==id);toast('救回來了');return reloadLife()}).catch(e=>toast('沒救回：'+LERR(e)))};
 ACT.ltrestore=ACT.lrestore;
 {const f=ACT.mine;ACT.mine=id=>{swCloseAll(true);return f(id)}}
-// 請朋朋買：要買的備品整份交給朋朋找、比價、下單；付款仍要老大按付款鈕
-const CARTK='zl_cart_ask';
-function cartNote(){let c=null;try{c=JSON.parse(localStorage.getItem(CARTK)||'null')}catch(e){}if(!c||Date.now()-c.at>3*864e5)return '';
- const left=tobuy().filter(u=>c.ids.includes(u.id)).length;if(!left)return '';
- return `<p class="note cartst">${bm('peng','','sm')}<span>${LMD(c.at)} ${LHM(c.at)} 請朋朋買了 ${c.ids.length} 樣，還有 ${left} 樣沒標買好。付款時朋朋會開授權單給你按。</span></p>`}
-ACT.cartbuy=(id,el)=>{const a=tobuy();if(!a.length){toast('沒有要買的備品');return}
- const lines=a.map(u=>`・${u.name}（${u.cat}${u.raw2&&u.raw2.note?'，'+u.raw2.note:''}，備品編號 ${u.id}）`).join('\n');
- try{localStorage.setItem(CARTK,JSON.stringify({at:Date.now(),ids:a.map(u=>u.id)}))}catch(e){}
- LV.sig='';botAsk('peng',`【請朋朋買】老大要買這 ${a.length} 樣備品，請幫忙找、比價後下單：\n${lines}\n付款請開付款授權單，等老大在逐流按付款鈕，不要自己付。買好跟我說是哪幾樣`,'sup:cart')};
 WRITE.push('ledit','lsave','ldel','lrestore','cartbuy');
 // 左滑：手指或滑鼠拖都行（pointer 事件，拾穗 #42）。只開一列；點別處或捲動就收回
 const SWW=144;let SWD=null,swNoClick=0;
@@ -4727,8 +4724,8 @@ WRITE.push('blksave','blkdone','blkhand');
 // 1 備品「要買」：一張朋朋的臉
 {const f=zoneLife;zoneLife=function(){const h=f();if(S.sub.life!=='sup')return h;
  const tp=document.createElement('template');tp.innerHTML=h;const cb=tp.content.querySelector('[data-act="cartbuy"]');if(!cb)return h;
- const sec=cb.closest('section');let asked=false;try{const c=JSON.parse(localStorage.getItem('zl_cart_ask')||'null');asked=!!(c&&Date.now()-c.at<3*864e5)}catch(e){}
- const nb=document.createElement('template');nb.innerHTML=`<button class="cartf" data-act="cartbuy" aria-label="請朋朋買這幾樣" title="請朋朋買">${bm('peng',asked?'thinking':'')}</button>`;cb.replaceWith(nb.content);
+ const sec=cb.closest('section');
+ const nb=document.createElement('template');nb.innerHTML=`<button class="cartf" data-act="cartbuy" aria-label="請朋朋買這幾樣" title="請朋朋買">${bm('peng')}</button>`;cb.replaceWith(nb.content);
  if(sec){sec.querySelectorAll('.aifs').forEach(x=>x.remove());sec.querySelectorAll('.rowi .bm,.cartst .bm').forEach(x=>x.remove());
   sec.querySelectorAll('[data-act="supcmp"]').forEach(b=>{b.textContent=b.textContent.replace(/請(?:萌萌|朋朋)比價/,'比價').trim()})}
  return tp.innerHTML}}
@@ -7126,7 +7123,10 @@ ACT.pengBuyCheck=id=>{
 ACT.pengBuyTalk=(id,el)=>{
  const w=W(id);if(!w||w.st==='bought')return;
  // Open the original item's conversation only. Nothing is sent until the person actually sends it.
- closeThen(()=>openChat('peng','wish:'+id,el,null))
+ closeThen(()=>openChat('peng','wish:'+id,el,()=>{
+  if(!S.chat||S.chat.b!=='peng'||S.chat.ctx!=='wish:'+id)return;
+  S.chat.explicitReview=true;$('#cText')?.setAttribute('data-explicit-send','true')
+ }))
 };
 {const previousLife=zoneLife;zoneLife=function(){
  const h=previousLife();if(S.sub.life!=='wish')return h;
@@ -7299,6 +7299,142 @@ ACT.careView=k=>{
  const body=`<section class="sec peng-care-matches" id="peng-care-list" aria-label="${view.title}例行">${items.length?`<div class="rows stg">${items.map(r=>routRow(r)).join('')}</div>`:`<p class="note">${view.empty}</p>`}</section>`;
  q.insertAdjacentHTML('afterend',swDecorate(body));original?.remove();
  return tp.innerHTML
+}}
+// Stock marks and request drafts are separate actions; neither view nor mark sends a message.
+const SUP_OP=new Map(),SUP_UNDO=new Map(),SUP_GUARDS=new Map();
+const supSnap=row=>({need:row.need===true,last_date:row.last_date||''});
+const supEq=(a,b)=>a.need===b.need&&a.last_date===b.last_date;
+function supExact(row,id){return row?.kind==='sup'&&String(row.id)===id&&typeof row.need==='boolean'}
+function supEntry(id){
+ const row=LV.life?.items?.find(x=>supExact(x,id));if(!row)return null;
+ return {id,name:row.name,cat:CLN(row.cat)||'其他',state:supSnap(row)}
+}
+const supName=u=>u.name+'，'+u.cat;
+function supPaint(id){
+ const el=document.activeElement,active=el?.dataset.id===id&&/^(buy|bought|supRead|supUndo)$/.test(el.dataset.act||'');
+ LV.sig='';paint();
+ if(active&&careHere('sup')&&!S.sheet){
+  const target=[...document.querySelectorAll('#view [data-act][data-id]')].find(x=>x.dataset.id===id&&!x.disabled&&/^(supUndo|supRead|buy|bought)$/.test(x.dataset.act));
+  (target||$('#peng-room-heading'))?.focus({preventScroll:true})
+ }
+}
+function supFinish(m){
+ LIFE_READ.epoch++;
+ SUP_GUARDS.set(m.u.id,{expect:m.to,prior:m.from,until:Date.now()+45e3});
+ if(LV.life?.items)LV.life={...LV.life,items:LV.life.items.map(x=>supExact(x,m.u.id)?{...x,...m.to}:x)};
+ SUP_OP.delete(m.u.id);
+ if(m.undo)SUP_UNDO.delete(m.u.id);
+ else{
+  SUP_UNDO.delete(m.u.id);SUP_UNDO.set(m.u.id,m);
+  if(SUP_UNDO.size>12)SUP_UNDO.delete(SUP_UNDO.keys().next().value)
+ }
+ if(!m.to.need)S.open['c'+m.u.cat]=true;
+ supPaint(m.u.id);toast((m.undo?'已復原：':m.to.need?'列入補貨：':'已記為買好：')+supName(m.u))
+}
+async function supReadBack(m){
+ try{
+  const previous=LIFE_READ.epoch,list=await readLife();
+  if(SUP_OP.get(m.u.id)!==m)return;
+  const row=list.items.find(x=>supExact(x,m.u.id));
+  if(row&&supEq(supSnap(row),m.to)&&LIFE_READ.epoch===previous){supFinish(m);return}
+ }catch(e){}
+ m.mode='check';supPaint(m.u.id);toast('還不能確認這筆，有需要請按「查結果」。沒有重送。')
+}
+async function supMark(id,type){
+ id=String(id||'');
+ if(!id||!careReady())return;
+ const pending=SUP_OP.get(id);
+ if(pending?.mode==='busy')return;
+ if(type==='read'){
+  if(pending?.mode!=='check')return;
+  pending.mode='busy';supPaint(id);await supReadBack(pending);return
+ }
+ if(pending?.mode==='check')return;
+ const u=supEntry(id),receipt=SUP_UNDO.get(id);
+ if(!u)return;
+ const undo=type==='undo',need=type==='need';
+ if(undo&&(!receipt||!supEq(u.state,receipt.to))){
+  SUP_UNDO.delete(id);supPaint(id);toast('這筆已經有新的狀態，沒有覆寫');return
+ }
+ if(!undo&&u.state.need===need)return;
+ const from=u.state,to=undo?receipt.from:{need,last_date:need?from.last_date:today()};
+ const patch={need:to.need};
+ if(to.last_date!==from.last_date)patch.last_date=to.last_date;
+ const m={u,from,to,undo,mode:'busy'};SUP_OP.set(id,m);supPaint(id);
+ try{
+  const s=await LV.api.lifeSet(id,'sup',patch),r=Array.isArray(s)&&s.length===1?s[0]:s;
+  if(r===false||r?.ok===false||r?.success===false){
+   SUP_OP.delete(id);supPaint(id);toast('沒存上：'+supName(u));return
+  }
+ }catch(e){
+  if(['forbidden','auth','state','validation'].includes(e?.kind)){
+   SUP_OP.delete(id);supPaint(id);toast('沒存上：'+supName(u));return
+  }
+ }
+ // Even a write response is not proof the list reflects the change. Read once; never resend on uncertainty.
+ await supReadBack(m)
+}
+ACT.buy=id=>supMark(id,'need');
+ACT.bought=id=>supMark(id,'bought');
+ACT.supRead=id=>supMark(id,'read');
+ACT.supUndo=id=>supMark(id,'undo');
+WRITE.push('supRead','supUndo');
+function supNotes(){
+ if(!SUP_OP.size&&!SUP_UNDO.size)return '';
+ const rows=[];
+ for(const [id,m] of [...SUP_OP].reverse())rows.push(`<li><span><b>${esc(supName(m.u))}</b><small>${m.mode==='busy'?'等清單確認':'未確認寫入，沒有重送'}</small></span>${m.mode==='check'?`<button type="button" class="btn ghost" data-act="supRead" data-id="${esc(id)}" aria-label="${esc('查結果：'+supName(m.u))}"${!careReady()?' disabled':''}>查結果</button>`:''}</li>`);
+ for(const [id,m] of [...SUP_UNDO].reverse()){
+  if(SUP_OP.has(id)||!supEntry(id)||!supEq(supEntry(id).state,m.to))continue;
+  rows.push(`<li><span><b>${esc(supName(m.u))}</b><small>${m.to.need?'列入補貨':'已記為買好'}</small></span><button type="button" class="btn ghost" data-act="supUndo" data-id="${esc(id)}" aria-label="${esc('復原：'+supName(m.u))}"${!careReady()?' disabled':''}>復原</button></li>`)
+ }
+ return rows.length?`<section class="peng-stock-notes" aria-label="備品操作紀錄"><h3>剛才的備品調整</h3><ul>${rows.join('')}</ul></section>`:''
+}
+ACT.cartbuy=()=>{if(!tobuy().length){toast('沒有要補貨的備品');return}ACT.sheet('stock-review')};
+let stockReviewKey='',stockComposeKey='',stockCompose='';
+function stockChat(on=S.chat){return on?.b==='peng'&&on.ctx==='sup:cart'}
+{const f=chatShell;chatShell=function(on){
+ const h=f.apply(this,arguments);return stockChat(on)||on.explicitReview?h.replace(/(<textarea id="cText")([^>]*>)(<\/textarea>)/,(_,start,attrs,end)=>start+' data-explicit-send="true"'+attrs+(stockChat(on)?esc(stockCompose):'')+end):h
+}}
+document.addEventListener('input',e=>{if(e.target.id==='cText'&&stockChat())stockCompose=e.target.value});
+{const f=ACT.chatsend;ACT.chatsend=function(){
+ const consume=stockChat()&&$('#cText')?.value.trim()&&careReady();
+ const out=f.apply(this,arguments);
+ if(consume&&stockChat()&&!$('#cText')?.value.trim())stockCompose='';
+ return out
+}}
+const stockReview=()=>tobuy().map(u=>({id:u.id,name:u.name,cat:u.cat,note:u.raw2?.note||''}));
+{const f=sheetHTML;sheetHTML=function(){
+ if(S.sheet!=='stock-review')return f.apply(this,arguments);
+ const list=stockReview();stockReviewKey=JSON.stringify(list);
+ return shHead('這次要補貨的備品')+`<div class="peng-stock-review"><p>這是面板上的補貨清單。開對話不會傳送，不會下單。</p>${list.length?`<ul>${list.map(u=>`<li><b>${esc(u.name)}</b><small>${esc(u.cat+(u.note?'・'+u.note:''))}</small></li>`).join('')}</ul>
+ <button type="button" class="btn pri" data-act="stockDraft">開朋朋對話，先放入草稿</button>`:'<p>目前沒有要補貨的備品。</p>'}</div>`
+}}
+ACT.stockDraft=(_,el)=>{
+ const list=stockReview();if(!careReady()||!list.length)return;
+ if(JSON.stringify(list)!==stockReviewKey){render('keep');toast('補貨清單已更新，請再看一次');return}
+ const lines=list.map(u=>`・${u.name}（${u.cat}${u.note?'，'+u.note:''}，備品編號 ${u.id}）`).join('\n');
+ if(stockComposeKey!==stockReviewKey||!stockCompose.trim())stockCompose=`請先幫我找這些備品並比價。這次只要店家和價格選項，不要進行後續動作。\n${lines}`;
+ stockComposeKey=stockReviewKey;
+ closeThen(()=>openChat('peng','sup:cart',el,()=>{
+  const t=$('#cText');if(!t)return;
+  if(!t.value.trim())t.value=stockCompose;
+  t.dispatchEvent(new Event('input',{bubbles:true}));t.focus();t.setSelectionRange(t.value.length,t.value.length)
+ }))
+};
+{const before=zoneLife;zoneLife=function(){
+ const h=before();if(S.sub.life!=='sup'||E()||!LV.life)return h;
+ const t=document.createElement('template');t.innerHTML=h;
+ const q=t.content.querySelector('#peng-room-heading');if(q){
+  const a=t.content.querySelector('#pengCareForm,.addtop')||q;a.insertAdjacentHTML('afterend',supNotes())
+ }
+ t.content.querySelectorAll('[data-act="cartbuy"]').forEach(b=>{b.className='btn ghost peng-stock-review-btn';b.removeAttribute('aria-label');b.removeAttribute('title');b.textContent='查看本次補貨清單'});
+ t.content.querySelectorAll('[data-act="buy"],[data-act="bought"]').forEach(b=>{
+  const id=b.dataset.id,u=supEntry(id);if(!u)return;
+  const m=SUP_OP.get(id);b.disabled=!careReady()||!!m;
+  const label=m?.mode==='busy'?'等清單確認':m?.mode==='check'?'未確認':b.dataset.act==='buy'?'快用完':'買好了';
+  b.textContent=label;b.setAttribute('aria-label',label+'：'+supName(u));b.classList.add('peng-stock-mark')
+ });
+ return t.innerHTML
 }}
 {const _oc=openChat;openChat=function(b,ctx,el,auto){return _oc(b==='mon'?'peng':b,ctx,el,auto)}}
 {const _sa=say;say=function(b,text,ctx){return _sa(b==='mon'?'peng':b,text,ctx)}}
