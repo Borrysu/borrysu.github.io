@@ -7186,7 +7186,8 @@ ACT.pengSub=id=>pengRoomFocus(id);
 ACT.lifeCapture=()=>pengRoomFocus('todo','#ltIn');
 function lifeOverview(){
  const has=!!LV.life&&!E(),fresh=has&&S.st!=='offline'&&LV.net!=='offline';
- const todo=has?ltodos().filter(t=>!t.done):[],routine=has?over():[],stock=has?tobuy():[];
+ const todo=has?ltodos().filter(t=>!t.done):[],allRoutine=has?routs():[],routine=allRoutine.filter(routDue),stock=has?tobuy():[];
+ const pendingCare=allRoutine.filter(r=>routRatio(r)<0).length;
  const doneIds=has?[...PENG_RECENT.keys()].reverse().filter(id=>LT(id)?.done):[];
  const checkIds=has?[...PENG_TODO].filter(([id,m])=>m.mode==='check'&&!todo.some(t=>t.id===id)&&!doneIds.includes(id)).map(([id])=>id):[];
  const action=(t,undo=false)=>{
@@ -7204,7 +7205,8 @@ function lifeOverview(){
   <div class="peng-work-head"><div><h3>${title}</h3><p>${hint}</p></div>${has?`<span class="peng-number" aria-label="${list.length} 項">${list.length}</span>`:''}</div>
     ${list.length?`<ul class="peng-queue">${list.slice(0,4).map(x=>`<li${key==='todo'?' class="peng-action-row"':''}><button type="button" data-act="sheet" data-id="${esc(open+x.id)}"><span><b>${esc(x.name)}</b>${key==='todo'&&x.note?`<small class="peng-task-note">${esc(x.note)}</small>`:''}</span>${key!=='todo'?`<span class="peng-row-verb">${verb}</span>`:''}</button>${key==='todo'?action(x):''}</li>`).join('')}</ul>`:`<p class="peng-empty">${has?empty:'尚未讀到清單'}</p>`}
   ${key==='todo'?recent:''}
-  <button type="button" class="peng-text" data-act="pengSub" data-id="${key}">看全部${key==='todo'?'待辦':key==='rout'?'例行':'備品'}</button>
+  ${key==='rout'?`<div class="mrow"><button type="button" class="peng-text" data-act="pengCareQueue" data-id="due">看全部到期${has?`（${list.length}）`:''}</button></div>
+  ${pendingCare?`<div class="peng-recent"><p class="note">另有 ${pendingCare} 項缺日期或週期，不列入到期。</p><button type="button" class="peng-text" data-act="pengCareQueue" data-id="missing">看待補資料（${pendingCare}）</button></div>`:''}`:`<button type="button" class="peng-text" data-act="pengSub" data-id="${key}">看全部${key==='todo'?'待辦':'備品'}</button>`}
  </section>`;
  return `<div class="peng-today" aria-label="今天的生活安排">
    <div class="peng-today-head"><p>先做眼前的事；想買和到貨到購物看。</p><button type="button" class="peng-primary" data-act="lifeCapture"${fresh?'':' disabled'}><span aria-hidden="true">＋</span> 新增待辦</button></div>
@@ -7394,6 +7396,11 @@ const CARE_VIEWS={
  missing:{title:'待補資料',hint:'點例行名稱補上確定的日期或週期。未確認的例行不算到期。',empty:'目前沒有缺日期或週期的例行。',match:r=>routRatio(r)<0}
 };
 let careView='all';
+ACT.pengCareQueue=key=>{
+ if(S.tab!=='life'||S.sub.life!=='overview'||!['due','missing'].includes(key))return;
+ careView=key;
+ pengRoomFocus('rout',`[data-act="careView"][data-id="${key}"]`)
+};
 ACT.careView=k=>{
  if(S.tab!=='life'||S.sub.life!=='rout'||!Object.hasOwn(CARE_VIEWS,k))return;
  careView=k;render('keep');
