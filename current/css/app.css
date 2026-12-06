@@ -2277,3 +2277,12 @@ html[data-skin="1"] :is(.peng-nav,.peng-today,.peng-switch,.peng-page-title),htm
 .peng-goals{margin:12px 0}
 .peng-goals summary{min-height:44px;box-sizing:border-box;padding:12px 4px;cursor:pointer;color:var(--ink);font-size:14px;font-weight:750}
 .peng-goals .zht h2{margin:0;font-size:inherit}
+
+/* 朋朋房間的就地完成：打開卡與改狀態是兩顆，不共用熱區。 */
+.peng-action-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
+.peng-queue .peng-complete{width:auto;min-width:68px;justify-content:center;gap:4px;padding:6px 9px;border:1px solid var(--line2);border-radius:9px;font-size:14px;font-weight:740}
+.peng-queue .peng-complete:disabled{cursor:default;opacity:.6}
+.peng-task-note,.peng-recent-name small{display:block;color:var(--ink2);font-size:13px;line-height:1.4;overflow-wrap:anywhere;font-weight:500}
+.peng-recent{margin-block:10px;border-top:1px solid var(--line)}
+.peng-recent h4{margin:9px 0 6px;font-size:14px;color:var(--ink2)}
+.peng-recent-name{padding:6px 0;overflow-wrap:anywhere}
