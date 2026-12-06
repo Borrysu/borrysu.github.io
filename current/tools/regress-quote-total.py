@@ -10,11 +10,18 @@ code=(root/'js/app.js').read_text()
 marker='window.__zl=Object.assign(window.__zl||{},{LV,ACT,GL,DB,CAL,MZ,S,paint:d=>paint(d)});'
 assert code.count(marker)==1
 code=code.replace(marker,marker+'''
-window.__totalTest=async()=>{
- const api=__zl.LV.api, life=api.lifeSet.bind(api),msgs=api.msgs.bind(api),st=window.__totalTrace={writes:[]};
+window.__totalTest=async(variant='')=>{
+ const api=__zl.LV.api;
+ const st=window.__totalTrace??={writes:[],life:api.lifeSet.bind(api),msgs:api.msgs.bind(api)};
+ const {life,msgs}=st;
  const now=Date.now(),ctx='wish:lw15',ref='aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa';
  const header='【比價單：'+ref+'】\\n';
- const paragraphs=[
+ const paragraphs=variant==='conflict'?[
+ '方案：電商配送\\n價格：NT$ 800（含運）\\n運費：宅配加收 NT$ 150',
+ '方案：會員卡限用\\n價格：NT$ 800（含運）\\n配送費：免運\\n付款方式：限會員專用信用卡',
+ '方案：重複說法\\n價格：NT$ 800（含運）\\n運費：免運\\n配送費：宅配加收 NT$ 150',
+ '方案：一般配送\\n價格：NT$ 920（含運）\\n運費：免運'
+ ].join('\\n\\n'):[
  '方案：尺寸未定\\n價格：NT$ 699–1,299\\n運費：待確認',
  '方案：會員優惠\\n價格：NT$ 800（含運，折價券後）\\n運費：免運',
  '方案：官網配送\\n價格：NT$ 1,010（含運）\\n運費：免運',
@@ -68,6 +75,23 @@ with sync_playwright() as p:
    result=page.evaluate("rows=>rows.map(([v,s])=>__zlWC.quoteAmount(v,s).amount)",cells)
    assert result==[row[2] for row in cells],result
    assert not errs,errs
-   print(f'PASS {width}: ranges/discounts stay conditional, cheapest exact total only, blocked misleading save, writes exact card',flush=True)
+   expect(sheet).to_be_hidden()
+   page.evaluate("__totalTest('conflict')")
+   page.locator('#view .card[data-card=lw15]').get_by_role('button',name='商品詳情').click()
+   expect(sheet.get_by_label('報價核對')).to_contain_text('3 項總價待核對')
+   expect(sheet.locator('.wc-sum')).to_contain_text('NT$ 920')
+   expect(sheet.locator('.wc-card.cheap')).to_have_count(0)
+   for name,proof in [('電商配送','宅配加收'),('會員卡限用','限會員專用信用卡'),('重複說法','免運／宅配加收')]:
+    sheet.get_by_role('button',name=__import__('re').compile(name+' 總價待核對')).click()
+    expect(sheet.locator('.wc-det')).to_contain_text(proof)
+    expect(sheet.locator('[data-act=wcsave]')).to_have_count(0)
+   page.evaluate("()=>__zl.ACT.wcsave('lw15|0|5002')")
+   expect(page.locator('#toast')).to_contain_text('含運總價還沒核對')
+   assert page.evaluate('__totalTrace.writes.length')==1
+   matrix=[['宅配加收 NT$150','信用卡',None],['配送費須再支付 NT$220','信用卡',None],['超取免運，宅配 NT$160','信用卡',None],['免運','限會員專用信用卡',None],['免運','限信用卡付款',None],['總價已含宅配費 NT$150','信用卡',800],['配送費 NT$150 已含在總價','信用卡',800],['總價已含宅配費 NT$950','信用卡',None],['免運','信用卡、可分期3期',800]]
+   values=page.evaluate("rows=>rows.map(([f,p])=>__zlWC.quoteAmount('NT$ 800（含運）',f,p).amount)",matrix)
+   assert values==[row[2] for row in matrix],values
+   assert not errs,errs
+   print(f'PASS {width}: ranges, conditional pay and delivery conflicts stay readable but cannot rank or write',flush=True)
  b.close()
 srv.shutdown()

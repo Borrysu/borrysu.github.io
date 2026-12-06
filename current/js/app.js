@@ -3828,8 +3828,8 @@ WRITE.push('ltask');
    - 點開（整張卡）：大圖、價格、通路、付款方式、連結，來自卡片本身與萌萌最近一次回覆（她回「價格：…／通路：…／付款方式：…／連結：…／圖片：…」每行一項）。
      有新資訊可以按「存到這張卡」，寫進 price、shop、url、note（付款方式與圖片網址存在備註的「付款方式：」「圖片：」行），不加資料庫欄位。
    - 「萌萌先找」：想買卡還沒價格、沒比過價時卡上多這顆，按了才送給萌萌（不自動送）。 */
-const WFK=/^(價格|通路|付款方式|付費方式|連結|網址|圖片)\s*[：:]\s*(.+)$/;
-function wfParse(txt){const o={};String(txt||'').split(/\n+/).forEach(l=>{const m=l.trim().replace(/^[\-•*\d.、)）]+\s*/,'').match(WFK);if(!m)return;const k={價格:'price',通路:'shop',付款方式:'pay',付費方式:'pay',連結:'url',網址:'url',圖片:'img'}[m[1]],v=m[2].trim();if(!o[k])o[k]=v});
+const WFK=/^(價格|通路|運費|配送費|付款方式|付費方式|連結|網址|圖片)\s*[：:]\s*(.+)$/;
+function wfParse(txt){const o={};String(txt||'').split(/\n+/).forEach(l=>{const m=l.trim().replace(/^[\-•*\d.、)）]+\s*/,'').match(WFK);if(!m)return;const k={價格:'price',通路:'shop',運費:'ship',配送費:'ship',付款方式:'pay',付費方式:'pay',連結:'url',網址:'url',圖片:'img'}[m[1]],v=m[2].trim();if(!o[k])o[k]=v;else if(/^(price|ship|pay)$/.test(k)&&o[k]!==v)o[k]+='／'+v});
  if(o.url){const u=(o.url.match(/https:\/\/[^\s)）」]+/)||[])[0];if(u)o.url=u;else delete o.url}
  if(o.img){const u=(o.img.match(/https:\/\/[^\s)）」]+/)||[])[0];if(u)o.img=u;else delete o.img}
  return o}
@@ -5045,22 +5045,29 @@ ACT.codall=async id=>{const c=coFind(id);if(!c)return;const st=coStepsOf(c).map(
    - 萌萌回覆格式：一個方案一段，「方案：／價格：／規格：／運費：／付款方式：／連結：／圖片：／查核：」（可加「標記：規格最好」）。舊格式（單一價格、通路）顯示成一張卡；還沒回、但卡上有存價格的也顯示一張「這張卡存的」。
    - 「存到這張卡」：存點開的那張，沒點就存最划算那張。
    - 這段取代 v96 的 wd2 版面，所以 bot_voice.js 的 .wd2-p 價格拆行在 wdet 不再有對象（那段選擇器旁有註記）。比較卡價格自己拆大字與小字，不靠 bot_voice。 */
-const WCK={方案:'name',價格:'price',規格:'spec',運費:'ship',付款方式:'pay',付費方式:'pay',連結:'url',網址:'url',圖片:'img',查核:'chk',通路:'shop',標記:'mark'};
-const WCRE=/^(方案|價格|規格|運費|付款方式|付費方式|連結|網址|圖片|查核|通路|標記)\s*[：:]\s*(.*)$/;
-// Never turn the first number mentioned into a payable price.
-function wcQuoteAmount(price,ship){
- const raw=String(price??'').normalize('NFKC').trim(),shipping=String(ship??'').normalize('NFKC').trim();
+const WCK={方案:'name',價格:'price',規格:'spec',運費:'ship',配送費:'ship',付款方式:'pay',付費方式:'pay',連結:'url',網址:'url',圖片:'img',查核:'chk',通路:'shop',標記:'mark'};
+const WCRE=/^(方案|價格|規格|運費|配送費|付款方式|付費方式|連結|網址|圖片|查核|通路|標記)\s*[：:]\s*(.*)$/;
+// A price label cannot override an unclear or conflicting delivery field.
+function wcQuoteAmount(price,ship,pay,name,details=[]){
+ const norm=s=>String(s??'').normalize('NFKC').trim();
+ const raw=norm(price),shipping=norm(ship),context=[pay,name,...details].map(norm).join(' ');
  if(!raw)return {amount:null,why:'沒報金額'};
  const m=raw.match(/^(?:NT\$|TWD|新臺幣|新台幣|臺幣|台幣)\s*((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?)\s*(?:元)?\s*(?:\(([^()]*)\))?$/i);
  if(!m)return {amount:null,why:'不是單一台幣總價'};
  const n=Number(m[1].replace(/,/g,'')),terms=(m[2]||'').trim();
  if(!Number.isFinite(n)||n<=0||!Number.isSafeInteger(Math.round(n*100)))return {amount:null,why:'金額要再核對'};
- if(/自取|到店|門市/.test(terms+shipping))return {amount:null,why:'自取條件不同'};
- if(/優惠|折價|折扣|用券|會員|點數|首購|限時|資格|滿|加價購|分期|每期|海外/.test(terms+shipping))return {amount:null,why:'有折扣或其他使用條件'};
- if(/另計|另加|另付|未含|不含|到付|待補|未定|確認|地區|依地址/.test(terms+shipping))return {amount:null,why:'運費尚未確認'};
+ if(/自取|到店|門市取|超取|超商取貨(?!付款)/.test([terms,shipping,name].join(' ')))return {amount:null,why:'配送方式不同或尚未核對'};
+ const conditional=/優惠|折價|折扣|用券|會員|入會|點數|首購|限時|資格|滿額|達標|加價購|限定|專用|限用|只收|只接受|限刷|僅限|僅收|需用|必須|海外/;
+ if(conditional.test(terms+' '+shipping+' '+context)||/分期|每期/.test(terms)||/(?:限|只限|只接受)[^，,。；;]{0,16}(?:信用卡|支付|現金|轉帳|分期)/.test(String(pay??'')))return {amount:null,why:'有折扣或付款資格限制'};
  const included=/^(?:含運(?:總價)?|含配送運費|含宅配運費|免運|已含運)$/.test(terms);
- const free=/^(?:免運費?|免配送費|免費配送|宅配免運|配送免運|NT\$\s*0(?:\.00)?|0\s*元?)$/i.test(shipping);
- if(!(included||free)||terms&&!included)return {amount:null,why:'未確認含運總價'};
+ const free=/^(?:免運費?|免配送費|免費配送|免宅配費|宅配免費|宅配免運費?|配送免運費?|NT\$\s*0(?:\.00)?|0\s*元?)$/i.test(shipping);
+ const includedShipping=/^(?:已含運|運費已含|已計入總價|已含配送費|配送費已含|已含宅配費|宅配費已含)$/.test(shipping);
+ // A positive fee is only accepted when this field explicitly says that amount is already in the total.
+ const fee=shipping.match(/^(?:總價已含|總價已包含|已含)(?:宅配費|配送費|運費)\s*(?:NT\$|TWD|新臺幣|新台幣|臺幣|台幣)\s*((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?)\s*(?:元)?$/i)
+  ||shipping.match(/^(?:宅配費|配送費|運費)\s*(?:NT\$|TWD|新臺幣|新台幣|臺幣|台幣)\s*((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?)\s*(?:元)?\s*(?:已含在總價|已計入總價|已包含在總價)$/i);
+ const f=fee?Number(fee[1].replace(/,/g,'')):null,feeIncluded=f!==null&&Number.isFinite(f)&&f>=0&&f<=n;
+ if(shipping&&!(free||includedShipping||feeIncluded))return {amount:null,why:'配送欄不能確認已含在總價'};
+ if((terms&&!included)||!(included||free||includedShipping||feeIncluded))return {amount:null,why:'未確認含運總價'};
  return {amount:n,why:''}
 }
 const wcUrl=s=>(String(s||'').match(/https:\/\/[^\s)）」<>"']+/)||[])[0]||'';
@@ -5070,16 +5077,16 @@ function wcSegs(body){const out=[];out.gen=[];
  let cur=null;
  lines.forEach(l=>{const c=l.replace(/^[\-•*\d.、)）]+\s*/,''),m=c.match(WCRE);
   if(m&&m[1]==='方案'){cur={name:m[2].trim()||('方案 '+(out.length+1)),raw:[l]};out.push(cur);return}
-  if(!cur){out.gen.push(l);return}cur.raw.push(l);if(m){const k=WCK[m[1]];if(!cur[k])cur[k]=m[2].trim()}else(cur.more=cur.more||[]).push(l)})});
+  if(!cur){out.gen.push(l);return}cur.raw.push(l);if(m){const k=WCK[m[1]];const v=m[2].trim();if(!cur[k])cur[k]=v;else if(/^(price|ship|pay)$/.test(k)&&cur[k]!==v)cur[k]+='／'+v}else(cur.more=cur.more||[]).push(l)})});
  return out}
 function wcPlans(w){const rp=wfReply(w);let ps=[],gen=[];
  if(rp&&rp.msg){ps=wcSegs(rp.text);gen=ps.gen.filter(l=>!/^（示範回覆）$/.test(l));
-  if(!ps.length){const i=wfParse(rp.text);if(i.price||i.shop)ps=[{name:i.shop||'找到的',price:i.price,pay:i.pay,url:i.url,img:i.img,shop:i.shop,old:1,more:String(rp.text).replace(/^［[^］]*］\s*/,'').split(/\n+/).map(l=>l.trim()).filter(l=>l&&!WCRE.test(l.replace(/^[\-•*\d.、)）]+\s*/,'')))}];gen=[]}}
+  if(!ps.length){const i=wfParse(rp.text);if(i.price||i.shop)ps=[{name:i.shop||'找到的',price:i.price,ship:i.ship,pay:i.pay,url:i.url,img:i.img,shop:i.shop,old:1,more:String(rp.text).replace(/^［[^］]*］\s*/,'').split(/\n+/).map(l=>l.trim()).filter(l=>l&&!WCRE.test(l.replace(/^[\-•*\d.、)）]+\s*/,'')))}];gen=[]}}
  if(!ps.length&&!w.noPrice&&w.price){const n0=wfNote((w.raw2||{}).note);ps=[{name:w.shop&&!/還沒補/.test(w.shop)?w.shop:'這張卡存的',price:nt(w.price),pay:n0.pay,url:w.url,img:n0.img,saved:1}]}
  ps=ps.slice(0,4);ps.forEach(p=>{
   if(!p.saved)p.replyId=rp?.msg?.id;
   p.url=wcUrl(p.url);p.img=okImg(wcUrl(p.img))?wcUrl(p.img):'';
-  const amt=p.saved?{amount:w.price,why:''}:wcQuoteAmount(p.price,p.ship);
+  const amt=p.saved?{amount:w.price,why:''}:wcQuoteAmount(p.price,p.ship,p.pay,p.name,p.more);
   p.n=amt.amount;p.priceWhy=amt.why;
  });
  const nums=ps.filter(p=>!p.saved&&p.n!==null);
