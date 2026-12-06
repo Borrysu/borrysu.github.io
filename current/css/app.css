@@ -2217,27 +2217,102 @@ body.fselmode .ckbox .ck.want:not(.done):not(.fpick) .ckbx{border-radius:7px!imp
 #sheet .card-primary .ydrep button{flex:1 1 120px}
 #sheet .card-contract .pc-2s .btn,#sheet .card-contract .btn{white-space:normal;overflow-wrap:anywhere}
 .money-scope{margin:12px 4px 0}
-/* 生活概覽與六個現有入口 */
-.life-nav.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-.life-nav.seg button{min-height:44px;max-width:none;min-width:0;white-space:normal;padding-inline:6px}
-.life-queue .life-queue-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:12px}
-.life-queue-head h2,.life-summary h3{margin:0}
-.life-summary-list{display:grid;gap:8px}
-.life-summary.card{min-width:0;display:flex;align-items:center;justify-content:space-between;gap:10px}
-.life-summary div{min-width:0}
-.life-summary p{margin:4px 0 0;overflow-wrap:anywhere}
-.life-summary .btn,.life-queue-head .btn{min-height:44px;flex-shrink:0}
-.life-separate{margin-top:12px}
-@media(min-width:760px){.life-nav.seg{grid-template-columns:repeat(6,minmax(0,1fr))}}
+/* 朋朋房間：在自己的畫布上，用生活綠標主動作，不拿顏色代替文字。 */
+.peng-nav,.peng-today,.peng-switch,.peng-page-title{--peng-line:var(--line2);--peng-action:#17624d;--peng-action-ink:#fff}
+html[data-skin="1"] :is(.peng-nav,.peng-today,.peng-switch,.peng-page-title),html[data-skin="6"] :is(.peng-nav,.peng-today,.peng-switch,.peng-page-title){--peng-action:#a8e7c8;--peng-action-ink:#092f22}
+@media(prefers-color-scheme:dark){:is(.peng-nav,.peng-today,.peng-switch,.peng-page-title){--peng-action:#a8e7c8;--peng-action-ink:#092f22}}
+.peng-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:14px 0 0}
+.peng-nav-btn,.peng-switch button,.peng-primary,.peng-text,.peng-queue button{font:inherit;color:var(--ink);cursor:pointer;min-height:44px;min-width:44px}
+.peng-nav-btn{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4px;padding:9px 3px 8px;border:1px solid var(--line);border-radius:13px;background:var(--solid);min-width:0}
+.peng-nav-btn span{min-width:0;max-width:100%}
+.peng-nav-btn b{font-size:14px;font-weight:720;line-height:1.35;white-space:normal;display:block}
+.peng-nav-btn small{display:none;color:var(--ink2)}
+.peng-icon{display:grid;place-items:center;line-height:0}
+.peng-nav-btn[aria-pressed=true]{border-color:var(--peng-action);box-shadow:inset 0 -2px var(--peng-action);background:color-mix(in srgb,var(--peng-action) 12%,var(--solid));}
+.peng-nav-btn[aria-pressed=true] .peng-icon{color:var(--peng-action)}
+.peng-switch{display:flex;gap:5px;flex-wrap:wrap;margin-top:10px}
+.peng-switch button{border:1px solid var(--line);border-radius:10px;background:var(--solid);padding:8px 12px}
+.peng-switch button[aria-pressed=true]{font-weight:760;border-color:var(--peng-action);box-shadow:inset 0 -2px var(--peng-action)}
+.peng-page-title{color:var(--ink);font-size:clamp(1.35rem,2vw,1.8rem);letter-spacing:-.02em;margin:20px 0 4px}
+.peng-page-title:focus-visible,.peng-nav-btn:focus-visible,.peng-switch button:focus-visible,.peng-primary:focus-visible,.peng-text:focus-visible,.peng-queue button:focus-visible{outline:2px solid var(--peng-action);outline-offset:2px}
+.peng-today-head{display:flex;justify-content:space-between;align-items:center;gap:9px;margin:4px 0 12px}
+.peng-today-head p,.peng-read-note{color:var(--ink2);margin:0;font-size:14px;line-height:1.5}
+.peng-primary{flex:none;padding:7px 12px;border:1px solid transparent;border-radius:11px;background:var(--peng-action);color:var(--peng-action-ink);font-weight:760}
+.peng-primary:disabled{opacity:.55;cursor:default}
+.peng-work,.peng-side{display:grid;gap:10px;min-width:0}
+.peng-work-card{min-width:0;padding:14px 13px 5px;border:1px solid var(--line);border-radius:16px;background:var(--solid)}
+.peng-work-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.peng-work-head h3{font-size:1.08rem;margin:0;color:var(--ink)}
+.peng-work-head p,.peng-empty{font-size:14px;line-height:1.45;color:var(--ink2);margin:4px 0 10px}
+.peng-number{font-size:1.42rem;line-height:1.2;font-weight:760;font-variant-numeric:tabular-nums;color:var(--ink)}
+.peng-queue{list-style:none;margin:0;padding:0}
+.peng-queue li{border-top:1px solid var(--line)}
+.peng-queue button{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:start;background:none;border:0;padding:8px 1px}
+.peng-queue button span:first-child{font-weight:670;overflow-wrap:anywhere;min-width:0}
+.peng-row-verb{color:var(--ink2);font-size:13px;flex:none}
+.peng-text{padding:0 3px;background:none;border:0;font-weight:750}
+.peng-read-note{margin:8px 0 12px}
+@media(min-width:880px){
+ .peng-nav{gap:10px}.peng-nav-btn{flex-direction:row;justify-content:flex-start;gap:10px;text-align:start;padding:12px;min-height:64px}.peng-nav-btn small{display:block;font-size:12px;margin-top:1px}
+ .peng-work{grid-template-columns:minmax(0,1.46fr) minmax(0,1fr);align-items:start;gap:14px}.peng-side{gap:14px}.peng-work-card{padding:17px 17px 7px}
+}
 @media(max-width:759px){
  html[data-skin] .zh.life-overview-hero{padding:12px 16px;min-height:0}
  .life-overview-hero .zht h1{font-size:28px;line-height:1.1}
- .life-overview-hero.cvh .zown{max-width:calc(100% - 62px);margin-top:3px}
+ .life-overview-hero .zown{max-width:calc(100% - 62px);margin-top:3px}
  html[data-skin] .zh.life-overview-hero .bigf{width:66px;height:66px;right:5px;top:2px;bottom:auto}
  .life-overview-hero .mzv{margin-top:2px}
  .life-overview-hero .cvttl{font-size:18px;line-height:1.3;margin-top:4px}
  .life-overview-hero .cvline{margin-top:4px}
  .life-overview-hero .cvnx{flex:0 1 auto}
  .life-overview-hero .mzdots{margin-top:0}
- .life-queue{margin-top:14px}
 }
+
+.peng-room-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 0 3px;margin-top:7px;color:var(--ink)}
+.peng-room-head h1{font-size:clamp(1.68rem,3vw,2.5rem);margin:0;line-height:1.14;letter-spacing:-.035em}
+.peng-room-head p{font-size:14px;color:var(--ink2);line-height:1.5;margin:4px 0 0}
+.peng-room-chat{display:flex;align-items:center;gap:6px;min-height:44px;min-width:44px;flex:none;padding:3px 9px;font:inherit;font-weight:720;color:var(--ink);background:var(--solid);border:1px solid var(--line);border-radius:11px}
+.peng-room-chat .bm{width:24px;height:24px}
+.peng-room-chat:focus-visible,.peng-goals summary:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.peng-goals{margin:12px 0}
+.peng-goals summary{min-height:44px;box-sizing:border-box;padding:12px 4px;cursor:pointer;color:var(--ink);font-size:14px;font-weight:750}
+.peng-goals .zht h2{margin:0;font-size:inherit}
+
+/* 朋朋房間的就地完成：打開卡與改狀態是兩顆，不共用熱區。 */
+.peng-action-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
+.peng-queue .peng-complete{width:auto;min-width:68px;justify-content:center;gap:4px;padding:6px 9px;border:1px solid var(--line2);border-radius:9px;font-size:14px;font-weight:740}
+.peng-queue .peng-complete:disabled{cursor:default;opacity:.6}
+.peng-task-note,.peng-recent-name small{display:block;color:var(--ink2);font-size:13px;line-height:1.4;overflow-wrap:anywhere;font-weight:500}
+.peng-recent{margin-block:10px;border-top:1px solid var(--line)}
+.peng-recent h4{margin:9px 0 6px;font-size:14px;color:var(--ink2)}
+.peng-recent-name{padding:6px 0;overflow-wrap:anywhere}
+
+/* 朋朋購物：清單記號與有證據的訂單不併成一個狀態。 */
+.peng-shop-panel,.peng-bought{background:var(--solid);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:13px 15px;margin:10px 0}
+.peng-shop-panel h3{font-size:1.05rem;margin:4px 0}.peng-shop-panel p,.peng-bought p{font-size:14px;line-height:1.5;color:var(--ink2);margin:6px 0}
+.peng-shop-panel .wadd{margin:7px 0}.peng-shop-panel input{min-width:0}.peng-shop-panel .btn,.peng-bought summary{min-height:44px}
+.peng-bought summary{box-sizing:border-box;cursor:pointer;display:list-item;padding:11px 1px;font-weight:740}
+.peng-source{display:inline-block;padding:4px 7px;border:1px solid var(--line2);color:var(--ink2);border-radius:7px;font-size:13px;font-weight:700}
+.peng-wish-actions{border-top:1px solid var(--line);margin-top:10px;padding-top:8px;gap:6px}
+.peng-wish-actions .btn{min-height:44px;white-space:normal}
+
+/* Peng room: compact household records, not an external send. */
+.peng-care-form{display:grid;gap:12px;margin:12px 0 22px;padding:18px;border:1px solid var(--line);border-radius:16px;background:var(--paper)}
+.peng-care-form h3,.peng-care-form p,.peng-care-form .f{margin:0}
+.peng-care-fields{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.peng-care-form input{width:100%;max-width:100%;box-sizing:border-box;min-height:44px}
+.peng-care-form button,.peng-care-add,.peng-care-row button,.peng-sup-detail{min-height:44px}
+.peng-care-row .tx,.peng-sup-detail{text-align:left;min-width:0;overflow-wrap:anywhere}
+.peng-care-row .bar{display:block;margin-top:6px}
+.peng-care-form :focus-visible,.peng-sup-detail:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+@media(min-width:700px){.peng-care-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.peng-care-queue{margin:16px 0 12px}
+.peng-care-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.peng-care-filters button{display:flex;justify-content:space-between;align-items:center;gap:4px;min-height:48px;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--paper);color:var(--ink);font-size:14px}
+.peng-care-filters button b{font-variant-numeric:tabular-nums}
+.peng-care-filters button[aria-pressed="true"]{font-weight:700;border-color:currentColor;box-shadow:inset 0 -3px currentColor}
+.peng-care-filters button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.peng-care-queue p{margin:8px 0 0}
+.peng-care-matches{margin-top:12px}
+@media(min-width:700px){.peng-care-filters{grid-template-columns:repeat(3,minmax(120px,220px))}.peng-care-filters button{padding-inline:14px}}
