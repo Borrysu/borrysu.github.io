@@ -26,6 +26,8 @@ def scenario(rows='usual'):
   row('claude',999,-4),
   row('codex-s',0,0)
  ]
+ if rows in ('gemini','antigravity'):data[3]['product']={'gemini':'Gemini Apps','antigravity':'Antigravity'}[rows]
+ if rows=='zero':data[0]=row('claude-b',0,0)
  if rows=='missing':data=[row('claude-b',None,None),row('codex',None,None)]
  if rows=='h5only':data[0]=row('claude-b',None,30,None,3)
  if rows=='partial':data[0]=row('claude-b',11,93,24,-1);data[2]=row('codex-p',4,None)
@@ -55,13 +57,14 @@ def run(browser,w,mode,skin,variant='usual',base=False):
    elif variant in ('partial','h5only'):
     expect(beats.locator('.aqin')).to_have_text('額度部分待更新')
     expect(beats.locator('.aqin')).to_have_attribute('data-lv','unknown')
+   elif variant=='zero': expect(beats.locator('.aqin')).to_contain_text('剩 100%')
    else: expect(beats.locator('.aqin')).to_contain_text('剩 10%')
   beats.click()
   detail=p.get_by_role('region',name='AI 額度')
   expect(detail).to_be_visible()
   if not base and variant=='usual':
    expect(detail.locator('[data-account=codex]')).to_contain_text('待更新')
-   expect(detail.locator('[data-account=agy-b] .quota-period').first).to_contain_text('剩 100%')
+   expect(detail.locator('[data-account=agy-b]')).to_contain_text('來源待核對')
    expect(detail).to_contain_text('重置')
    expect(detail).not_to_contain_text('Sam')
    expect(detail.locator('[data-account=claude]')).to_contain_text('沒有資料')
@@ -73,6 +76,12 @@ def run(browser,w,mode,skin,variant='usual',base=False):
    assert short.evaluate('e=>Array.from(e.children).every(c=>c.getBoundingClientRect().right<=e.closest(".quota-card").getBoundingClientRect().right)')
    assert card.evaluate('e=>e.clientWidth>=e.scrollWidth-1')
    if skin==4 and mode=='light':p.screenshot(path=str(ROOT.parent/f'額度卡-{w}.png'))
+  if variant in ('usual','antigravity','gemini','success','stale-pick'):
+   google=detail.locator('[data-account=agy-b]')
+   expect(google).to_contain_text('來源待核對')
+   expect(google.locator('.quota-amount')).to_have_count(0)
+  if variant=='zero':
+   expect(detail.locator('[data-account=claude-b] .quota-amount').first).to_have_text('剩 100%')
   if variant=='h5only':
    expect(detail.locator('[data-account=claude-b]')).to_contain_text('剩 70%')
    expect(detail.locator('[data-account=claude-b] .quota-period').last).to_contain_text('沒有資料')
@@ -87,36 +96,22 @@ def run(browser,w,mode,skin,variant='usual',base=False):
    expect(chip.locator('[data-aq=codex]')).to_contain_text('0%')
    print('BASE 過期的 Codex 已重置卻被推薦成 0%',flush=True)
    return
-  if variant in ('missing','partial','h5only','failure'):
-   expect(chip.locator('[data-aq]')).to_have_count(0)
-  else:
-   pick=chip.locator('[data-aq=agy-b]')
-   expect(pick).to_be_visible(); expect(pick).to_contain_text('剩 100%')
-   assert pick.bounding_box()['height']>=44
-   expect(chip.locator('[data-aq]')).to_have_count(1)
-   pick.click();expect(pick).to_have_attribute('aria-pressed','true')
-   if variant=='success':
-    chip.locator('button.pri').click()
-    expect(p.locator('#toastMsg')).to_contain_text('交給霸霸了')
-    assert p.evaluate("quotaOut.some(v=>v.k==='say'&&String(v.args[1]).includes('老大指定這件用 Gemini 個人'))")
-   elif variant=='independent':
-    key=sel.get_attribute('data-id')
-    p.locator('#cClose').click()
-    expect(chip).to_have_count(0)
-    p.locator(f'#view [data-act=babaask]:visible:not([data-id="{key}"])').first.click()
-    expect(chip.locator('[data-aq=agy-b]')).to_have_attribute('aria-pressed','false')
-    chip.locator('button.pri').click()
-    expect(p.locator('#toastMsg')).to_contain_text('交給霸霸了')
-    assert p.evaluate("!quotaOut.some(v=>v.k==='say'&&String(v.args[1]).includes('老大指定這件用'))")
-   else:
-    # Cross reset with already-rendered button; do not send via the stale selection.
-    p.locator('#cText').fill('還沒送出的模擬交代')
-    p.clock.set_fixed_time(now+timedelta(minutes=4))
-    chip.locator('button.pri').click()
-    expect(p.locator('#toastMsg')).to_contain_text('這次沒送出')
-    expect(p.locator('#cText')).to_have_value('還沒送出的模擬交代')
-    assert p.evaluate("quotaOut.every(v=>v.k==='say'&&String(v.args[1]).includes('［前情｜'))")
-    expect(chip.locator('[data-aq]')).to_have_count(0)
+  expect(chip.locator('[data-aq]')).to_have_count(0)
+  if variant in ('usual','success','stale-pick','gemini','antigravity'):
+   expect(chip).to_contain_text('目前沒有可確認的替代帳號')
+  if variant=='stale-pick':
+   p.locator('#cText').fill('還沒送出的模擬交代')
+   chip.evaluate("w=>w.dataset.aqPick='agy-b'")
+   assert not p.evaluate("__aqValidate(document.getElementById('cBaba'),'agy-b')")
+   chip.locator('button.pri').click()
+   expect(p.locator('#toastMsg')).to_contain_text('這次沒送出')
+   expect(p.locator('#cText')).to_have_value('還沒送出的模擬交代')
+   assert p.evaluate("quotaOut.every(v=>v.k==='say'&&String(v.args[1]).includes('［前情｜'))")
+  if variant=='success':
+   chip.locator('button.pri').click()
+   expect(p.locator('#toastMsg')).to_contain_text('交給霸霸了')
+   assert p.evaluate("quotaOut.some(v=>v.k==='say'&&!String(v.args[1]).includes('［前情｜'))")
+   assert p.evaluate("!quotaOut.some(v=>v.k==='say'&&String(v.args[1]).includes('老大指定這件用'))")
   assert not errs and not outs,(errs,outs)
   assert p.evaluate("quotaReadCount") == 1
   print('PASS',w,mode,skin,variant,flush=True)
@@ -128,5 +123,5 @@ with sync_playwright() as pw:
    run(b,w,theme,4)
  for skin in (1,6):
   for theme in ('light','dark'):run(b,390,theme,skin)
- for variant in ('missing','partial','h5only','failure','success','independent'):run(b,390,'light',4,variant)
+ for variant in ('missing','partial','h5only','failure','zero','success','stale-pick','gemini','antigravity'):run(b,390,'light',4,variant)
 srv.shutdown()

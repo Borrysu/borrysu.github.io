@@ -1071,7 +1071,7 @@ window.__bvKick = function (st, fn) {
     window.__zlPendGo = b.onclick = async function () {
       var Z = window.__zl, L = Z && Z.LV; if (!L || !L.api || !L.api.say || !pend) return;
       var t = document.getElementById('cText'), said = t ? t.value.trim() : '';
-      var AQN = { 'claude': 'Claude 好咖（claude）', 'claude-b': 'Claude 個人（claude B）', 'codex': 'Codex 好咖', 'codex-p': 'Codex 個人（codex B）', 'agy-b': 'Gemini 個人（agy B）' };
+      var AQN = Object.create(null); // 未核到讀數與執行入口一致前，不把額度代號寫進派工。
       var chosen=w.dataset.aqPick||'';
       if(chosen&&(!AQN[chosen]||!window.__aqValidate||!window.__aqValidate(w,chosen))){
         delete w.dataset.aqPick;
@@ -1214,8 +1214,9 @@ window.__bvKick = function (st, fn) {
   var rows = [], updated = -Infinity, attempt = -Infinity, pending = null, state = 'init';
   var TTL = 600000, AGE = 90 * 60000, RETRY = 60000;
   var MAIN = 'claude-b';
-  var SHORT = { 'claude': 'Claude（帳號待核）', 'claude-b': 'Claude 個人', 'codex': 'Codex（工作區待核）', 'codex-p': 'Codex（帳號待核）', 'agy-b': 'Gemini 個人' };
-  var VERIFIED_ALT = new Set(['agy-b']);
+  var SHORT = { 'claude': 'Claude（帳號待核）', 'claude-b': 'Claude 個人', 'codex': 'Codex（工作區待核）', 'codex-p': 'Codex（帳號待核）', 'agy-b': 'Google AI' };
+  // agy-b 只是讀數代號，未核到實際產品、額度池與派工路由一致。
+  var VERIFIED_ALT = new Set();
   var region = new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   function known(k) { return Object.prototype.hasOwnProperty.call(SHORT,k); }
   function value(v) {
@@ -1318,6 +1319,7 @@ window.__bvKick = function (st, fn) {
     var markup='<section class="aqsheet quota-cards" aria-label="AI 額度"><h3>AI 額度</h3>'+
       (msg?'<p class="quota-fallback" role="status">'+msg+'</p>':'')+
       (state==='init'?'':list.map(function(r){
+      if(r.key==='agy-b')return '<article class="quota-card" data-account="agy-b"><h4>Google AI</h4><p class="quota-fallback">來源待核對，暫不顯示讀數或推薦派工。</p></article>';
       return '<article class="quota-card" data-account="'+r.key+'"><h4>'+SHORT[r.key]+(r.key===MAIN?' <small>主帳號</small>':'')+'</h4>'+
         '<div class="quota-periods">'+quotaWindow('5 小時',r.h,unavailable)+quotaWindow('本週',r.w,unavailable)+'</div>'+
         '</article>';
