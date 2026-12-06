@@ -2856,8 +2856,9 @@ function ltGone(){const m=new Map();(LV.lifeGone||[]).filter(g=>g.kind==='todo'|
  goneLocal().forEach(g=>{if(!m.has(g.id))m.set(g.id,g)});const live=new Set(((LV.life&&LV.life.items)||[]).map(x=>x.id));return [...m.values()].filter(g=>!live.has(g.id))}
 function todoRow(t){return `<div class="rowi" data-card="${esc(t.id)}"><div class="rowb" style="align-items:flex-start"><button class="tx" data-act="sheet" data-id="ltodo:${esc(t.id)}" style="min-height:44px"><b>${esc(t.name)}</b><small>${t.note?esc(clip(t.note,40))+'・':''}${t.by&&t.by!=='Borry'?esc(nickOf(t.by))+' 加的・':''}${t.at?LMD(Date.parse(t.at))+' 加入':''}</small></button><span class="rt">${mb('✓ 做完','ltdone',t.id)}</span></div></div>`}
 const nickOf=n=>({'AI協作':'大器','Borry':'你'}[n]||n);
+const LTDRAFT={text:'',rev:0,saving:false,ime:null};
 function todoHTML(){const a=ltodos(),open=a.filter(t=>!t.done),done=a.filter(t=>t.done),gone=E()?[]:ltGone(),od=!!S.open.ltdone,og=!!S.open.ltgone;
- let h=`<div class="wadd"><label class="vh" for="ltIn">新增待辦</label><input id="ltIn" type="text" placeholder="要做的事，例：預約牙醫" enterkeyhint="done" autocomplete="off" maxlength="200"><button class="btn pri" data-act="ltadd">加進去</button></div>${S.err==='lt'?'<p class="err" role="alert">▲ 還沒寫字。寫要做的事就好。</p>':''}`;
+ let h=`<div class="wadd"><label class="vh" for="ltIn">新增待辦</label><input id="ltIn" data-card-draft type="text" value="${esc(LTDRAFT.text)}" placeholder="要做的事，例：預約牙醫" enterkeyhint="done" autocomplete="off" maxlength="200"><button class="btn pri" data-act="ltadd"${LTDRAFT.saving?' disabled':''}>${LTDRAFT.saving?'新增中…':'加進去'}</button></div><span class="vh" role="status">${LTDRAFT.saving?'正在新增待辦':''}</span>${S.err==='lt'?'<p class="err" role="alert">▲ 還沒寫字。寫要做的事就好。</p>':''}`;
  h+=open.length?`<section class="sec" style="margin-top:14px"><h2 class="vh">待辦，新的在上面</h2><div class="rows stg">${open.map(todoRow).join('')}</div></section>`:emptyBox('沒有待辦','想到要做的事寫在上面，做完點一下打勾。');
  if(done.length)h+=`<section class="sec"><div class="rows"><div class="rowi"><button class="rowb" data-act="open" data-id="ltdone" aria-expanded="${od}"><span class="tx"><b>做完的 ${done.length} 項</b></span><span class="rt"><span class="chev" aria-hidden="true">${od?'⌃':'⌄'}</span></span></button></div>${od?done.map(t=>`<div class="rowi" data-card="${esc(t.id)}"><div class="rowb"><button class="tx" data-act="sheet" data-id="ltodo:${esc(t.id)}" style="min-height:44px"><b style="font-weight:500"><s>${esc(t.name)}</s></b></button><span class="rt">${mb('改回沒做','ltundo',t.id)}</span></div></div>`).join(''):''}</div></section>`;
  if(gone.length)h+=`<section class="sec"><div class="rows"><div class="rowi"><button class="rowb" data-act="open" data-id="ltgone" aria-expanded="${og}"><span class="tx"><b>最近刪掉的 ${gone.length} 項</b><small>72 小時內可以救回</small></span><span class="rt"><span class="chev" aria-hidden="true">${og?'⌃':'⌄'}</span></span></button></div>${og?gone.map(t=>`<div class="rowi"><div class="rowb"><span class="tx"><b style="font-weight:500">${esc(t.name)}</b></span><span class="rt">${mb('↺ 救回','ltrestore',t.id)}</span></div></div>`).join(''):''}</div></section>`;
@@ -2881,8 +2882,21 @@ function loadMon(){if(!LV.api||!LV.api.msgs)return Promise.resolve();const pull=
 const LTK='zl_todo_legacy';function ltLegacy(){try{return Date.now()-(+localStorage.getItem(LTK)||0)<864e5}catch(e){return false}}
 async function ltNew(name){if(!ltLegacy()){try{return await LV.api.lifeSet(null,'todo',{name})}catch(e){if(!/kind and name required|check constraint/i.test(String(e&&e.message||'')))throw e;try{localStorage.setItem(LTK,String(Date.now()))}catch(x){}}}
  return LV.api.lifeSet(null,'rout',{name,cat:'_todo'})}
-ACT.ltadd=()=>{const t=$('#ltIn'),v=t?t.value.trim():'';if(!v){S.err='lt';render('keep');const x=$('#ltIn');if(x)x.focus();return}S.err='';
- ltNew(v.slice(0,200)).then(()=>{const x=$('#ltIn');if(x)x.value='';toast('加進待辦了：'+clip(v,24));return reloadLife()}).catch(e=>toast('沒存上：'+LERR(e)))};
+ACT.ltadd=async()=>{const t=$('#ltIn');
+ if(!t||LTDRAFT.saving||LTDRAFT.ime===t)return;
+ const raw=t.value,v=raw.trim().slice(0,200);
+ if(!v){S.err='lt';render('keep');$('#ltIn')?.focus();return}
+ const rev=LTDRAFT.rev;LTDRAFT.text=raw;LTDRAFT.saving=true;S.err='';render('keep');
+ try{
+  const r=await ltNew(v),row=Array.isArray(r)&&r.length===1?r[0]:r;
+  if(row===false||row?.ok===false||row?.success===false){LTDRAFT.saving=false;render('keep');toast('沒存上，原稿留著');return}
+  if(!row?.id){LTDRAFT.saving=false;render('keep');toast('還不能確認已存，先核對清單再決定是否重試');reloadLife();return}
+ }catch(e){LTDRAFT.saving=false;render('keep');toast('沒存上：'+LERR(e));return}
+ // A reply only clears what it submitted, not a later edit (even if the text now matches).
+ const x=$('#ltIn');if(LTDRAFT.rev===rev&&(!x||x.value===raw)){LTDRAFT.text='';if(x)x.value=''}
+ toast('加進待辦了：'+clip(v,24));
+ try{await reloadLife()}finally{LTDRAFT.saving=false;render('keep')}
+};
 const PENG_TODO=new Map(),PENG_RECENT=new Map();
 const pengOnline=()=>!!LV.life&&S.st!=='offline'&&LV.net!=='offline';
 function pengTodoPaint(){
@@ -2949,7 +2963,11 @@ ACT.supcmp=(id,el)=>{const u=DB.sup.find(x=>x.id===id);if(!u)return;if(supCmp(u)
  if(ZN('lifeGone')&&api.lifeGone&&!LV.goneNo)jobs.push(api.lifeGone().then(d=>{LV.lifeGone=Array.isArray(d)?d:[]}).catch(e=>{if(NOFN(e))LV.goneNo=1}));
  if(ZN('mon')&&LV.life&&((LV.life.items||[]).some(x=>x.kind==='sup'&&x.need)||Object.keys(LV.supRun).length))jobs.push(loadMon());
  await Promise.all(jobs)}}
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&e.target.id==='ltIn'){e.preventDefault();ACT.ltadd()}});
+document.addEventListener('input',e=>{if(e.target?.id==='ltIn'){LTDRAFT.text=e.target.value;LTDRAFT.rev++}});
+document.addEventListener('compositionstart',e=>{if(e.target?.id==='ltIn')LTDRAFT.ime=e.target});
+document.addEventListener('compositionend',e=>{if(e.target?.id==='ltIn'){LTDRAFT.ime=null;LTDRAFT.text=e.target.value;LTDRAFT.rev++}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target?.id==='ltIn'&&!e.isComposing&&e.keyCode!==229&&LTDRAFT.ime!==e.target){e.preventDefault();ACT.ltadd()}});
+
 WRITE.push('ltadd','ltdone','ltundo','ltdel','ltrestore','ltsave','supcmp');
 
 /* ---------- 錢房間＝金金的理財房間 ---------- */
