@@ -43,7 +43,6 @@ section{background:#fffdf8;border:1px solid #e2dccb;border-radius:18px;padding:1
 <div class="chat" id="chat"><div class="car" id="car"></div><div class="cnt" id="cnt"></div></div>
 <p class="note">晚報問候卡「老大晚安」下面那行還是今天的字，今晚 20:00 前改成寫明天。</p></section>
 
-<section><h2>底部選單五顆按下去的卡</h2><p>先做這幾件、看剩下的、要你決定、今天行程、交辦總數。</p><div id="menus" style="display:grid;gap:10px"></div></section>
 </main>
 <script>// Flex Message 粗略模擬（只支援本案用到的屬性，照 LINE 文件預設值），供概念圖截圖，不是 LINE 實機。
 (function(){
@@ -129,6 +128,4 @@ function show(night){
   tD.setAttribute('aria-pressed',!night);tN.setAttribute('aria-pressed',night);car.scrollLeft=0;
 }
 tD.onclick=()=>show(false);tN.onclick=()=>show(true);show(false);
-const M=document.getElementById('menus');
-D.menu.forEach(([k,list])=>{const h=document.createElement('p');h.innerHTML='<b>'+k+'</b>';M.appendChild(h);const ch=document.createElement('div');ch.className='chat';ch.appendChild(strip(list));M.appendChild(ch);});
 </script></body></html>
