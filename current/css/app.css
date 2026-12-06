@@ -2286,3 +2286,12 @@ html[data-skin="1"] :is(.peng-nav,.peng-today,.peng-switch,.peng-page-title),htm
 .peng-recent{margin-block:10px;border-top:1px solid var(--line)}
 .peng-recent h4{margin:9px 0 6px;font-size:14px;color:var(--ink2)}
 .peng-recent-name{padding:6px 0;overflow-wrap:anywhere}
+
+/* 朋朋購物：清單記號與有證據的訂單不併成一個狀態。 */
+.peng-shop-panel,.peng-bought{background:var(--solid);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:13px 15px;margin:10px 0}
+.peng-shop-panel h3{font-size:1.05rem;margin:4px 0}.peng-shop-panel p,.peng-bought p{font-size:14px;line-height:1.5;color:var(--ink2);margin:6px 0}
+.peng-shop-panel .wadd{margin:7px 0}.peng-shop-panel input{min-width:0}.peng-shop-panel .btn,.peng-bought summary{min-height:44px}
+.peng-bought summary{box-sizing:border-box;cursor:pointer;display:list-item;padding:11px 1px;font-weight:740}
+.peng-source{display:inline-block;padding:4px 7px;border:1px solid var(--line2);color:var(--ink2);border-radius:7px;font-size:13px;font-weight:700}
+.peng-wish-actions{border-top:1px solid var(--line);margin-top:10px;padding-top:8px;gap:6px}
+.peng-wish-actions .btn{min-height:44px;white-space:normal}
