@@ -7266,6 +7266,40 @@ ACT.careRead=async k=>{
  return tp.innerHTML
 }}
 WRITE.push('careRead');
+// Filters are views of the same routine records, never updates to data or categories.
+const CARE_VIEWS={
+ all:{title:'全部',hint:'按原本分類顯示。'},
+ due:{title:'到期',hint:'只列能從上次日期和週期確認已到期的例行。',empty:'目前沒有確認到期的例行。',match:routDue},
+ missing:{title:'待補資料',hint:'點例行名稱補上確定的日期或週期。未確認的例行不算到期。',empty:'目前沒有缺日期或週期的例行。',match:r=>routRatio(r)<0}
+};
+let careView='all';
+ACT.careView=k=>{
+ if(S.tab!=='life'||S.sub.life!=='rout'||!Object.hasOwn(CARE_VIEWS,k))return;
+ careView=k;render('keep');
+ requestAnimationFrame(()=>$(`[data-act="careView"][data-id="${k}"]`)?.focus({preventScroll:true}))
+};
+{const before=zoneLife;zoneLife=function(){
+ const h=before();if(S.sub.life!=='rout'||E()||!LV.life)return h;
+ const rows=routs(),key=careView;if(!rows.length&&key==='all')return h;
+ const opts=Object.entries(CARE_VIEWS),view=CARE_VIEWS[key];
+ const tp=document.createElement('template');tp.innerHTML=h;
+ const heading=tp.content.querySelector('#peng-room-heading');if(!heading)return h;
+ const original=tp.content.querySelector('section.sec:has(.rows.stg)'),items=view.match?rows.filter(view.match):rows;
+ const status=LV.net==='offline'||S.st==='offline'?'・上次讀到的資料':'';
+ const tabHtml=`<section class="peng-care-queue" aria-label="例行清單篩選"><div class="peng-care-filters" role="group" aria-label="按例行狀態篩選">
+ ${opts.map(([id,o])=>`<button type="button" data-act="careView" data-id="${id}" aria-controls="peng-care-list" aria-pressed="${key===id}"><span>${o.title}</span><b>${o.match?rows.filter(o.match).length:rows.length}</b></button>`).join('')}
+ </div><p class="note" role="status">${view.title} ${items.length} 項${status}。 ${view.hint}</p></section>`;
+ const place=original||tp.content.querySelector('#pengCareForm,.addtop')?.nextElementSibling;
+ if(place)place.insertAdjacentHTML('beforebegin',tabHtml);
+ else{
+  const q=document.createElement('template');q.innerHTML=tabHtml;heading.after(q.content)
+ }
+ if(key==='all'){if(original)original.id='peng-care-list';return tp.innerHTML}
+ const q=tp.content.querySelector('.peng-care-queue');
+ const body=`<section class="sec peng-care-matches" id="peng-care-list" aria-label="${view.title}例行">${items.length?`<div class="rows stg">${items.map(r=>routRow(r)).join('')}</div>`:`<p class="note">${view.empty}</p>`}</section>`;
+ q.insertAdjacentHTML('afterend',swDecorate(body));original?.remove();
+ return tp.innerHTML
+}}
 {const _oc=openChat;openChat=function(b,ctx,el,auto){return _oc(b==='mon'?'peng':b,ctx,el,auto)}}
 {const _sa=say;say=function(b,text,ctx){return _sa(b==='mon'?'peng':b,text,ctx)}}
 })();
