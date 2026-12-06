@@ -2295,3 +2295,14 @@ html[data-skin="1"] :is(.peng-nav,.peng-today,.peng-switch,.peng-page-title),htm
 .peng-source{display:inline-block;padding:4px 7px;border:1px solid var(--line2);color:var(--ink2);border-radius:7px;font-size:13px;font-weight:700}
 .peng-wish-actions{border-top:1px solid var(--line);margin-top:10px;padding-top:8px;gap:6px}
 .peng-wish-actions .btn{min-height:44px;white-space:normal}
+
+/* Peng room: compact household records, not an external send. */
+.peng-care-form{display:grid;gap:12px;margin:12px 0 22px;padding:18px;border:1px solid var(--line);border-radius:16px;background:var(--paper)}
+.peng-care-form h3,.peng-care-form p,.peng-care-form .f{margin:0}
+.peng-care-fields{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.peng-care-form input{width:100%;max-width:100%;box-sizing:border-box;min-height:44px}
+.peng-care-form button,.peng-care-add,.peng-care-row button,.peng-sup-detail{min-height:44px}
+.peng-care-row .tx,.peng-sup-detail{text-align:left;min-width:0;overflow-wrap:anywhere}
+.peng-care-row .bar{display:block;margin-top:6px}
+.peng-care-form :focus-visible,.peng-sup-detail:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+@media(min-width:700px){.peng-care-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
