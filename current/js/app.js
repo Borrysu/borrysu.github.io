@@ -7247,7 +7247,7 @@ function lifeOverview(){
     ${list.length?`<ul class="peng-queue">${list.slice(0,4).map(x=>`<li${key==='todo'?' class="peng-action-row"':''}><button type="button" data-act="sheet" data-id="${esc(open+x.id)}"><span><b>${esc(x.name)}</b>${key==='todo'&&x.note?`<small class="peng-task-note">${esc(x.note)}</small>`:key==='sup'?`<small class="peng-task-note">${esc(x.cat)}</small>`:''}</span>${key!=='todo'?`<span class="peng-row-verb">${verb}</span>`:''}</button>${key==='todo'?action(x):''}</li>`).join('')}</ul>`:`<p class="peng-empty">${has?empty:'尚未讀到清單'}</p>`}
   ${key==='todo'?recent:''}
   ${key==='rout'?`<div class="mrow"><button type="button" class="peng-text" data-act="pengCareQueue" data-id="due">看全部到期${has?`（${list.length}）`:''}</button></div>
-  ${pendingCare?`<div class="peng-recent"><p class="note">另有 ${pendingCare} 項缺日期或週期，不列入到期。</p><button type="button" class="peng-text" data-act="pengCareQueue" data-id="missing">看待補資料（${pendingCare}）</button></div>`:''}`:key==='sup'?`<button type="button" class="peng-text" data-act="pengStockQueue" data-id="need">看要補貨${has?`（${list.length}）`:''}</button>`:`<button type="button" class="peng-text" data-act="pengSub" data-id="todo">看全部待辦</button>`}
+  ${pendingCare?`<div class="peng-recent"><p class="note">另有 ${pendingCare} 項缺日期或週期，不列入到期。</p><button type="button" class="peng-text" data-act="pengCareQueue" data-id="missing">看待補資料（${pendingCare}）</button></div>`:''}`:key==='sup'?`<button type="button" class="peng-text" data-act="pengStockQueue" data-id="need"${has?'':' disabled'}>${has?`看要補貨（${list.length}）`:'備品清單尚未讀到'}</button>`:`<button type="button" class="peng-text" data-act="pengSub" data-id="todo">看全部待辦</button>`}
  </section>`;
  return `<div class="peng-today" aria-label="今天的生活安排">
    <div class="peng-today-head"><p>先做眼前的事；想買和到貨到購物看。</p><button type="button" class="peng-primary" data-act="lifeCapture"${fresh?'':' disabled'}><span aria-hidden="true">＋</span> 新增待辦</button></div>
@@ -7806,7 +7806,7 @@ const PENG_STOCK_LABELS={all:'全部',need:'要補貨',ready:'家裡還有'};
 let pengStockScope='all';
 const stockScopeButton=id=>'#pengStockScope [data-id="'+id+'"]';
 ACT.pengStockQueue=id=>{
- if(S.tab!=='life'||S.sub.life!=='overview'||!Object.hasOwn(PENG_STOCK_LABELS,id))return;
+ if(S.tab!=='life'||S.sub.life!=='overview'||!LV.life||E()||!Object.hasOwn(PENG_STOCK_LABELS,id))return;
  pengStockScope=id;pengRoomFocus('sup',stockScopeButton(id));
  $(stockScopeButton(id))?.focus({preventScroll:true})
 };
