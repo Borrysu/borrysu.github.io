@@ -5328,7 +5328,7 @@ details.kk-more[open]>summary .kk-dots{background:var(--ink2);color:var(--surfac
   /* kk-v37.2 新規則三（手冊 原則 15、硬規則 7）：按完卡留在原位 10 秒，卡頭「已回」，一行「已回：〔鈕〕・復原」，下一行「之後在：…・去看 ›」 */
   function where(it) {
     if (/^(pend|oldno|tnote)$/.test(it.kind)) { var p = (C('pend') || []).filter(function (x) { return String(x.id) === String(it.rid); })[0] || (C('txs') || []).filter(function (x) { return String(x.id) === String(it.rid); })[0] || {};
-      var dt = String(p.occurred_at || '').slice(5, 10).replace('-', '/'), nm = String(p.merchant || p.note || '這筆').slice(0, 14); return { t: '帳本 › ' + (dt ? dt + ' ' : '') + nm, go: 'tx' }; }
+      var dt = String(p.occurred_at || '').slice(5, 10).replace('-', '/'), nm = String(p.merchant || p.note || '這筆').slice(0, 14); return { t: '原交易 › ' + (dt ? dt + ' ' : '') + nm, go: 'tx' }; }
     if (it.kind === 'diff' || it.kind === 'unb') return { t: '塔塔對話（回覆會出現在這裡）', go: 'tata' };
     return { t: '帳本 › 我確認過的事', go: 'facts' };
   }
@@ -5340,8 +5340,7 @@ details.kk-more[open]>summary .kk-dots{background:var(--ink2);color:var(--surfac
   function goWhere(an) {
     if (an.w.go === 'facts') { if (window.KKFX) KKFX.open(); return; }
     if (an.w.go === 'tata') { var tb = document.getElementById('tataBtn'); if (tb) tb.click(); return; }
-    C('goLedger'); var n = 0, iv = setInterval(function () { var r = document.querySelector('#main .row[data-id="x' + an.it.rid + '"]');
-      if (r || ++n > 15) { clearInterval(iv); if (!r) { C('toast', ['這筆在帳本裡找不到，可能已作廢；開「顯示作廢」可以看到']); return; } scrollIn(r); r.classList.add('kk372-hit'); setTimeout(function () { r.classList.remove('kk372-hit'); }, 2400); } }, 120);
+    openDetail(an.it, true);
   }
   function ansHtml(k) { var an = ANS[k], it = an.it;
     return '<div class="kkcf-i kkcf-ans" data-cfk="' + esc(k) + '" role="status" aria-live="polite"><div class="kkcf-hd"><span class="kkst kkst-ok">已回</span><span class="kkcf-who">塔塔</span></div><div class="kkcf-t"><span>' + (it.chip || '') + esc(it.title) + '</span></div>' +
@@ -5410,11 +5409,16 @@ details.kk-more[open]>summary .kk-dots{background:var(--ink2);color:var(--surfac
     w.push('塔塔寫入的帳，要你按「對」才算進正式數字。');
     return w;
   }
-  function dtBody(it, c, err) {
+  function dtBody(it, c, err, replied) {
     var h = '';
+    if (err && replied) return '<p class="kkdt-w" role="status">暫時讀不到這筆交易，請關閉後再試。</p>';
     if (err) return '<p class="kkdt-w">讀不到詳情：' + esc(err) + '。列表上的資訊和三顆鈕都沒受影響。</p>';
     if (!c) return '<p class="kkdt-w">讀取中…</p>';
-    if (!c.found) return '<p class="kkdt-w">找不到這筆（可能已作廢）。重新整理看看。</p>';
+    if (!c.found) return replied ? '<p class="kkdt-w" role="status">目前查不到這筆交易的詳情，不代表交易已作廢。</p>' : '<p class="kkdt-w">找不到這筆（可能已作廢）。重新整理看看。</p>';
+    if (replied) {
+      var state = c.voided_at ? '<p class="kkdt-w">已作廢</p>' : '';
+      return state + '<h4>原交易</h4><dl><dt>店家</dt><dd>' + esc(c.merchant || '（沒寫）') + '</dd><dt>日期</dt><dd>' + esc(md(c.occurred_at) || '（沒寫）') + '</dd><dt>金額</dt><dd>' + esc(c.amount == null ? '（沒寫）' : amtTxt(c.type, Number(c.amount))) + '</dd><dt>帳戶</dt><dd>' + esc(c.account_name || '（沒寫）') + '</dd></dl>' + (c.note ? '<h4>備註原文</h4><p class="kkdt-note">' + esc(c.note) + '</p>' : '');
+    }
     h += '<p class="kkdt-lead">' + esc(dtHuman(c, it)) + '</p>';
     h += '<h4>快速備註</h4><input type="text" class="kkdt-qn" data-dtqn="1" maxlength="80" enterkeyhint="done" autocomplete="off" placeholder="買什麼或做什麼，一句話就好" value="' + esc(dtQnVal(it, c)) + '" data-orig="' + esc(dtQnVal(it, c)) + '"><p class="kkdt-w kkdt-qnst" data-dtqnst="1"></p>';
     h += '<h4>為什麼要你確認</h4><ul>' + dtWhy(c).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>';
@@ -5484,22 +5488,29 @@ details.kk-more[open]>summary .kk-dots{background:var(--ink2);color:var(--surfac
     } catch (e) { if (st) st.textContent = (e && e.message) || '沒存到，再試一次'; }
     finally { dtQnBusy = false; }
   }
-  function closeDetail() { var o = document.querySelector('.kkdt'); if (o) o.remove(); document.removeEventListener('keydown', dtKey, true); }
-  function dtKey(e) { if (e.key === 'Escape') closeDetail(); }
-  async function openDetail(it) {
-    closeDetail(); var id = it.rid, ov = document.createElement('div');
+  var dtReturn = null;
+  function closeDetail() { var o = document.querySelector('.kkdt'), back = dtReturn; dtReturn = null; if (o) o.remove(); document.removeEventListener('keydown', dtKey, true); if (o && back && back.isConnected) back.focus({ preventScroll: true }); }
+  function dtKey(e) {
+    if (e.key === 'Escape') closeDetail();
+    else if (e.key === 'Tab' && dtReturn) {
+      var close = document.querySelector('.kkdt-x'); if (close) { e.preventDefault(); close.focus(); }
+    }
+  }
+  async function openDetail(it, replied) {
+    closeDetail(); dtReturn = replied ? document.activeElement : null; var id = it.rid, ov = document.createElement('div');
     ov.className = 'kkdt'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', '這筆的詳情');
     ov.innerHTML = '<div class="kkdt-p"><div class="kkdt-h"><b>' + (it.chip || '') + esc(it.title) + '</b><button type="button" class="kkdt-x" data-dtx="1">關閉</button></div><div class="kkdt-c"></div></div>';
-    var cont = ov.querySelector('.kkdt-c'), draw = function (c, err) { cont.innerHTML = dtBody(it, c, err); };
+    var cont = ov.querySelector('.kkdt-c'), draw = function (c, err) { cont.innerHTML = dtBody(it, c, err, replied); };
     var qnT = null; ov.addEventListener('input', function (e) { if (e.target.matches && e.target.matches('[data-dtqn]')) { clearTimeout(qnT); qnT = setTimeout(function () { dtQnSave(it, e.target); }, 700); } });
     ov.addEventListener('focusout', function (e) { if (e.target.matches && e.target.matches('[data-dtqn]')) { clearTimeout(qnT); dtQnSave(it, e.target); } });
     ov.addEventListener('change', function (e) { if (e.target.matches && e.target.matches('[data-dtqn]')) { clearTimeout(qnT); dtQnSave(it, e.target); } });
     ov.addEventListener('click', function (e) { var ab = e.target.closest && e.target.closest('[data-dtask]'); if (ab) { askTata(it, DT[id], ab); return; } if (e.target === ov || (e.target.closest && e.target.closest('[data-dtx]'))) closeDetail(); });
     ov.addEventListener('touchend', function (e) { if (e.target === ov || (e.target.closest && e.target.closest('[data-dtx]'))) { e.preventDefault(); closeDetail(); } }, { passive: false });
     document.addEventListener('keydown', dtKey, true); document.body.appendChild(ov);
-    if (DT[id]) { draw(DT[id]); return; }
+    if (replied) ov.querySelector('.kkdt-x').focus({ preventScroll: true });
+    if (!replied && DT[id]) { draw(DT[id]); return; }
     draw(null);
-    try { var c = await rpc('kk_tx_context', { p_id: id }); DT[id] = c; if (document.body.contains(ov)) draw(c); }
+    try { var c = await rpc('kk_tx_context', { p_id: id }); if (!replied) DT[id] = c; if (document.body.contains(ov)) draw(c); }
     catch (e) { if (document.body.contains(ov)) draw(null, voidWhy(e)); }
   }
   /* ---------- 動作 ---------- */
