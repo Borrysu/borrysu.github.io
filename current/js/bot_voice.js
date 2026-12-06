@@ -628,7 +628,8 @@ window.__bvKick = function (st, fn) {
     if (open && !lastOpen) { typed = false; sug = ''; }
     if (open && !typed && !(window.__actAt && Date.now() - window.__actAt < 4000)) {
       var t = document.getElementById('cText');
-      if (t && t.value.trim()) { sug = t.value; t.value = ''; chip(sug); }
+      if (t && t.hasAttribute('data-explicit-send')) { sug = ''; }
+      else if (t && t.value.trim()) { sug = t.value; t.value = ''; chip(sug); }
       else if (sug && !document.getElementById('cSug')) chip(sug);
     }
     if (!open) { var s = document.getElementById('cSug'); if (s) s.remove(); sug = ''; }
@@ -650,7 +651,8 @@ window.__bvKick = function (st, fn) {
   var busy = false;
   setInterval(function () {
     if (!lastAct && window.__actAt) lastAct = window.__actAt;
-    if (document.getElementById('cBaba')) { lastAct = 0; window.__actAt = 0; return; }   // 正在等老大講完再派（msg 651），老大打的字不要自動送
+    // Review-only compose does not inherit a prior action button's auto-send timer.
+    if (document.querySelector('#cText[data-explicit-send]') || document.getElementById('cBaba')) { lastAct = 0; window.__actAt = 0; return; }   // 正在等老大講完再派（msg 651），老大打的字不要自動送
     if (busy || !lastAct || Date.now() - lastAct > 4000) return;
     var Z = window.__zl, t = document.getElementById('cText');
     if (!Z || !Z.S || !Z.S.chat || !t || !t.value.trim() || !Z.LV || !Z.LV.api || !Z.LV.api.say) return;
