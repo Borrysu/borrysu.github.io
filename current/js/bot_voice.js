@@ -626,6 +626,7 @@ window.__bvKick = function (st, fn) {
   function tick() {
     var c = document.getElementById('chat'), open = !!(c && !c.hidden && c.classList.contains('in'));
     if (open && !lastOpen) { typed = false; sug = ''; }
+    if (open && window.__zl?.S?.chat?.manualQuote) { lastOpen = true; return; }
     if (open && !typed && !(window.__actAt && Date.now() - window.__actAt < 4000)) {
       var t = document.getElementById('cText');
       if (t && t.value.trim()) { sug = t.value; t.value = ''; chip(sug); }
@@ -650,7 +651,7 @@ window.__bvKick = function (st, fn) {
   var busy = false;
   setInterval(function () {
     if (!lastAct && window.__actAt) lastAct = window.__actAt;
-    if (document.getElementById('cBaba')) { lastAct = 0; window.__actAt = 0; return; }   // 正在等老大講完再派（msg 651），老大打的字不要自動送
+    if (window.__zl?.S?.chat?.manualQuote || document.getElementById('cBaba')) { lastAct = 0; window.__actAt = 0; return; }   // 正在等老大講完再派（msg 651），老大打的字不要自動送
     if (busy || !lastAct || Date.now() - lastAct > 4000) return;
     var Z = window.__zl, t = document.getElementById('cText');
     if (!Z || !Z.S || !Z.S.chat || !t || !t.value.trim() || !Z.LV || !Z.LV.api || !Z.LV.api.say) return;
