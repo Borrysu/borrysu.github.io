@@ -2351,6 +2351,7 @@ html[data-skin="1"] :is(.peng-nav,.peng-today,.peng-switch,.peng-page-title),htm
 /* 確認時段：把原待辦與台灣時間放在送出前同一張卡上。 */
 .lt-slot-review{display:grid;gap:6px;padding:8px 2px 4px}
 .lt-slot-review p{margin:0;overflow-wrap:anywhere}
+.lt-slot-review .peng-reply-body{white-space:pre-wrap;margin-block:4px 12px;padding:10px;border:1px solid var(--line);border-radius:10px}
 .lt-slot-review .lt-slot-label{color:var(--ink2);font-size:var(--fs-sm)}
 .lt-slot-review .lt-slot-item{font-weight:700;margin-bottom:8px}
 .lt-slot-review .btns button{min-height:44px}
