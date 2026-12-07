@@ -5416,6 +5416,14 @@ ACT.codall=async id=>{const c=coFind(id);if(!c)return;const st=coStepsOf(c).map(
    - 這段取代 v96 的 wd2 版面，所以 bot_voice.js 的 .wd2-p 價格拆行在 wdet 不再有對象（那段選擇器旁有註記）。比較卡價格自己拆大字與小字，不靠 bot_voice。 */
 const WCK={方案:'name',價格:'price',規格:'spec',運費:'ship',配送費:'ship',付款方式:'pay',付費方式:'pay',連結:'url',網址:'url',圖片:'img',查核:'chk',通路:'shop',標記:'mark'};
 const WCRE=/^(方案|價格|規格|運費|配送費|付款方式|付費方式|連結|網址|圖片|查核|通路|標記)\s*[：:]\s*(.*)$/;
+// Confirmed delivery totals cannot conflict with facts in the same quote's notes.
+function wcDeliveryConflict(line){
+ const text=String(line??'').normalize('NFKC').replace(/\s+/g,'');
+ const pickup=/(?:僅供|僅限|僅可|只供|只限|只可|只能|限於|限定|限定為)[^。；;，,]{0,18}(?:自取|到店取|門市取|超取|超商取貨)|(?:自取|到店取|門市取|超取|超商取貨)(?:限定|方案限定)|不(?:提供|支援|接受)(?:寄送|配送|宅配)|無法(?:寄送|配送|宅配)/;
+ const feeText=text.replace(/(?:不|免|無須|無需|不用)(?:會)?(?:另外|另行|另|再)?(?:加收|收取|收費|計費|支付|加|收|付|計)/g,'不另計');
+ const fee=/(?:(?:宅配|配送|寄送|運送|運費|郵資)(?:費用|費)?[^。；;，,]{0,9}?(?:另外|另行|另|再)(?:加收|收取|收費|計費|加|收|付|計|支付)(?!總價已含)|(?:宅配|配送|寄送|運送|運費|郵資)(?:費用|費)?[^。；;，,]{0,9}?(?:加收|需另付|須另付|另付|自付|另計|貨到付運費)|(?:另外|另行|另|再)(?:加收|收取|支付|加|收|付|計)(?:宅配費|配送費|運費|郵資))/;
+ return pickup.test(text)||fee.test(feeText.replace(/不另計/g,''))
+}
 // A price label cannot override an unclear or conflicting delivery field.
 function wcQuoteAmount(price,ship,pay,name,details=[]){
  const norm=s=>String(s??'').normalize('NFKC').trim();
@@ -5426,6 +5434,7 @@ function wcQuoteAmount(price,ship,pay,name,details=[]){
  const n=Number(m[1].replace(/,/g,'')),terms=(m[2]||'').trim();
  if(!Number.isFinite(n)||n<=0||!Number.isSafeInteger(Math.round(n*100)))return {amount:null,why:'金額要再核對'};
  if(/自取|到店|門市取|超取|超商取貨(?!付款)/.test([terms,shipping,name].join(' ')))return {amount:null,why:'配送方式不同或尚未核對'};
+ if([terms,shipping,name,...details].some(wcDeliveryConflict))return {amount:null,why:'配送備註與含運總價需核對'};
  const conditional=/優惠|折價|折扣|用券|會員|入會|點數|首購|限時|資格|滿額|達標|加價購|限定|專用|限用|只收|只接受|限刷|僅限|僅收|需用|必須|海外/;
  if(conditional.test(terms+' '+shipping+' '+context)||/分期|每期/.test(terms)||/(?:限|只限|只接受)[^，,。；;]{0,16}(?:信用卡|支付|現金|轉帳|分期)/.test(String(pay??'')))return {amount:null,why:'有折扣或付款資格限制'};
  const included=/^(?:含運(?:總價)?|含配送運費|含宅配運費|免運|已含運)$/.test(terms);
@@ -5452,10 +5461,11 @@ function wcPlans(w){const rp=wfReply(w);let ps=[],gen=[];
  if(rp&&rp.msg){ps=wcSegs(rp.text);gen=ps.gen.filter(l=>!/^（示範回覆）$/.test(l));
   if(!ps.length){const i=wfParse(rp.text);if(i.price||i.shop)ps=[{name:i.shop||'找到的',price:i.price,ship:i.ship,pay:i.pay,url:i.url,img:i.img,shop:i.shop,old:1,more:String(rp.text).replace(/^［[^］]*］\s*/,'').split(/\n+/).map(l=>l.trim()).filter(l=>l&&!WCRE.test(l.replace(/^[\-•*\d.、)）]+\s*/,'')))}];gen=[]}}
  if(!ps.length&&!w.noPrice&&w.price){const n0=wfNote((w.raw2||{}).note);ps=[{name:w.shop&&!/還沒補/.test(w.shop)?w.shop:'這張卡存的',price:nt(w.price),pay:n0.pay,url:w.url,img:n0.img,saved:1}]}
+ const unassignedDelivery=gen.some(wcDeliveryConflict);
  ps=ps.slice(0,4);ps.forEach(p=>{
   if(!p.saved)p.replyId=rp?.msg?.id;
   p.url=wcUrl(p.url);p.img=okImg(wcUrl(p.img))?wcUrl(p.img):'';
-  const amt=p.saved?{amount:w.price,why:''}:wcQuoteAmount(p.price,p.ship,p.pay,p.name,p.more);
+  const amt=p.saved?{amount:w.price,why:''}:unassignedDelivery?{amount:null,why:'配送備註尚未對到方案'}:wcQuoteAmount(p.price,p.ship,p.pay,p.name,p.more);
   p.n=amt.amount;p.priceWhy=amt.why;
  });
  const nums=ps.filter(p=>!p.saved&&p.n!==null);
