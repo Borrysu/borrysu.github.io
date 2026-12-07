@@ -2341,3 +2341,9 @@ html[data-skin="1"] :is(.peng-nav,.peng-today,.peng-switch,.peng-page-title),htm
   #view:has(input:focus,textarea:focus) .peng-nav,
   #app:has(#offline:not([hidden])) #view .peng-nav{position:relative;top:auto;z-index:auto}
 }
+
+/* 尚未安排的待辦只露出入口；已送出、待選或已選的狀態照原卡顯示。 */
+.lt2-entry{display:flex;padding:0 14px 6px}
+.lt2-entry .lt2-entry-btn{min-height:44px;border-color:transparent;border-radius:9px;padding-inline:9px;color:var(--ink2);text-decoration:underline;text-underline-offset:3px}
+.lt2 [data-act],.lt2-own [data-act]{min-height:44px}
+.lt2-entry-btn:focus-visible{outline:2px solid var(--c-peng);outline-offset:2px}
