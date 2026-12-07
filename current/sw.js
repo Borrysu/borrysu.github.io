@@ -12,7 +12,7 @@ const ASSETS = [
 const ADDITIONAL = ['js/adapter.js?v262','js/mock.js?v262','manifest.webmanifest','icons/icon.svg?v=20261124d','icons/icon-192.png?v=20261124d'].map(p=>new URL(p,SCOPE).href);
 const SHELL = [INDEX, ...ASSETS, ...ADDITIONAL];
 const EXPECT = new Set(SHELL);
-const INTEGRITY_BASE = {"js/app.js":"sha384-Vw4Df1AI+PlwPQe6eo9rxmrvSn8B451/gvpAgpgZGIGo+kpCfEhN/YgnidAa+UwU","js/bot_voice.js":"sha384-dxJnu7Wgh5S5idNiu8eeFwFBQLPh7j7m4w0kRbooIOkHPtXr5jvhJwrpHE1pTkzr"};
+const INTEGRITY_BASE = {"js/app.js":"sha384-5elijBxCJ7MdFxFbIkYi+seMj2NY3F2qsfC4cMtSTQFVsnXXKZJMksfO7mJWobJV","js/bot_voice.js":"sha384-dxJnu7Wgh5S5idNiu8eeFwFBQLPh7j7m4w0kRbooIOkHPtXr5jvhJwrpHE1pTkzr"};
 const INTEGRITY = new Map(Object.entries(INTEGRITY_BASE).map(([name,hash])=>[new URL(name+'?'+RELEASE,SCOPE).href,hash]));
 const req = (url,cache)=>new Request(url,{cache,integrity:INTEGRITY.get(url)||''});
 self.addEventListener('install', e => {
