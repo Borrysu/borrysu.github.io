@@ -2347,3 +2347,11 @@ html[data-skin="1"] :is(.peng-nav,.peng-today,.peng-switch,.peng-page-title),htm
 .lt2-entry .lt2-entry-btn{min-height:44px;border-color:transparent;border-radius:9px;padding-inline:9px;color:var(--ink2);text-decoration:underline;text-underline-offset:3px}
 .lt2 [data-act],.lt2-own [data-act]{min-height:44px}
 .lt2-entry-btn:focus-visible{outline:2px solid var(--c-peng);outline-offset:2px}
+
+/* 確認時段：把原待辦與台灣時間放在送出前同一張卡上。 */
+.lt-slot-review{display:grid;gap:6px;padding:8px 2px 4px}
+.lt-slot-review p{margin:0;overflow-wrap:anywhere}
+.lt-slot-review .lt-slot-label{color:var(--ink2);font-size:var(--fs-sm)}
+.lt-slot-review .lt-slot-item{font-weight:700;margin-bottom:8px}
+.lt-slot-review .btns button{min-height:44px}
+.lt-slot-review .btns{flex-wrap:wrap}

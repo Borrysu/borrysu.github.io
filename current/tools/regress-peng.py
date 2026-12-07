@@ -16,6 +16,23 @@ window.pengTest={
  act:(key,value)=>ACT[key](value),
  writes:[],
  rows:[],
+ armRead(){
+  const api=LV.api, original=api.msgs;
+  api.msgs=async(...args)=>{
+   api.msgs=original;
+   await new Promise(resolve=>{this.release=resolve});
+   return original(...args)
+  }
+ },
+ armSend(){
+  const api=LV.api, original=api.say;
+  api.say=async(...args)=>{
+   this.writes.push(args);
+   await new Promise(resolve=>{this.releaseSend=resolve});
+   api.say=original;
+   return {ok:true}
+  }
+ },
  install(){
   LV.api.msgs=async (id,bot,scope)=>bot==='peng'?(scope==='all'?this.rows:this.rows.filter(m=>'ctx:'+m.ctx===scope)):[];
   LV.api.say=async (...args)=>{this.writes.push(args);return {ok:true}};
@@ -100,9 +117,17 @@ def test_browser(browser,w,h,mode):
         # Real demo adapter: both ask and reply inherit the thread. No fixture write override yet.
         if w<700:
             a.locator('[data-act=ltplan]').click()
-            expect(a.locator('[data-act=ltslot]')).to_have_count(3,timeout=15000)
-            expect(b.locator('[data-act=ltslot]')).to_have_count(0)
-            a.locator('[data-act=ltslot]').first.click()
+            expect(a.locator('[data-act=ltSlotReview]')).to_have_count(3,timeout=15000)
+            expect(b.locator('[data-act=ltSlotReview]')).to_have_count(0)
+            a.locator('[data-act=ltSlotReview]').first.click()
+            review=p.locator('#sheet')
+            expect(review).to_contain_text('預約牙醫洗牙')
+            expect(review).to_contain_text('台灣時間')
+            expect(a).not_to_contain_text('已把 2026/12/4')
+            review.get_by_role('button',name='先不送').click()
+            expect(review).to_be_hidden()
+            a.locator('[data-act=ltSlotReview]').first.click()
+            review.get_by_role('button',name='確認交給朋朋').click()
             expect(a).to_contain_text('已把 2026/12/4',timeout=8000)
             print('PASS mock adapter request, reply and selection',flush=True)
             p.reload(wait_until='domcontentloaded')
@@ -117,20 +142,54 @@ def test_browser(browser,w,h,mode):
         base=[ask(1,'l7',A),ask(2,'l15',B)]
         rb=msg(3,'l15',B,'時段：2026/12/04 14:00～15:00')
         fixture(p,base+[rb,msg(4,'l7',B,rb['body']),msg(5,None,A,'時段：12/4 10:00～11:00'),msg(6,'l7',None,f'引述【時段單：{A}】\n時段：12/4 11:00～12:00')])
-        expect(a.locator('[data-act=ltslot]')).to_have_count(0)
-        expect(b.locator('[data-act=ltslot]')).to_have_text('2026/12/4（五） 14:00～15:00')
-        stale=b.locator('[data-act=ltslot]').get_attribute('data-id')
+        expect(a.locator('[data-act=ltSlotReview]')).to_have_count(0)
+        expect(b.locator('[data-act=ltSlotReview]')).to_have_text('2026/12/4（五） 14:00～15:00')
+        b.locator('[data-act=ltSlotReview]').click()
+        review=p.locator('#sheet')
+        expect(review).to_contain_text('換機車機油')
+        expect(review).to_contain_text('14:00～15:00')
+        stale=review.locator('[data-act=ltslot]').get_attribute('data-id')
         ra=msg(7,'l7',A,'時段：12/4（五） 10:00～11:00')
         rb2=msg(8,'l15',B,'時段：2026/12/05 09:00～10:00')
         fixture(p,base+[rb,ra,rb2])
         p.evaluate('(stale)=>pengTest.act("ltslot",stale)',stale)
         assert p.evaluate('pengTest.writes.length')==0
-        expect(a.locator('[data-act=ltslot]')).to_have_text('2026/12/4（五） 10:00～11:00')
-        expect(b.locator('[data-act=ltslot]')).to_have_text('2026/12/5（六） 09:00～10:00')
+        expect(review).to_contain_text('這個時段已更新')
+        expect(review.locator('[data-act=ltslot]')).to_have_count(0)
+        review.get_by_role('button',name='回待辦').click()
+        expect(a.locator('[data-act=ltSlotReview]')).to_have_text('2026/12/4（五） 10:00～11:00')
+        expect(b.locator('[data-act=ltSlotReview]')).to_have_text('2026/12/5（六） 09:00～10:00')
         # A started again; its older proposal arrives after the new request.
         fixture(p,base+[rb,ask(6,'l7',C),ra])
-        expect(a.locator('[data-act=ltslot]')).to_have_count(0)
-        b.locator('[data-act=ltslot]').click()
+        expect(a.locator('[data-act=ltSlotReview]')).to_have_count(0)
+        b.locator('[data-act=ltSlotReview]').click()
+        expect(review).to_contain_text('換機車機油')
+        assert p.evaluate('pengTest.writes.length')==0
+        p.evaluate('pengTest.armRead()')
+        review.get_by_role('button',name='確認交給朋朋').click()
+        p.wait_for_function('()=>typeof pengTest.release==="function"')
+        review.get_by_role('button',name='先不送').click()
+        expect(review).to_be_hidden()
+        expect(b.locator('[data-act=ltSlotReview]')).to_be_focused()
+        p.evaluate('pengTest.release()')
+        assert p.evaluate('pengTest.writes.length')==0
+        b.locator('[data-act=ltSlotReview]').click()
+        token=review.locator('[data-act=ltslot]').get_attribute('data-id')
+        p.evaluate('pengTest.armSend()')
+        review.get_by_role('button',name='確認交給朋朋').click()
+        p.wait_for_function('()=>typeof pengTest.releaseSend==="function"')
+        expect(review.get_by_role('status')).to_contain_text('正在交給朋朋')
+        expect(review.get_by_role('button',name='先不送')).to_have_count(0)
+        expect(review.locator('[data-act=ltslot]')).to_have_count(0)
+        expect(b).to_contain_text('等待送出結果')
+        expect(a).not_to_contain_text('等待送出結果')
+        p.evaluate('(id)=>pengTest.act("ltslot",id)',token)
+        review.get_by_role('button',name='回待辦等結果').click()
+        expect(review).to_be_hidden()
+        expect(b.locator('[data-lt-slot-pending]')).to_be_focused()
+        assert p.evaluate('pengTest.writes.length')==1
+        assert not b.locator('[data-act=ltSlotReview]').count()
+        p.evaluate('pengTest.releaseSend()')
         expect(b).to_contain_text('已把 2026/12/4')
         writes=p.evaluate('pengTest.writes')
         assert len(writes)==1 and writes[0][2:] == ['peng','lt:l15']
@@ -143,7 +202,7 @@ def test_browser(browser,w,h,mode):
         expect(b).to_contain_text('尚未訂成，等確認')
         # No server-proven scoped match, no old single-call choice.
         fixture(p,[msg(1,None,None,'【請朋朋安排】待辦「舊的」（待辦編號 l7）','user'),msg(2,None,None,'時段：12/4 10:00～11:00')])
-        expect(a.locator('[data-act=ltslot]')).to_have_count(0)
+        expect(a.locator('[data-act=ltSlotReview]')).to_have_count(0)
         expect(a.locator('[data-act=ltlegacy]')).to_be_visible()
         assert p.evaluate(r"""at=>pengTest.slots(
           ['時段：2/31 15:00～16:00','時段：12/4 15:99～16:00','時段：12/4 16:00～15:00',
