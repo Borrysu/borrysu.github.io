@@ -5104,7 +5104,9 @@ function ltSt2(t){
  return null
 }
 const ltClean=s=>String(s||'').replace(/^［[^］]*］\s*/,'').replace(/\s+/g,' ').trim();
-function lt2HTML(t){const st=ltSt2(t),id=esc(t.id),own=LT2.own[t.id];
+const ltSlotSending=new Map();
+function lt2HTML(t){const st=ltSt2(t),id=esc(t.id),own=LT2.own[t.id],sending=ltSlotSending.get(t.id);
+ if(sending)return `<div class="lt2 col"><p class="lt2-st run" data-lt-slot-pending tabindex="-1">${bm('peng','thinking','sm')}<span>等待送出結果・${esc(sending.slot)}</span></p></div>`;
  const named=esc(t.name);
  const open=LT2.reveal.has(t.id);
  const label=open?'收起安排時間':'安排時間';
@@ -5177,7 +5179,9 @@ ACT.ltSlotReview=v=>{
 {const previous=sheetHTML;sheetHTML=function(){
  const key=S.sheet||'';if(!key.startsWith(ltReviewPrefix))return previous();
  const v=key.slice(ltReviewPrefix.length),chosen=ltReviewParts(v,5);
- const choice=chosen?.slice(1),item=choice&&ltValidChoice(choice);
+ const choice=chosen?.slice(1),sending=choice&&ltSlotSending.get(choice[0]);
+ if(sending?.sheet===key)return shHead('正在交給朋朋')+`<div class="lt-slot-review"><p class="lt-slot-label">待辦</p><p class="lt-slot-item">${esc(sending.name)}</p><p class="lt-slot-label">台灣時間</p><p class="lt-slot-item">${esc(sending.slot)}</p><p class="note" role="status">正在交給朋朋。送出已開始，回待辦可以看結果，但不會取消。</p><div class="btns"><button type="button" class="btn ghost" data-act="ltSlotCancel">回待辦等結果</button></div></div>`;
+ const item=choice&&ltValidChoice(choice);
  if(!item)return shHead('這個時段已更新')+`<div class="lt-slot-review"><p>這個舊選擇不會送出。回原待辦選新的時段。</p><button type="button" class="btn ghost" data-act="ltSlotCancel">回待辦</button></div>`;
  const busy=ltBusy.has(item.id);
  return shHead('確認交給朋朋')+`<div class="lt-slot-review"><p class="lt-slot-label">待辦</p><p class="lt-slot-item">${esc(item.name)}</p><p class="lt-slot-label">台灣時間</p><p class="lt-slot-item">${esc(choice[3])}</p><p class="note">確認後，朋朋才會照這個時段處理。送出不等於已預約；需要付款會再請你核准。</p><div class="btns"><button type="button" class="btn ghost" data-act="ltSlotCancel">先不送</button><button type="button" class="btn pri" data-act="ltslot" data-id="${esc(v)}"${busy?' disabled':''}>${busy?'核對時段中…':'確認交給朋朋'}</button></div></div>`;
@@ -5189,7 +5193,8 @@ ACT.ltSlotCancel=()=>{
  closeThen(()=>requestAnimationFrame(()=>{
   if(S.tab!=='life'||S.sub.life!=='todo'||S.sheet||S.page||S.chat)return;
   const btn=[...document.querySelectorAll('#view [data-act=ltSlotReview]')].find(x=>x.dataset.id===token);
-  (btn||$('#peng-room-heading'))?.focus({preventScroll:true});
+  const pending=chosen&&[...document.querySelectorAll('#view .rowi[data-card]')].find(x=>x.dataset.card===chosen[1])?.querySelector('[data-lt-slot-pending]');
+  (btn||pending||$('#peng-room-heading'))?.focus({preventScroll:true});
  }));
 };
 ACT.ltslot=async v=>{
@@ -5204,9 +5209,11 @@ ACT.ltslot=async v=>{
   if(!loaded||!fresh){toast('無法確認剛才的時段，請重新看這張待辦');return}
   if(!globalThis.crypto?.randomUUID){toast('請開啟安全連線再試');return}
   const next=crypto.randomUUID();
+  ltSlotSending.set(id,{sheet,name:fresh.name,slot});
+  LV.sig='';paint();
   const ok=await ltSend(fresh,`【逐流時段：確認】【時段單：${next}】待辦「${fresh.name}」（待辦編號 ${id}）老大選了時段，就這個時段：${slot}（台灣時間，對應提案 ${ref}）。只處理這筆待辦的預約、訂位或訂票。要付款就開付款授權單，不要直接付。回覆第一行原樣帶上「【時段單：${next}】」，再告訴我是否辦成及需要的下一步。`,`就這個時段：${slot}`);
   if(ok){ltPicks[id]={slot,ref:next,at:Date.now()};try{localStorage.setItem(LTP,JSON.stringify(ltPicks))}catch(e){}delete LT2.own[id];toast('已把所選時段交給朋朋');if(S.sheet===sheet)ACT.close()}
- }finally{ltBusy.delete(id);LV.sig='';paint()}
+ }finally{ltSlotSending.delete(id);ltBusy.delete(id);LV.sig='';paint()}
 };
 ACT.ltownt=id=>{LT2.own[id]=!LT2.own[id];LV.sig='';paint();if(LT2.own[id])setTimeout(()=>{const x=document.getElementById('lt2In_'+id);if(x)x.focus()},60)};
 ACT.ltown=id=>{const x=document.getElementById('lt2In_'+id),v=x?x.value.trim():'';if(!v){toast('寫一下想要的時間');if(x)x.focus();return}if(x)x.blur();ltPlan(id,v.slice(0,60))};

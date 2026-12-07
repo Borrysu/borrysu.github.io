@@ -24,6 +24,15 @@ window.pengTest={
    return original(...args)
   }
  },
+ armSend(){
+  const api=LV.api, original=api.say;
+  api.say=async(...args)=>{
+   this.writes.push(args);
+   await new Promise(resolve=>{this.releaseSend=resolve});
+   api.say=original;
+   return {ok:true}
+  }
+ },
  install(){
   LV.api.msgs=async (id,bot,scope)=>bot==='peng'?(scope==='all'?this.rows:this.rows.filter(m=>'ctx:'+m.ctx===scope)):[];
   LV.api.say=async (...args)=>{this.writes.push(args);return {ok:true}};
@@ -165,7 +174,22 @@ def test_browser(browser,w,h,mode):
         p.evaluate('pengTest.release()')
         assert p.evaluate('pengTest.writes.length')==0
         b.locator('[data-act=ltSlotReview]').click()
+        token=review.locator('[data-act=ltslot]').get_attribute('data-id')
+        p.evaluate('pengTest.armSend()')
         review.get_by_role('button',name='確認交給朋朋').click()
+        p.wait_for_function('()=>typeof pengTest.releaseSend==="function"')
+        expect(review.get_by_role('status')).to_contain_text('正在交給朋朋')
+        expect(review.get_by_role('button',name='先不送')).to_have_count(0)
+        expect(review.locator('[data-act=ltslot]')).to_have_count(0)
+        expect(b).to_contain_text('等待送出結果')
+        expect(a).not_to_contain_text('等待送出結果')
+        p.evaluate('(id)=>pengTest.act("ltslot",id)',token)
+        review.get_by_role('button',name='回待辦等結果').click()
+        expect(review).to_be_hidden()
+        expect(b.locator('[data-lt-slot-pending]')).to_be_focused()
+        assert p.evaluate('pengTest.writes.length')==1
+        assert not b.locator('[data-act=ltSlotReview]').count()
+        p.evaluate('pengTest.releaseSend()')
         expect(b).to_contain_text('已把 2026/12/4')
         writes=p.evaluate('pengTest.writes')
         assert len(writes)==1 and writes[0][2:] == ['peng','lt:l15']
