@@ -2430,3 +2430,9 @@ html[data-skin="1"] :is(.peng-nav,.peng-today,.peng-switch,.peng-page-title),htm
 
 .peng-today-expand{min-height:44px;width:100%;margin-block:4px 8px;border:1px solid var(--line);border-radius:10px;background:var(--solid);color:var(--ink);font:inherit;font-weight:650;padding:7px 12px;}
 .peng-today-expand:focus-visible{outline:2px solid var(--peng-action);outline-offset:2px;}
+
+.peng-week-days{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 14px;}
+.peng-week-days button{display:flex;align-items:center;gap:8px;min-height:44px;padding:5px 9px;border:1px solid var(--line);border-radius:10px;background:var(--solid);color:var(--ink);font:inherit;font-size:.9rem;}
+.peng-week-days small,.peng-week-day h3 span{color:var(--ink2);font-size:.8rem;font-weight:500}
+.peng-week-day h3{display:flex;align-items:baseline;gap:10px;margin:16px 0 6px;scroll-margin-top:calc(var(--toph,0px) + 110px);}
+.peng-week-day h3:focus,.peng-week-days button:focus-visible{outline:2px solid var(--peng-action);outline-offset:3px;}
