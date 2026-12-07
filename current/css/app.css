@@ -2355,3 +2355,8 @@ html[data-skin="1"] :is(.peng-nav,.peng-today,.peng-switch,.peng-page-title),htm
 .lt-slot-review .lt-slot-item{font-weight:700;margin-bottom:8px}
 .lt-slot-review .btns button{min-height:44px}
 .lt-slot-review .btns{flex-wrap:wrap}
+
+/* 朋朋待辦搜尋保留原列身分，也不讓隱藏結果留在鍵盤動線。 */
+.peng-todo-find-panel{margin-block:14px 10px}
+#pengTodoList .rowi[hidden],#pengTodoEmpty[hidden]{display:none!important}
+#pengTodoFind::-webkit-search-cancel-button{display:none}
