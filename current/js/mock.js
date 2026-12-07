@@ -17,7 +17,7 @@
 //   longname     第一張卡改成很長的案名（驗右上角不跑版）
 //   xss          第一張卡的文字欄都塞惡意 HTML、連結改成 javascript:（驗跳脫用，window.__xss 應一直是 undefined）
 //   以上資料一律轉成後端（opp_list）的欄位格式再交給 normalize，所以示範與真後端走同一條路。
-import { AdapterError, normalize, normScan, normHistory, normMsgs, normInbox, normHub, normMoney } from './adapter.js?v262';
+import { AdapterError, normalize, normScan, normHistory, normMsgs, normInbox, normHub, normMoney } from './adapter.js?v263';
 
 const H = 3600e3, D = 24 * H;
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -241,7 +241,10 @@ export function mockAdapter(modeStr) {
     { id: 'lw15', kind: 'wish', name: '示意藍牙耳機', note: '通勤用', price: null, shop: null, status: 'active', created_at: new Date(Date.now() - 5 * 864e5).toISOString() },
     { id: 'l6', kind: 'wish', name: '示意鏡頭 35mm', note: '拍長片用', price: 62000, shop: '示意相機店', status: 'active', created_at: new Date(Date.now() - 864e5).toISOString() },
     { id: 'l7', kind: 'todo', name: X || '預約牙醫洗牙', note: '上次洗牙是半年前', status: 'active', created_at: new Date().toISOString() },
-    { id: 'l8', kind: 'todo', name: '寄回保固卡', status: 'done', created_at: new Date(Date.now() - 2 * 864e5).toISOString() }];
+    { id: 'l8', kind: 'todo', name: '寄回保固卡', status: 'done', created_at: new Date(Date.now() - 2 * 864e5).toISOString() },
+    { id: 'lv1', kind: 'watch', name: X || '示意電影：夜航', note: '一個失眠的剪接師在深夜收到一捲不該存在的底片。', status: 'active', created_at: new Date(Date.now() - 3600e3).toISOString(), created_by: '朋朋', meta: { title_zh: X || '示意電影：夜航', title_en: 'Night Flight (Sample)', year: 2023, genre: '懸疑', platforms: [{ name: 'Netflix', url: flags.has('xss') ? 'javascript:window.__xss=11' : 'https://example.com/netflix' }, { name: 'Disney+', url: 'https://example.com/disney' }], source_url: 'https://www.instagram.com/reel/SAMPLE1/', source_key: 'night-flight-2023', state: 'want' } },
+    { id: 'lv2', kind: 'watch', name: '示意影集：海邊的信', note: '寄不出去的信，最後都漂到同一個海灣。', status: 'active', created_at: new Date(Date.now() - 864e5).toISOString(), created_by: '朋朋', meta: { title_zh: '示意影集：海邊的信', title_en: 'Letters by the Sea (Sample)', year: 2021, genre: '劇情', platforms: [], source_url: 'https://www.instagram.com/reel/SAMPLE2/', source_key: 'letters-by-the-sea-2021', state: 'want' } },
+    { id: 'lv3', kind: 'watch', name: '示意紀錄片：山的另一邊', note: '', status: 'active', created_at: new Date(Date.now() - 5 * 864e5).toISOString(), created_by: '朋朋', meta: { title_zh: '示意紀錄片：山的另一邊', title_en: '', year: 2019, genre: '紀錄片', platforms: [{ name: 'Catchplay+' }], source_url: '', source_key: 'mountain-2019', state: 'seen' } }];
   const mmoney = { today: iso(0), cash: 86420, burn: 38500, income: 30000,
     accounts: [{ name: X || '示意銀行', kind: 'bank', balance: 86420, spendable: true, suffix: '0328' }, { name: '示意預備金', kind: 'bank', balance: 45000, spendable: false }, { name: '台股 ETF 定期定額', kind: 'stock', balance: 36800, spendable: false }, { name: '示意信用卡', kind: 'credit_card', balance: -12480, spendable: false }],
     bills: [{ id: 1, name: X || '示意房租', amount: 17000, kind: 'expense', auto: false, account: '示意銀行', due_date: iso(3), days: 3, paid: false }, { id: 2, name: '示意電信費', amount: 699, kind: 'expense', auto: true, account: '示意銀行', due_date: iso(-2), days: -2, paid: true, paid_at: new Date().toISOString() }],
@@ -311,7 +314,7 @@ export function mockAdapter(modeStr) {
       if (patch.focus) mgoals.forEach(x => { x.focus = false; }); Object.assign(g, patch, { updated_at: new Date().toISOString() }); return g; },
     async cal() { await wait(100); return { items: mcal, synced: { me: new Date().toISOString(), co: new Date().toISOString() } }; },
     async life() { await wait(100); if (flags.has('lifefail')) throw new AdapterError('network', '連不上伺服器'); return { items: mlife.filter(x => x.status !== 'dropped') }; },
-    async lifeSet(id, kind, patch) { await wait(200); sorry(); let x = mlife.find(y => y.id === id); if (!x) { x = { id: 'ml' + (++nextN), kind, status: 'active', created_at: new Date().toISOString() }; mlife.push(x); } Object.assign(x, patch); return x; },
+    async lifeSet(id, kind, patch) { await wait(200); sorry(); let x = mlife.find(y => y.id === id); if (!x) { x = { id: 'ml' + (++nextN), kind, status: 'active', created_at: new Date().toISOString() }; mlife.push(x); } const mp = patch && patch.meta; if (mp) { patch = Object.assign({}, patch); delete patch.meta; x.meta = Object.assign({}, x.meta || {}, mp); } Object.assign(x, patch); return x; },
     async lifeGone() { await wait(80); return mlife.filter(x => x.status === 'dropped').map(x => ({ id: x.id, kind: x.kind, name: x.name, cat: x.cat, at: new Date().toISOString() })); },
     async moneyOverview() { await wait(150); return mmoney; },
     async moneyTrend(n) { await wait(120); n = n || 12; const now = new Date(), inc = [52000, 61000, 48000, 70000, 55000, 66000, 58000, 72000, 64000, 50000, 41000, 18000], exp = [44000, 47000, 45000, 49000, 43000, 46000, 48000, 42000, 34000, 45000, 36000, 21000];

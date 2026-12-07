@@ -233,3 +233,5 @@ Borry 在公司電腦「好咖皮條客面板｜監工」視窗提的修正，�
 - 最急＝`roomMust()`：逾期 → 今天 → 等老大動手的工作 → 3 天內到期；等對方的、日期只從案名猜的不算。生活看到期的例行。拍板分房間看 `roomOf()`，分不出來的放案子，不會漏。
 - 打開面板固定停第一頁；自己滑過後同一次使用停在滑到的那頁。從目標頁「到房間看」照舊翻到那個目標。超過 4 頁用「2／5」加左右鍵。
 - 要改順序只改 `app.js` 檔尾 v258 段的 `rk`；`tools/regress.py` 有順序檢查。資料庫沒動。退回：`git revert` v258 的 commit，再換新版號。
+
+- **生活房「待看」清單（v263，2026-12-07）**：老大丟 IG Reel，朋朋查台灣能看的片源收進來；生活分頁「想買」旁邊多一個「待看」，卡片照想買的樣式，下方「看了、不看了 N 部」收合不刪。存在 `hub_life_items`，`kind='watch'`：片名放 `name`、一句劇情放 `note`，其餘放新欄位 `meta`（jsonb）：`title_zh`、`title_en`、`year`、`genre`、`platforms`（`[{name,url}]`，最多 8 個）、`source_url`（老大丟的 Reel）、`source_key`（同一部片只能一筆，小寫英文片名加年份，例 `dune-part-two-2024`）、`state`（`want` 待看、`seen` 看了、`skip` 不看了）。**狀態只看 `meta.state`**；`status='dropped'` 是刪除（72 小時內可救回），不是不看了。朋朋新增用 `opp_bot_life_add`（回覆票，`kind:'watch'`，帶 `meta`），改狀態或改欄位用 `hub_life_set`（`p_kind` 新增時填 `watch`，`p_patch.meta` 是合併不是覆蓋），讀用 `hub_life_list`（`kind='watch'` 的列）。遷移與退法：SQL 存在 Mac 的 `大器工作區/工具/逐流/opportunity-folder-job/backup/` 的 `20261207_watchlist_up.sql` 與 `_down.sql`（只加欄位、多收一種 kind、補一支檢查函式 `_hub_watch_meta`，改兩支函式；原版與退法都在 down 檔）。前端在 `app.js` 檔尾 v263 段；退回：`git revert` v263 的 commit 再換新版號，資料庫可不動。

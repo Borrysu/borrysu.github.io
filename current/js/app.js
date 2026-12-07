@@ -2741,7 +2741,7 @@ const calUpd=()=>{const a=calAgo();return a?`<div class="mrow calupd"><small>行
 
 /* ---------- 開機 ---------- */
 (async()=>{try{
- const A=await import('./adapter.js?v262');LV.A=A;const q=new URLSearchParams(location.search),mf=q.get('mock');
+ const A=await import('./adapter.js?v263');LV.A=A;const q=new URLSearchParams(location.search),mf=q.get('mock');
  LV.forced=mf!==null&&mf!=='0';LV.nokey=!A.hasKey()&&!A.hasSession()&&!LV.forced;
  if(LV.nokey){loginShow();return}   // v60：沒金鑰也沒登入＝登入頁（示範資料改用 ?mock=1 或登入頁的「先看示範」）
  LV.api=await A.createAdapter();LV.mode=LV.api.mode;
@@ -6960,4 +6960,61 @@ function lifeOverview(){
 ACT.lifeCapture=()=>{ACT.sub('life:todo');requestAnimationFrame(()=>{const f=$('#ltIn');if(f)f.focus();});};
 {const _oc=openChat;openChat=function(b,ctx,el,auto){return _oc(b==='mon'?'peng':b,ctx,el,auto)}}
 {const _sa=say;say=function(b,text,ctx){return _sa(b==='mon'?'peng':b,text,ctx)}}
+/* ---------- v263（2026-12-07）：生活房「待看」清單。老大丟 Reel，朋朋查到片源就收進來，老大在這裡看、勾掉 ----------
+   資料：hub_life_items kind='watch'；片名放 name、一句劇情放 note，其餘（英文片名、年份、類型、平台與連結、來源 Reel、狀態）放 meta。
+   狀態在 meta.state：want 待看、seen 看了、skip 不看了；看了與不看了收在底下一條，不刪；刪除才是 status dropped（72 小時可救回）。 */
+LKN.watch='待看';
+const WLS={want:'待看',seen:'看了',skip:'不看了'};
+function wlAll(){if(E()||!LV.life)return [];
+ return ((LV.life.items||[]).filter(x=>x.kind==='watch').map(x=>{const m=x.meta&&typeof x.meta==='object'?x.meta:{};
+  return {id:x.id,name:x.name,zh:m.title_zh||x.name,en:m.title_en||'',year:m.year||'',genre:m.genre||'',plats:Array.isArray(m.platforms)?m.platforms.filter(p=>p&&p.name):[],src:m.source_url||'',plot:x.note||'',st:WLS[m.state]?m.state:'want',at:Date.parse(x.created_at||0)||0,by:x.created_by||''}}))
+  .sort((a,b)=>b.at-a.at)}
+function wlCard(w){
+ const sub=[w.en,w.year,w.genre].filter(Boolean).map(esc).join('・'),src=LWEB(w.src);
+ const ps=w.plats.length?w.plats.map(p=>{const u=LWEB(p.url);return u?`<a class="btn wl-p" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(p.name)} ↗</a>`:`<span class="chip">${esc(p.name)}</span>`}).join(''):'<span class="note">朋朋還沒查到台灣能看的平台</span>';
+ return `<div class="card cardx wlc" data-card="${esc(w.id)}"><button class="mine" data-act="mine" data-id="life:${esc(w.id)}" aria-label="編輯或刪除：${esc(w.zh)}"><span aria-hidden="true">⋯</span></button>
+ <h3>${esc(w.zh)}</h3>${sub?`<p class="wl-sub">${sub}</p>`:''}
+ <div class="meta" style="margin:8px 0 0">${chip(WLS[w.st])}</div>
+ ${w.plot?`<p class="wl-plot">${esc(w.plot)}</p>`:''}
+ <p class="wl-k">台灣可看</p><div class="wl-ps">${ps}</div>
+ ${src?`<p class="wl-k">來源</p><a class="wl-src" href="${esc(src)}" target="_blank" rel="noopener noreferrer">老大丟的那則影片 ↗</a>`:''}
+ <div class="btns">${B('✓ 看了','wlset',w.id+'|seen','pri')}${B('不看了','wlset',w.id+'|skip')}</div></div>`}
+function wlRow(w){return `<div class="rowi" data-card="${esc(w.id)}"><div class="rowb"><span class="tx"><b style="font-weight:500">${w.st==='seen'?'<s>'+esc(w.zh)+'</s>':esc(w.zh)}</b><small>${WLS[w.st]}${w.year?'・'+esc(w.year):''}${w.plats.length?'・'+esc(w.plats.map(p=>p.name).slice(0,3).join('、')):''}</small></span><span class="rt">${mb('改回待看','wlset',w.id+'|want')}</span></div></div>`}
+function watchHTML(){
+ if(E()||!LV.life)return emptyBox('待看清單還沒讀到','重新整理再試；連不上的時候不會當成清單是空的。');
+ const a=wlAll(),open=a.filter(w=>w.st==='want'),done=a.filter(w=>w.st!=='want'),od=!!S.open.wldone;
+ let h=open.length?`<section class="sec" style="margin-top:14px"><h2 class="vh">待看，新的在上面</h2><div class="stack stg">${open.map(wlCard).join('')}</div></section>`
+  :emptyBox('待看清單是空的','你丟 Reel 給朋朋，他查到台灣能看的片源，就會收進這裡。');
+ if(done.length)h+=swDecorate(`<section class="sec"><div class="rows"><div class="rowi"><button class="rowb" data-act="open" data-id="wldone" aria-expanded="${od}"><span class="tx"><b>看了、不看了 ${done.length} 部</b><small>收起來，沒有刪</small></span><span class="rt"><span class="chev" aria-hidden="true">${od?'⌃':'⌄'}</span></span></button></div>${od?done.map(wlRow).join(''):''}</div></section>`);
+ return h+goneSec('watch')}
+{const f=zoneLife;zoneLife=function(){const s=S.sub.life,real=s==='watch';if(real)S.sub.life='rout';let h;try{h=f()}finally{if(real)S.sub.life='watch'}
+ const m=h.match(/<div class="seg[^"]*" role="group" aria-label="生活分類">/);if(!m)return h;
+ const a=m.index,e=h.indexOf('</div>',a)+6;let seg=h.slice(a,e);
+ if(real)seg=seg.replace(/aria-pressed="true"/g,'aria-pressed="false"');
+ const n=wlAll().filter(w=>w.st==='want').length;
+ seg=seg.replace(/(<button[^>]*data-id="life:wish"[^>]*>[^<]*<\/button>)/,x=>x+`<button aria-pressed="${real}" data-act="sub" data-id="life:watch">待看 ${n}</button>`);
+ if(real)return h.slice(0,a)+seg+watchHTML();
+ return h.slice(0,a)+seg+h.slice(e)}}
+// 勾掉與改回：先改畫面，再寫回資料庫；失敗 lw 會重讀還原。提示條可復原
+ACT.wlset=id=>{const [i,st]=String(id).split('|'),w=wlAll().find(x=>x.id===i);if(!w||!WLS[st]||st===w.st)return;const old=w.st;
+ const it=((LV.life&&LV.life.items)||[]).find(x=>x.id===i);if(it){it.meta=Object.assign({},it.meta||{},{state:st});LV.sig='';paint()}
+ closeThen(()=>lw(i,null,{meta:{state:st}},st==='seen'?`標成看了：${clip(w.zh,14)}`:st==='skip'?`標成不看了：${clip(w.zh,14)}`:`改回待看：${clip(w.zh,14)}`,{patch:{meta:{state:old}}}))};
+// 編輯抽屜：待看有自己的欄位（片名、英文名、年份、類型、劇情、平台、來源）
+{const _s=sheetHTML;sheetHTML=function(){const a=(S.sheet||'').split(':');if(a[0]!=='ledit')return _s();const li=LI(a.slice(1).join(':'));if(!li||li.k!=='watch')return _s();
+ const x=li.x,m=x.meta||{},pl=(Array.isArray(m.platforms)?m.platforms:[]).map(p=>p.name+(p.url?' '+p.url:'')).join('\n');
+ const f=(id,l,v,ty,mx)=>`<label class="f">${l}<input id="${id}" type="${ty||'text'}"${ty==='number'?' inputmode="numeric"':''} maxlength="${mx||200}" autocomplete="off" value="${esc(v)}"></label>`;
+ return shHead('編輯待看：'+esc(clip(x.name,16)))+f('wl_name','片名（中文）',m.title_zh||x.name)+f('wl_en','片名（英文）',m.title_en||'')+f('wl_year','年份',m.year||'','text',4)+f('wl_genre','類型',m.genre||'','text',60)
+  +`<label class="f">一句劇情<textarea id="wl_plot" rows="3" maxlength="500">${esc(x.note||'')}</textarea></label><label class="f">台灣可看平台（一行一個：名稱、空格、網址）<textarea id="wl_pl" rows="4" maxlength="1500">${esc(pl)}</textarea></label>`+f('wl_src','來源（Reel 連結）',m.source_url||'','url',500)
+  +`${S.err==='wl'?'<p class="err" role="alert">▲ 片名不能空白。</p>':''}<div class="btns">${B('存好這一項','lsave',x.id,'pri wide')}</div><div class="mrow">${mb('🗑 刪除','ldel',x.id)}</div>`}}
+function wlSave(id,li){const g=i=>{const el=$('#'+i);return el?el.value.trim():''},name=g('wl_name');
+ if(!name){S.err='wl';render('keep');return}
+ const yr=g('wl_year');if(yr&&!/^(18|19|20)\d\d$/.test(yr)){toast('年份要四位數，例如 2024');return}
+ const src=g('wl_src');if(src&&!/^https?:\/\//i.test(src)){toast('來源網址要 http 或 https 開頭');return}
+ const pls=[];for(const ln of g('wl_pl').split('\n')){const t=ln.trim();if(!t)continue;const q=t.match(/^(.*?)\s+(https?:\/\/\S+)$/);
+  if(q)pls.push({name:q[1].trim()||'連結',url:q[2]});else if(/^https?:\/\//i.test(t)){toast('平台那一行先寫名稱，空格再接網址');return}else pls.push({name:t})}
+ const x=li.x,om=x.meta||{};
+ const patch={name,note:g('wl_plot'),meta:{title_zh:name,title_en:g('wl_en'),genre:g('wl_genre'),platforms:pls,source_url:src}};if(yr)patch.meta.year=+yr;
+ const old={name:x.name,note:x.note||'',meta:{title_zh:om.title_zh||x.name,title_en:om.title_en||'',genre:om.genre||'',platforms:Array.isArray(om.platforms)?om.platforms:[],source_url:om.source_url||''}};if(om.year)old.meta.year=om.year;
+ S.err='';closeThen(()=>lw(id,null,patch,'存好了：'+clip(name,20),{patch:old}))}
+{const _ls=ACT.lsave;ACT.lsave=id=>{const li=LI(id);if(li&&li.k==='watch')return wlSave(id,li);return _ls(id)}}
 })();

@@ -2241,3 +2241,11 @@ body.fselmode .ckbox .ck.want:not(.done):not(.fpick) .ckbx{border-radius:7px!imp
  .life-overview-hero .mzdots{margin-top:0}
  .life-queue{margin-top:14px}
 }
+
+/* v263 生活房「待看」（跟想買同一套卡片，只補片名下一行、平台連結與來源） */
+.wlc .wl-sub{margin:2px 0 0;color:var(--ink2);font-size:var(--fs-sm);overflow-wrap:anywhere}
+.wlc .wl-plot{margin:10px 0 0;overflow-wrap:anywhere}
+.wlc .wl-k{margin:12px 0 4px;color:var(--ink2);font-size:var(--fs-xs)}
+.wlc .wl-ps{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.wlc .wl-ps .btn{min-height:44px;text-decoration:none}
+.wlc .wl-src{display:inline-flex;align-items:center;min-height:44px;color:var(--ink2);text-decoration:underline;text-underline-offset:4px}
