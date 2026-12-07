@@ -8628,6 +8628,34 @@ function pengPlanSlotRefresh(){
  pengSlotDeadline=earliest;
  pengSlotTimer=setTimeout(()=>{if(!document.hidden)pengRefreshExpiredSlots()},Math.max(0,earliest-Date.now())+1)
 }
-{const previous=render;render=function(){const result=previous.apply(this,arguments);pengPlanSlotRefresh();return result}}
+// Routines follow Taiwan calendar days, even without a new server response.
+let pengCareDayTimer=null,pengCareDayOnScreen=null;
+const pengCareCalendarVisible=()=>S.tab==='life'&&['overview','rout'].includes(S.sub.life)&&!S.sheet&&!S.page&&!S.chat&&!!LV.life&&!E();
+function pengPlanCareDay(){
+ clearTimeout(pengCareDayTimer);pengCareDayTimer=null;
+ if(!pengCareCalendarVisible()){pengCareDayOnScreen=null;return}
+ const day=careNow(),midnight=(day+1)*864e5-288e5;
+ pengCareDayOnScreen=day;
+ pengCareDayTimer=setTimeout(pengCheckCareDay,Math.max(1,midnight-Date.now()+1))
+}
+function pengCheckCareDay(){
+ if(document.hidden||!pengCareCalendarVisible()||pengCareDayOnScreen===null||pengCareDayOnScreen===careNow())return;
+ const active=document.activeElement;
+ // Do not repaint under an open editor or active form input.
+ if(active?.closest('#view')&&active.matches('input,textarea,select,[contenteditable="true"]'))return;
+ const region=active?.closest('#peng-care-list,.peng-work-rout');
+ const action=region&&active.dataset.act,id=region&&active.dataset.id;
+ LV.sig='';paint('keep');
+ if(!action||!id||!pengCareCalendarVisible()||document.activeElement===active)return;
+ const section=S.sub.life==='rout'?'#peng-care-list':'.peng-work-rout';
+ const target=[...document.querySelectorAll(section+' button[data-act][data-id]')].find(el=>el.dataset.act===action&&el.dataset.id===id);
+ const fallback=S.sub.life==='rout'?$('[data-act="careView"][aria-pressed="true"]'):$('.peng-work-rout [data-id="due"]');
+ (target||fallback||$('#peng-room-heading'))?.focus({preventScroll:true})
+}
+{const previous=render;render=function(){const result=previous.apply(this,arguments);pengPlanSlotRefresh();pengPlanCareDay();return result}}
+document.addEventListener('visibilitychange',pengCheckCareDay);
+window.addEventListener('pageshow',pengCheckCareDay);
+window.addEventListener('focus',pengCheckCareDay);
+document.addEventListener('focusout',()=>{if(pengCareDayOnScreen!==null&&pengCareDayOnScreen!==careNow())setTimeout(pengCheckCareDay,0)});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&pengSlotOnPage()&&pengSlotDeadline!==null&&Date.now()>=pengSlotDeadline)pengRefreshExpiredSlots()});
 })();
