@@ -2590,9 +2590,38 @@ async function readLife(api=LV.api,proof=null){
  for(const [id,g] of PENG_MARK_GUARDS)if(Date.now()>=g.until)PENG_MARK_GUARDS.delete(id);
  for(const [id,g] of SUP_GUARDS)if(Date.now()>=g.until)SUP_GUARDS.delete(id);
  for(const [id,g] of ROUT_GUARDS)if(Date.now()>=g.until)ROUT_GUARDS.delete(id);
- LV.life={...d,items};if(proof)Object.assign(proof,{seq,epoch});return d
+ LV.life={...d,items};LV.lifeReadStamp={api,at:Date.now(),seq};if(proof)Object.assign(proof,{seq,epoch});return d
 }
 const reloadLife=()=>readLife().then(()=>{LV.sig='';paint()}).catch(()=>{});
+
+// The room refresh reads the life list only. It does not reload the browser or re-run writes.
+let pengRoomRead=null;
+const pengReadTime=new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+const pengCanReadRoom=()=>typeof LV.api?.life==='function'&&LV.net!=='auth'&&S.st!=='loading';
+function pengRoomReadStatus(){
+ const latest=LV.lifeReadStamp?.api===LV.api?LV.lifeReadStamp:null;
+ const op=pengRoomRead?.api===LV.api?pengRoomRead:null;
+ const state=op?.busy?'正在讀取房間清單。':op?.failure&&(!latest||latest.seq<=op.startSeq)?(LV.life?'這次讀取失敗，保留上次讀到的清單。':'這次讀取失敗，仍未讀到清單。'):op?.updated?'清單已更新。':'';
+ const time=latest?'上次讀取 '+pengReadTime.format(latest.at)+'（台灣時間）':'尚未成功讀取房間清單';
+ return state+time
+}
+ACT.pengRoomRefresh=async()=>{
+ if(S.tab!=='life'||S.sheet||S.page||S.chat||!pengCanReadRoom()||(pengRoomRead?.api===LV.api&&pengRoomRead.busy))return;
+ const op={api:LV.api,busy:true,startSeq:LIFE_READ.applied};pengRoomRead=op;
+ render('keep');
+ try{
+  const proof={};await readLife(op.api,proof);
+  if(pengRoomRead!==op||op.api!==LV.api)return;
+  op.updated=(proof.seq===LIFE_READ.applied&&proof.epoch===LIFE_READ.epoch)||LIFE_READ.applied>op.startSeq;
+  if(!op.updated)op.failure=true
+ }catch(e){if(pengRoomRead===op&&op.api===LV.api)op.failure=true}
+ finally{if(pengRoomRead===op&&op.api===LV.api){op.busy=false;LV.sig='';paint('keep')}}
+};
+function pengRoomReadControl(){
+ const paused=(!pengCanReadRoom()||(pengRoomRead?.api===LV.api&&pengRoomRead.busy));
+ return `<div class="peng-room-fresh"><p id="pengRoomFreshStatus" role="status">${esc(pengRoomReadStatus())}</p><button type="button" class="btn ghost" data-act="pengRoomRefresh" aria-describedby="pengRoomFreshStatus" aria-disabled="${paused}">更新房間清單</button></div>`
+}
+
 function lw(id,kind,patch,msg,undo){return LV.api.lifeSet(id,kind,patch).then(r=>{reloadLife();if(msg)toast(msg,undo?()=>LV.api.lifeSet(undo.id||id,kind,undo.patch).then(reloadLife).then(()=>toast('還原了')).catch(e=>toast('沒還原：'+LERR(e))):null);return r}).catch(e=>{toast('沒存上：'+LERR(e));reloadLife()})}
 const careNow=()=>Math.floor((Date.now()+288e5)/864e5);
 const today=()=>new Date(careNow()*864e5).toISOString().slice(0,10);
@@ -7805,7 +7834,7 @@ function lifeOverview(){
  const replacement=document.createElement('template');
  replacement.innerHTML=`<header class="peng-room-head"><div><h1>朋朋房間</h1><p>${load}</p></div>
   <button type="button" class="peng-room-chat" data-act="bot" data-id="peng">${bm('peng')}<span>找朋朋</span></button></header>`+
-  pengRoomNav(key)+((key!=='overview'&&H.at(-1)?.pengReturn)?'<button type="button" class="peng-text" data-act="pengBackToday">回朋朋今天</button>':'')+`<h2 class="peng-page-title" id="peng-room-heading" tabindex="-1">${pengTabTitle()}</h2>`;
+  pengRoomReadControl()+pengRoomNav(key)+((key!=='overview'&&H.at(-1)?.pengReturn)?'<button type="button" class="peng-text" data-act="pengBackToday">回朋朋今天</button>':'')+`<h2 class="peng-page-title" id="peng-room-heading" tabindex="-1">${pengTabTitle()}</h2>`;
  // 既有目標與動態仍可用，移到操作清單之後，不用先捲過整張大卡。
  if(head){if(title){const sub=document.createElement('h2');sub.textContent='生活目標';title.replaceWith(sub)}
   head.classList.add('life-overview-hero');
