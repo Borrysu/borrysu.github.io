@@ -1220,8 +1220,8 @@ scanRow=function(){const on=!!S.scan,turn=on&&Date.now()-(S.scanAt||0)<900;
  return `<div class="scanrow"><span class="lbl">${on?'集集掃描中，約 5～15 分鐘':'上次 8:00 掃描，新增 2 張'}</span><button class="scan${turn?' turn':''}" data-act="scan"${on?' aria-disabled="true"':''} aria-label="${on?'掃描中':'立即掃描'}"><span class="ri" aria-hidden="true">↻</span></button></div>`};
 
 /* ---------- 生活 ---------- */
-routRow=function(r){const ov=routDue(r),pct=routRatio(r)<0?null:Math.min(100,Math.round(routRatio(r)*100));
- return `<div class="rowi" data-card="${esc(r.id)}"><div class="rowb peng-care-row"><button class="tx" data-act="sheet" data-id="rout:${esc(r.id)}" aria-label="例行資料：${esc(r.name)}"><b>${esc(r.name)}</b><small>${esc(routHistory(r))}</small>${pct===null?'':`<span class="bar${ov?' over':''}"><i style="width:${pct}%"></i></span>`}</button><span class="rt">${routControl(r)}</span></div></div>`};
+routRow=function(r){const when=routWhen(r);
+ return `<div class="rowi" data-card="${esc(r.id)}"><div class="rowb peng-care-row"><button class="tx" data-act="sheet" data-id="rout:${esc(r.id)}" aria-label="例行資料：${esc(r.name)}"${when?` aria-describedby="peng-date-${esc(r.id)}"`:''}><b>${esc(r.name)}</b>${when?`<span class="peng-rout-due" id="peng-date-${esc(r.id)}">${routDateText(when)}${routDateTag(when)}</span>`:''}<small>${esc(routHistory(r,!!when))}</small></button><span class="rt">${routControl(r)}</span></div></div>`};
 function wishSt(w){const pk=w.pick!=null&&Array.isArray(w.cmp),f=fin(w),bought=w.st==='bought',p=w.ord&&PAY['p'+w.ord];
  return [aiF('peng','wish:'+w.id,bought?'買了':p?(p.bad?'金額不對':p.st==='paid'?'付好了':'等你付'):''),
   aiF('mon','wish:'+w.id,w.cmp==='run'?'比價中':Array.isArray(w.cmp)&&!pk?'比好了':''),
@@ -2591,10 +2591,23 @@ function careCycle(value){
  if(!['number','string'].includes(typeof value)||!/^\d+$/.test(String(value)))return null;
  const n=Number(value);return Number.isSafeInteger(n)&&n>=1&&n<=2147483647?n:null
 }
-function routHistory(r){
+function routHistory(r,omitDue=false){
  const prev=r.ago===null?'未記上次完成日期':r.ago===0?'今天做過':`上次 ${r.ago} 天前`;
- return [routDue(r)?r.ago===r.cyc?'今天該做':`超過 ${r.ago-r.cyc} 天`:'',prev,r.cyc===null?'未設定週期':`每 ${r.cyc} 天一次`].filter(Boolean).join('・')
+ return [!omitDue&&routDue(r)?r.ago===r.cyc?'今天該做':`超過 ${r.ago-r.cyc} 天`:'',prev,r.cyc===null?'未設定週期':`每 ${r.cyc} 天一次`].filter(Boolean).join('・')
 }
+// Calendar-day due dates, not progress ratios, determine the urgent queue.
+function routWhen(r){
+ const last=careDay(r.last),cycle=careCycle(r.cyc);if(last===null||cycle===null)return null;
+ const at=last+cycle;if(at>2932896)return null; // 9999-12-31; no fabricated date for oversized cycles
+ const iso=new Date(at*864e5).toISOString().slice(0,10),gap=at-careNow();
+ const label=gap===0?'今天到期':gap<0?`逾期 ${-gap} 天`:gap===1?'明天到期':`還有 ${gap} 天`;
+ const short=iso.slice(0,4)===today().slice(0,4)?iso.slice(5).replace('-','/'):iso;
+ return {at,iso,short,gap,label}
+}
+const routByDate=rows=>rows.map(r=>({r,at:routWhen(r)?.at??Infinity})).sort((a,b)=>a.at===b.at?0:a.at-b.at).map(x=>x.r);
+const routDateText=m=>m?`<time class="peng-rout-date" datetime="${m.iso}">${m.short} 到期</time>`:'';
+const routDateTag=m=>m?`<span class="peng-rout-status" data-state="${m.gap<0?'late':m.gap?'later':'due'}">${m.label}</span>`:'';
+
 function botAsk(b,text,ctx){openChat(b,ctx||'',null,()=>say(b,text,ctx||''))}
 ACT.bindok=()=>toast(LV.life?'朋朋已經接上了':'生活讀不到，重新整理再試');ACT.unbind=()=>toast('朋朋接在逐流的生活房間，不用解除');
 ACT.done=id=>routMark(id,'done');
@@ -2677,7 +2690,8 @@ ACT.wishmark=id=>{const w=W(id);if(!w)return;const b=w.st!=='bought';closeThen((
 ACT.ordgot=ACT.ordback=()=>toast('訂單還沒有後端，朋朋下單後會跟你說');
 // 例行的抽屜：設計稿的日期是寫死的，換成真的上次日期，欄位加 id 才存得回去
 {const _s=sheetHTML;sheetHTML=function(){const a=(S.sheet||'').split(':');if(a[0]!=='rout'||!LV.life)return _s();const r=DB.rout.find(x=>x.id===a[1]);if(!r)return shHead('這項不在了');
- return shHead(esc(r.name))+`<p style="margin-top:8px">${esc(routHistory(r))}</p><label class="f">上次做的日期<input id="rDate" data-rout-draft type="date" value="${esc(r.last)}" max="${today()}"></label><label class="f">多久一次（天）<input id="rCyc" data-rout-draft type="number" inputmode="numeric" min="1" value="${r.cyc??''}"></label><div class="btns">${B('存好這一項','saverout',r.id,'pri wide')}</div><div class="mrow">${routControl(r)}${mb('拿掉這一項','routdel',r.id)}</div>${routBox(String(r.id))}`}}
+ const when=routWhen(r);
+ return shHead(esc(r.name))+`${when?`<div class="peng-rout-due">${routDateText(when)}${routDateTag(when)}</div>`:''}<p style="margin-top:8px">${esc(routHistory(r,!!when))}</p><label class="f">上次做的日期<input id="rDate" data-rout-draft type="date" value="${esc(r.last)}" max="${today()}"></label><label class="f">多久一次（天）<input id="rCyc" data-rout-draft type="number" inputmode="numeric" min="1" value="${r.cyc??''}"></label><div class="btns">${B('存好這一項','saverout',r.id,'pri wide')}</div><div class="mrow">${routControl(r)}${mb('拿掉這一項','routdel',r.id)}</div>${routBox(String(r.id))}`}}
 {const f=wishCard;wishCard=function(){const h=f.apply(this,arguments);return LV.life?h.replace('<small>示意圖</small>',''):h}}   // 真資料的縮圖是品名首字，不是示意圖
 WRITE.push('add','done','saverout','routdel','buy','bought','wishadd','wishdel','wishmark');
 
@@ -7366,7 +7380,7 @@ ACT.pengTodayTodo=()=>pengRoomFocus('todo',null,'#view [data-act=pengTodayTodo]'
 ACT.pengBackToday=()=>{if(H.at(-1)?.pengReturn&&S.tab==='life'&&!S.sheet&&!S.page)back()};
 function lifeOverview(){
  const has=!!LV.life&&!E(),fresh=has&&S.st!=='offline'&&LV.net!=='offline';
- const todo=has?ltodos().filter(t=>!t.done):[],allRoutine=has?routs():[],routine=allRoutine.filter(routDue),stock=has?tobuy():[];
+ const todo=has?ltodos().filter(t=>!t.done):[],allRoutine=has?routs():[],routine=routByDate(allRoutine.filter(routDue)),stock=has?tobuy():[];
  const pendingCare=allRoutine.filter(r=>routRatio(r)<0).length;
  const doneIds=has?[...PENG_RECENT.keys()].reverse().filter(id=>LT(id)?.done):[];
  const checkIds=has?pengTodoOps().filter(([id,m])=>m.mode==='check'&&!todo.some(t=>t.id===id)&&!doneIds.includes(id)).map(([id])=>id):[];
@@ -7378,7 +7392,7 @@ function lifeOverview(){
  const recent=doneIds.length||checkIds.length?`<div class="peng-recent"><h4>剛才的操作</h4><ul class="peng-queue">${doneIds.map(id=>rec(id)).join('')}${checkIds.map(id=>rec(id,true)).join('')}</ul></div>`:'';
  const section=(key,title,hint,list,open,verb,empty)=>`<section class="peng-work-card peng-work-${key}" aria-label="${title}">
   <div class="peng-work-head"><div><h3>${title}</h3><p>${hint}</p></div>${has?`<span class="peng-number" aria-label="${list.length} 項">${list.length}</span>`:''}</div>
-    ${list.length?`<ul class="peng-queue">${list.slice(0,4).map(x=>`<li${key==='todo'?' class="peng-action-row"':''}><button type="button" data-act="sheet" data-id="${esc(open+x.id)}"><span><b>${esc(x.name)}</b>${key==='todo'&&x.note?`<small class="peng-task-note">${esc(x.note)}</small>`:key==='sup'?`<small class="peng-task-note">${esc(x.cat)}</small>`:''}</span>${key!=='todo'?`<span class="peng-row-verb">${verb}</span>`:''}</button>${key==='todo'?action(x):''}</li>`).join('')}</ul>`:`<p class="peng-empty">${has?empty:'尚未讀到清單'}</p>`}
+    ${list.length?`<ul class="peng-queue">${list.slice(0,4).map(x=>{const when=key==='rout'?routWhen(x):null;return `<li${key==='todo'?' class="peng-action-row"':''}><button type="button" data-act="sheet" data-id="${esc(open+x.id)}"><span><b>${esc(x.name)}</b>${key==='todo'&&x.note?`<small class="peng-task-note">${esc(x.note)}</small>`:key==='sup'?`<small class="peng-task-note">${esc(x.cat)}</small>`:routDateText(when)}</span>${key!=='todo'?(routDateTag(when)||`<span class="peng-row-verb">${verb}</span>`):''}</button>${key==='todo'?action(x):''}</li>`}).join('')}</ul>`:`<p class="peng-empty">${has?empty:'尚未讀到清單'}</p>`}
   ${key==='todo'?recent:''}
   ${key==='rout'?`<div class="mrow"><button type="button" class="peng-text" data-act="pengCareQueue" data-id="due">看全部到期${has?`（${list.length}）`:''}</button></div>
   ${pendingCare?`<div class="peng-recent"><p class="note">另有 ${pendingCare} 項缺日期或週期，不列入到期。</p><button type="button" class="peng-text" data-act="pengCareQueue" data-id="missing">看待補資料（${pendingCare}）</button></div>`:''}`:key==='sup'?`<button type="button" class="peng-text" data-act="pengStockQueue" data-id="need"${has?'':' disabled'}>${has?`看要補貨（${list.length}）`:'備品清單尚未讀到'}</button>`:`<button type="button" class="peng-text" data-act="pengTodayTodo">看全部待辦</button>`}
@@ -7602,7 +7616,7 @@ WRITE.push('careRead');
 // Filters are views of the same routine records, never updates to data or categories.
 const CARE_VIEWS={
  all:{title:'全部',hint:'按原本分類顯示。'},
- due:{title:'到期',hint:'只列能從上次日期和週期確認已到期的例行。',empty:'目前沒有確認到期的例行。',match:routDue},
+ due:{title:'到期',hint:'只列能確認的到期日，較早到期的排前面。',empty:'目前沒有確認到期的例行。',match:routDue},
  missing:{title:'待補資料',hint:'點例行名稱補上確定的日期或週期。未確認的例行不算到期。',empty:'目前沒有缺日期或週期的例行。',match:r=>routRatio(r)<0}
 };
 let careView='all';
@@ -7622,7 +7636,7 @@ ACT.careView=k=>{
  const opts=Object.entries(CARE_VIEWS),view=CARE_VIEWS[key];
  const tp=document.createElement('template');tp.innerHTML=h;
  const heading=tp.content.querySelector('#peng-room-heading');if(!heading)return h;
- const original=tp.content.querySelector('section.sec:has(.rows.stg)'),items=view.match?rows.filter(view.match):rows;
+ const original=tp.content.querySelector('section.sec:has(.rows.stg)'),items=view.match?(key==='due'?routByDate(rows.filter(view.match)):rows.filter(view.match)):rows;
  const status=LV.net==='offline'||S.st==='offline'?'・上次讀到的資料':'';
  const tabHtml=`<section class="peng-care-queue" aria-label="例行清單篩選"><div class="peng-care-filters" role="group" aria-label="按例行狀態篩選">
  ${opts.map(([id,o])=>`<button type="button" data-act="careView" data-id="${id}" aria-controls="peng-care-list" aria-pressed="${key===id}"><span>${o.title}</span><b>${o.match?rows.filter(o.match).length:rows.length}</b></button>`).join('')}

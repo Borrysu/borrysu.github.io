@@ -2325,3 +2325,10 @@ html[data-skin="1"] :is(.peng-nav,.peng-today,.peng-switch,.peng-page-title),htm
 .peng-stock-notes li small,.peng-stock-review li small{display:block}
 .peng-stock-notes button,.peng-stock-review button,.peng-stock-mark,.peng-stock-review-btn{min-height:44px}
 .peng-stock-review-btn{white-space:normal}
+
+/* 朋朋例行：日期與狀態緊跟品項，不用從進度條反算。 */
+.peng-rout-due{display:flex;gap:6px 10px;align-items:center;flex-wrap:wrap;margin-block:4px 2px}
+.peng-rout-date{display:block;color:var(--ink2);font-size:.85rem;font-variant-numeric:tabular-nums}
+.peng-rout-status{display:inline-flex;align-items:center;flex:none;border:1px solid var(--line2);border-radius:999px;padding:3px 8px;font-size:.77rem;white-space:nowrap;color:var(--ink2)}
+.peng-rout-status[data-state="late"],.peng-rout-status[data-state="due"]{color:var(--ink);font-weight:750}
+.peng-rout-status[data-state="late"]{border-color:currentColor}

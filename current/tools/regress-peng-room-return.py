@@ -18,13 +18,15 @@ with sync_playwright() as pw:
    p=ctx.new_page();p.set_default_timeout(7000);errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
    p.goto(url+'?mock=1&tip=0');p.locator('#tabs [data-id=life]').click()
    p.wait_for_function("()=>!!__zl?.LV.life")
+   p.evaluate("async ()=>{await document.fonts.ready;window.originY=0;document.addEventListener('click',e=>{if(e.target.closest('[data-act=pengStockQueue],[data-act=pengCareQueue],[data-act=pengTodayTodo]'))window.originY=window.scrollY},true)}")
    p.evaluate("()=>{const a=__zl.LV.api,f=a.lifeSet.bind(a);window.lifeWrites=0;a.lifeSet=(...args)=>{lifeWrites++;return f(...args)}}")
    v=p.locator('#view')
    def heading(name):
     expect(v.locator('#peng-room-heading')).to_have_text(name,timeout=5000)
    def restored(origin,y):
     heading('今天');expect(origin).to_be_focused()
-    assert abs(p.evaluate('scrollY')-y)<5,(w,y,p.evaluate('scrollY'))
+    expected=p.evaluate('Math.min(originY,document.documentElement.scrollHeight-innerHeight)');assert abs(p.evaluate('scrollY')-expected)<5,(w,expected,p.evaluate('scrollY'))
+    expect(origin).to_be_in_viewport()
    back=v.get_by_role('button',name='回朋朋今天',exact=True)
    for act,name,scope,row in [
     ('[data-act=pengStockQueue]','備品','#pengStockScope [data-id=need]','#peng-stock-list button[aria-label^="備品資料"]'),
