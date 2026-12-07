@@ -39,7 +39,7 @@ threading.Thread(target=srv.serve_forever,daemon=True).start()
 local=f'http://127.0.0.1:{srv.server_port}/'
 with sync_playwright() as p:
  b=p.chromium.launch(executable_path=os.environ['PW_CHROMIUM'])
- for width in (390,1440):
+ for width in (320,390,1440):
   with b.new_context(viewport={'width':width,'height':910},service_workers='block') as c:
    def route(r):
     if not r.request.url.startswith(local) or r.request.method!='GET':return r.abort()
@@ -59,6 +59,22 @@ with sync_playwright() as p:
    expect(sheet.locator('.wc-sum')).to_contain_text('NT$ 1,010')
    expect(sheet.locator('.wc-card.cheap')).to_contain_text('官網配送')
    expect(sheet.locator('.wc-card.cheap')).not_to_contain_text('800')
+   expect(sheet.locator('.wc-card')).to_have_count(4)
+   geometry=sheet.locator('.wc-row').evaluate(r'''el=>({scroll:el.scrollWidth,client:el.clientWidth,cards:[...el.children].map(c=>{const b=c.getBoundingClientRect();return {x:b.x,y:b.y,h:b.height,w:b.width}})})''')
+   print(f'OBS {width} quote list scrollWidth={geometry["scroll"]} clientWidth={geometry["client"]}',flush=True)
+   if width<700:
+    assert geometry['scroll']<=geometry['client']+1,geometry
+    assert len(set(c['y'] for c in geometry['cards']))==4,geometry
+   else:assert len(set(c['x'] for c in geometry['cards']))==2,geometry
+   assert all(c['h']>=44 for c in geometry['cards'])
+   selected=sheet.get_by_role('button',name=__import__('re').compile('尺寸未定 總價待核對'))
+   selected.click()
+   detail=sheet.get_by_role('region',name='尺寸未定的細節')
+   expect(detail.get_by_role('heading',name='尺寸未定')).to_be_focused()
+   detail.get_by_role('button',name='回比價清單').click()
+   expect(detail).to_be_hidden()
+   expect(selected).to_be_focused()
+   assert page.evaluate('__totalTrace.writes.length')==0
    for title,raw in [('尺寸未定','699–1,299'),('會員優惠','折價券後')]:
     sheet.get_by_role('button',name=__import__('re').compile(title+' 總價待核對')).click()
     expect(sheet.locator('.wc-det')).to_contain_text(raw)

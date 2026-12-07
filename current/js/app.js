@@ -5451,27 +5451,32 @@ function wcPlans(w){const rp=wfReply(w);let ps=[],gen=[];
  if(ps.length>1){const s=ps.find(p=>/規格最好|規格最強|最高規/.test(p.mark||''));if(s)s.best=1}
  return {ps,rp,gen}}
 LV.wcSel=LV.wcSel||{};
+const wcKey=(w,p,i)=>[w.id,i,p.replyId??''].join('|');
+const wcPickFocus=(v,detail=false)=>requestAnimationFrame(()=>{
+ const el=detail?document.querySelector('#sheet [data-wc-title]'):[...document.querySelectorAll('#sheet [data-act=wcpick]')].find(e=>e.dataset.id===v);
+ if(el){el.focus({preventScroll:true});el.scrollIntoView({behavior:'instant',block:'nearest'});}
+});
 function wcPrice(p){if(p.n==null)return {big:'總價待核對',sub:p.priceWhy};
  const sub=String(p.price||'').replace(/NT\$\s?[\d,]+(?:\.\d+)?/i,'').replace(/^[\s（(]+|[\s）)]+$/g,'').replace(/[；;]\s*/g,'・').trim();
  return {big:'NT$ '+p.n.toLocaleString('en-US'),sub}}
 function wcCard(w,p,i,sel){const pr=wcPrice(p),sp=String(p.spec||'').split(/[、，,／\/；;]\s*/).map(s=>s.trim()).filter(Boolean).slice(0,3);
  const meta=[p.ship?'運費 '+p.ship:'',p.pay||''].filter(Boolean).join('・');
  const chk=p.chk?('查核 '+p.chk.replace(/^\d{4}[-/]/,'').replace('-','/')):(p.saved?'卡上存的':'');
- return `<button type="button" class="wc-card${p.cheap?' cheap':''}${p.best?' spec':''}${sel===i?' on':''}" data-act="wcpick" data-id="${esc(w.id)}|${i}" aria-pressed="${sel===i}" aria-label="${esc(p.name)} ${esc(pr.big)}，點開看細節">`
+ return `<button type="button" class="wc-card${p.cheap?' cheap':''}${p.best?' spec':''}${sel===i?' on':''}" data-act="wcpick" data-id="${esc(wcKey(w,p,i))}" aria-pressed="${sel===i}" aria-label="${esc(p.name)} ${esc(pr.big)}，點開看細節">`
   +`<span class="wc-tags">${p.cheap?'<span class="wc-tag cheap">含運價最低</span>':''}${p.best?'<span class="wc-tag spec">規格最好</span>':''}</span>`
-  +`<span class="wc-n">${esc(clip(p.name,24))}</span><span class="wc-p">${esc(pr.big)}</span>${pr.sub?`<span class="wc-ps">${esc(clip(pr.sub,30))}</span>`:''}`
+  +`<span class="wc-n">${esc(clip(p.name,24))}</span><span class="wc-p">${p.n===null?'':`<small class="wc-price-label">${p.saved?'卡上價格':'含運總價'}</small>`}<span>${esc(pr.big)}</span></span>${pr.sub?`<span class="wc-ps">${esc(clip(pr.sub,30))}</span>`:''}`
   +(sp.length?`<span class="wc-sp">${sp.map(s=>`<span>${esc(clip(s,26))}</span>`).join('')}</span>`:'')
   +(meta?`<span class="wc-m">${esc(clip(meta,40))}</span>`:'')+(chk?`<span class="wc-d">${esc(chk)}</span>`:'')+`</button>`}
 function wcDet(w,p,i){let site='';try{site=p.url?new URL(p.url).hostname.replace(/^www\./,''):''}catch(e){}
  const kv=[['價格',p.price],['規格',p.spec],['運費',p.ship],['付款方式',p.pay],['查核',p.chk]].filter(x=>x[1]);
  const said=(p.more||[]).filter(l=>!/^（示範回覆）/.test(l)||l.length>8);
- return `<div class="wc-det" role="region" aria-label="${esc(p.name)}的細節"><p class="wc-dh">${esc(p.name)}${p.cheap?' <span class="wc-tag cheap">含運價最低</span>':''}${p.best?' <span class="wc-tag spec">規格最好</span>':''}</p>`
+ return `<div class="wc-det" role="region" aria-label="${esc(p.name)}的細節"><div class="wc-det-head"><h3 class="wc-dh" data-wc-title tabindex="-1">${esc(p.name)}</h3><button type="button" class="btn sm" data-act="wcreturn" data-id="${esc(wcKey(w,p,i))}">回比價清單</button></div>${p.cheap?'<span class="wc-tag cheap">含運價最低</span>':''}${p.best?' <span class="wc-tag spec">規格最好</span>':''}`
   +(kv.length?`<dl class="wc-kv">${kv.map(x=>`<dt>${x[0]}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl>`:'')
   +(p.url?`<a class="wc-lk" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">${esc(site||'商品頁')} ↗</a>`:'')
   +(said.length&&!p.saved?`<p class="wc-rh">另外說</p><div class="wc-raw">${said.slice(0,14).map(l=>`<p>${esc(clip(l,200))}</p>`).join('')}</div>`:'')
   +(!p.saved?(p.n===null?`<p class="note">先別存價格：${esc(p.priceWhy)}。這張仍能看店家原寫的條件。</p>`:`<div class="btns">${B('存這個含運價到這張卡','wcsave',w.id+'|'+i+'|'+p.replyId,'pri wide')}</div>`):'')+`</div>`}
 {const _s=sheetHTML;sheetHTML=function(){const a=(S.sheet||'').split(':');if(a[0]!=='wdet')return _s();const w=W(a.slice(1).join(':'));if(!w)return shHead('這項不在了');
- const {ps,rp,gen}=wcPlans(w);let sel=LV.wcSel[w.id];if(sel!=null&&!ps[sel])sel=null;
+ const {ps,rp,gen}=wcPlans(w);const chosen=ps.findIndex((p,i)=>LV.wcSel[w.id]===wcKey(w,p,i)),sel=chosen<0?null:chosen;
  const st=rp&&rp.msg?`<p class="wd2-st">${bm('peng','','sm')}<span>朋朋回了・${LMD(rp.msg.at)} ${LHM(rp.msg.at)}${ps.length>1?`・比了 ${ps.length} 個方案`:''}</span></p>`:rp&&rp.run?`<p class="wd2-st run">${bm('peng','thinking','sm')}<span>比價中・${LHM(rp.at)} 已送出，只顯示這次回覆</span></p>`:rp?.unconfirmed||rp?.unmatched?`<p class="wd2-st dim"><span>${rp.unconfirmed?'還沒核對到這次請求，可先開原對話確認':rp.unbound?'這次比價沒有單號，前次價格不會帶入。可開原對話，再從這張卡發起比價。':'有回覆沒帶這次的比價單號，價格沒有帶進卡片'}</span></p>`:`<p class="wd2-st dim">${bm('peng','','sm')}<span>還沒比價</span></p>`;
  const ch=ps.find(p=>p.cheap),top=ch||ps.find(p=>p.n!==null)||ps[0];
  const sum=top?(ch?`回覆中含運價最低 ${wcPrice(ch).big}・${esc(clip(ch.name,16))}`:`${esc(wcPrice(top).big)}・${esc(clip(top.name,16))}`):'還沒有價格';
@@ -5481,11 +5486,22 @@ function wcDet(w,p,i){let site='';try{site=p.url?new URL(p.url).hostname.replace
  return shHead(esc(w.name))
   +`<div class="wc-hero">${wimgH(w,1)}<div class="wc-hm"><p class="wc-sum">${sum}</p>${w.spec?`<p class="wc-note">${esc(clip(wfStrip(w.spec),60))}</p>`:''}</div></div>`+st
   +(uncertain?`<p class="note" aria-label="報價核對">${uncertain} 項總價待核對，不參加含運價比較，也不寫入卡片。</p>`:'')
-  +(ps.length?`<div class="wc-row" style="--wc-cols:${cols}">${ps.map((p,i)=>wcCard(w,p,i,sel)).join('')}</div>${ps.length>1?'<p class="wc-hint">點一張看細節</p>':''}${gen.length?`<div class="wc-raw wc-gen"><p class="wc-rh">${bm('peng','','sm')}朋朋說</p>${gen.slice(0,4).map(l=>`<p>${esc(clip(l.replace(/^（示範回覆）/,''),160))}</p>`).join('')}</div>`:''}`:(!rp?`<p class="note">按「先比價」先開這一項的草稿，確認內容後再按傳送。</p>`:''))
+  +(ps.length?`<div class="wc-row" role="group" aria-label="比價方案" style="--wc-cols:${cols}">${ps.map((p,i)=>wcCard(w,p,i,sel)).join('')}</div>${ps.length>1?'<p class="wc-hint">點方案看細節</p>':''}${gen.length?`<div class="wc-raw wc-gen"><p class="wc-rh">${bm('peng','','sm')}朋朋說</p>${gen.slice(0,4).map(l=>`<p>${esc(clip(l.replace(/^（示範回覆）/,''),160))}</p>`).join('')}</div>`:''}`:(!rp?`<p class="note">按「先比價」先開這一項的草稿，確認內容後再按傳送。</p>`:''))
   +(sel!=null?wcDet(w,ps[sel],sel):'')+(sel==null?save:'')
   +`<div class="wd2-a">${rp?mb('開朋朋的對話','wfchat',w.id)+mb(bm('peng','','sm')+'再比一次','wishfind',w.id):B(bm('peng','','sm')+'先比價','wishfind',w.id,'pri')}${mb('✎ 編輯','ledit',w.id)}</div>`}}
-ACT.wcpick=v=>{const s=String(v),k=s.lastIndexOf('|'),id=s.slice(0,k),i=+s.slice(k+1);LV.wcSel[id]=LV.wcSel[id]===i?null:i;render('keep');
- setTimeout(()=>{const d=document.querySelector('#sheet .wc-det');if(d)d.scrollIntoView({behavior:RM?'auto':'smooth',block:'nearest'})},60)};
+ACT.wcpick=v=>{
+ const raw=String(v),[id,k]=raw.split('|'),i=Number(k),w=W(id);
+ if(S.sheet!=='wdet:'+id||!w||!Number.isInteger(i)||i<0)return;
+ const p=wcPlans(w).ps[i];if(!p||wcKey(w,p,i)!==raw){toast('比價結果已更新，請重新選方案');return}
+ const open=LV.wcSel[id]!==raw;
+ if(open)LV.wcSel[id]=raw;else delete LV.wcSel[id];
+ render('keep');wcPickFocus(raw,open);
+};
+ACT.wcreturn=v=>{
+ const raw=String(v),id=raw.split('|')[0];
+ if(S.sheet!=='wdet:'+id||LV.wcSel[id]!==raw)return;
+ delete LV.wcSel[id];render('keep');wcPickFocus(raw);
+};
 const quoteSavePending=new Set();
 ACT.wcsave=async v=>{const [id,idx,rev]=String(v).split('|'),sheet=S.sheet;if(!W(id)||!rev||sheet!=='wdet:'+id||quoteSavePending.has(id))return;
  const expected=wfReply(W(id))?.msg;

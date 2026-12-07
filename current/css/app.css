@@ -2364,3 +2364,19 @@ html[data-skin="1"] :is(.peng-nav,.peng-today,.peng-switch,.peng-page-title),htm
 .peng-work-todo .peng-action-row>.peng-schedule-note,.peng-work-todo .peng-action-row>.peng-schedule-link{grid-column:1/-1;justify-self:start;margin-inline:6px}
 .peng-work-todo .peng-schedule-note{color:var(--ink2);font-size:.85rem;padding-block:2px}
 .peng-work-todo .peng-queue .peng-schedule-link{min-height:44px;padding:5px 12px;width:auto;border-radius:12px;border:1px solid var(--peng-action);background:color-mix(in srgb,var(--peng-action) 12%,var(--solid));color:var(--ink);font-size:.9rem;font-weight:700}
+
+/* 朋朋比價：手機以方案為一列；桌機維持多欄對照。 */
+.wc-price-label{display:block;color:var(--ink2);font:600 .72rem/1.35 var(--fn);margin-bottom:4px}
+.wc-det-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:8px}
+.wc-det-head .wc-dh{margin:4px 0;overflow-wrap:anywhere;scroll-margin-block:16px}
+.wc-det-head button{min-height:44px;flex:none}
+@media(max-width:999px){
+ .wc-row{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;overflow:visible;scroll-snap-type:none;margin:0 0 6px;padding:6px 0 8px}
+ .wc-row .wc-card,.wc-row .wc-card.cheap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.9fr);gap:5px 12px;align-items:start;padding:11px 12px}
+ .wc-row .wc-n{grid-column:1;grid-row:1;font-size:.96rem;color:var(--ink);font-weight:700}
+ .wc-row .wc-p,.wc-row .wc-card.cheap .wc-p{grid-column:2;grid-row:1/span 2;text-align:right;justify-self:stretch;min-width:0;font-size:1.05rem;white-space:normal;overflow-wrap:anywhere}
+ .wc-row .wc-tags,.wc-row:has(.wc-tag) .wc-tags:empty{grid-column:1;grid-row:2;min-height:0}
+ .wc-row:has(.wc-tag) .wc-tags:empty{display:none}
+ .wc-row .wc-sp,.wc-row .wc-m,.wc-row .wc-d,.wc-row .wc-ps{grid-column:1/-1;overflow-wrap:anywhere;min-width:0}
+ .wc-row .wc-sp{display:none}
+}
