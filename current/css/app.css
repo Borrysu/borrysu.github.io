@@ -2400,3 +2400,6 @@ html[data-skin="1"] :is(.peng-nav,.peng-today,.peng-switch,.peng-page-title),htm
 
 .peng-done-find label{display:block;font-size:var(--fs-sm);font-weight:680;margin-bottom:7px}
 #pengDoneRows .tx small{display:block;overflow-wrap:anywhere}
+
+#pengRoutineMatches button{min-height:44px}
+#pengRoutineMatches button small{display:block;color:var(--ink2);overflow-wrap:anywhere}
