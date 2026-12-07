@@ -2403,3 +2403,7 @@ html[data-skin="1"] :is(.peng-nav,.peng-today,.peng-switch,.peng-page-title),htm
 
 #pengRoutineMatches button{min-height:44px}
 #pengRoutineMatches button small{display:block;color:var(--ink2);overflow-wrap:anywhere}
+
+.peng-care-categories{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:4px 0 9px}
+.peng-care-categories button,.peng-care-categories select{min-height:44px;max-width:100%;overflow-wrap:anywhere}
+.peng-care-categories button[aria-pressed=true]{border-color:var(--ink);color:var(--ink);font-weight:750}

@@ -7955,6 +7955,34 @@ const careHere=k=>S.tab==='life'&&S.sub.life===k;
 const careRefresh=()=>render('keep');
 const careLabel=k=>k==='rout'?'例行':'備品';
 const careFocus=selector=>requestAnimationFrame(()=>$(selector)?.focus());
+
+function careCategoryOptions(k){
+ const counts=new Map();
+ for(const row of LV.life?.items||[]){
+  if(row.kind!==k||['dropped','deleted','archived','done'].includes(row.status))continue;
+  const category=String(row.cat??'').trim();if(!category||category.length>50)continue;
+  counts.set(category,(counts.get(category)||0)+1)
+ }
+ return [...counts].sort(([a,x],[b,y])=>y-x||a.localeCompare(b,'zh-Hant')).map(([label])=>label)
+}
+const careCategoryField=k=>k==='rout'?'category':'extra';
+function careCategoryButtons(k,d,locked){
+ const choices=careCategoryOptions(k);if(!choices.length)return '';
+ const value=d[careCategoryField(k)]||'';
+ return `<div class="peng-care-categories" role="group" aria-label="使用現有分類">${choices.slice(0,6).map(cat=>`<button type="button" class="btn ghost" data-act="carePickCategory" data-id="${esc(cat)}" aria-pressed="${cat===value}"${locked?' disabled':''}>${esc(cat)}</button>`).join('')}${choices.length>6?`<label class="f">其他現有分類<select id="careMoreCategory"${locked?' disabled':''}><option value="">選分類</option>${choices.slice(6).map(cat=>`<option value="${esc(cat)}"${value===cat?' selected':''}>${esc(cat)}</option>`).join('')}</select></label>`:''}</div>`
+}
+function careCategoryPaint(form,value){
+ for(const b of form.querySelectorAll('[data-act=carePickCategory]'))b.setAttribute('aria-pressed',String(b.dataset.id===value));
+ const select=form.querySelector('#careMoreCategory');if(select)select.value=[...select.options].some(x=>x.value===value)?value:''
+}
+function careChooseCategory(value){
+ const form=$('#pengCareForm'), k=form?.dataset.kind, d=CARE_DRAFT[k],input=form?.elements[careCategoryField(k)];
+ if(!careHere(k)||!input||!d?.open||d.pending||d.uncertain||!careReady()||!careCategoryOptions(k).includes(value))return;
+ d[input.name]=value;input.value=value;careCategoryPaint(form,value)
+}
+ACT.carePickCategory=value=>careChooseCategory(value);
+document.addEventListener('change',e=>{if(e.target.id==='careMoreCategory'&&e.target.value)careChooseCategory(e.target.value)});
+
 function careForm(k){
  const d=CARE_DRAFT[k],r=k==='rout',n=careLabel(k),locked=!careReady()||!!d.pending||!!d.uncertain;
  if(d.api&&d.api!==LV.api)return `<div class="addtop"><p class="note">這次核對屬於原本的連線，不能用目前清單確認。</p><button type="button" class="btn ghost" data-act="careFinish" data-id="${k}">結束核對，不重送</button></div>`;
@@ -7968,6 +7996,8 @@ function careForm(k){
    ${r?`<label class="f">多久一次（選填，天）<input id="careExtra" name="extra" type="number" inputmode="numeric" min="1" step="1" value="${esc(d.extra||'')}"${locked?' disabled':''}></label>`:`<label class="f">分類（選填）<input id="careExtra" name="extra" maxlength="50" value="${esc(d.extra||'')}"${locked?' disabled':''}></label>`}
    <label class="f">${r?'上次做的日期':'上次購買日期'}（選填）<input id="careDate" name="date" type="date" max="${today()}" value="${esc(d.date||'')}"${locked?' disabled':''}></label>
   </div>
+  ${r?`<label class="f">分類（選填）<input id="careCategory" name="category" maxlength="50" value="${esc(d.category||'')}"${locked?' disabled':''}></label>`:''}
+  ${careCategoryButtons(k,d,locked)}
   ${d.error?`<p class="err" role="alert" tabindex="-1" id="careError">${esc(d.error)}</p>`:''}
   ${d.uncertain?.candidates?.length?`<ul class="peng-queue" aria-label="可能相符的項目">${d.uncertain.candidates.map(x=>`<li><button type="button" data-act="careCandidate" data-id="${esc(x.id)}"><span><b>${esc(x.name)}</b><small>${esc(x.detail)}・${x.previous?'送出前已有':'可能相符，尚不能確認是本次'}</small></span></button></li>`).join('')}</ul>`:''}
   <div class="btns">${d.uncertain?.checked&&d.uncertain.candidates?.length?`<button type="button" data-act="careFinish" data-id="${k}" class="btn ghost"${d.pending?' disabled':''}>核對完畢，不重送</button>`:''}${d.uncertain?.checked&&!d.uncertain.candidates?.length?`<button type="button" data-act="careBeginAgain" data-id="${k}" class="btn ghost"${d.pending?' disabled':''}>保留原內容，準備另存</button>`:''}${d.uncertain?`<button type="button" class="btn pri" data-act="careRead" data-id="${k}"${!careReady()||d.pending?' disabled':''}>查儲存結果</button>`:`<button type="submit" class="btn pri"${locked?' disabled':''}>${d.pending?'儲存中…':'儲存'+n}</button>`}
@@ -8012,17 +8042,17 @@ function carePaint(k,focus){
  LV.sig='';paint();
  if(careHere(k)&&focus)careFocus(focus)
 }
-const careFields=['name','extra','date'];
+const careFields=['name','extra','date','category'];
 document.addEventListener('input',e=>{
  const el=e.target,form=el.form,d=CARE_DRAFT[form?.dataset?.kind];
- if(form?.id==='pengCareForm'&&d&&careFields.includes(el.name)&&!d.pending&&!d.uncertain)d[el.name]=el.value
+ if(form?.id==='pengCareForm'&&d&&careFields.includes(el.name)&&!d.pending&&!d.uncertain){d[el.name]=el.value;if(el.name===careCategoryField(form.dataset.kind))careCategoryPaint(form,el.value)}
 });
 document.addEventListener('submit',e=>{
  const form=e.target;if(form.id!=='pengCareForm')return;e.preventDefault();
  void careSave(form)
 });
 function careReceipt(k,d,row){
- if(String(row.name??'')!==d.patch.name||(k==='sup'&&d.patch.cat&&String(row.cat??'')!==d.patch.cat)){
+ if(String(row.name??'')!==d.patch.name||(d.patch.cat&&String(row.cat??'')!==d.patch.cat)){
   d.error='清單回傳的名稱或分類不同，這次還沒確認，沒有重送。';return false
  }
  const hasDate=row.last_date!=null&&row.last_date!=='';
@@ -8045,22 +8075,22 @@ async function careFind(k,d,manual=false){
  if(!manual||id){d.error=id?'清單還沒讀到這筆，沒有重送。':'這次儲存還沒確認，請查清單。沒有重送。';return false}
  q.candidates=a.items.filter(x=>x.id&&x.kind===k&&x.status!=='dropped'&&String(x.name??'')===d.patch.name)
   .map(x=>({id:x.id,name:x.name,previous:d.previous.has(String(x.id)),
-   detail:k==='sup'?(x.cat||'未分類'):(careCycle(x.cycle_days)?'每 '+careCycle(x.cycle_days)+' 天':'週期未填')+(careDay(x.last_date)===null?'／日期未填':'／'+x.last_date)}));
+   detail:k==='sup'?(x.cat||'未分類'):(x.cat?x.cat+'／':'')+(careCycle(x.cycle_days)?'每 '+careCycle(x.cycle_days)+' 天':'週期未填')+(careDay(x.last_date)===null?'／日期未填':'／'+x.last_date)}));
  q.checked=true;
  d.error=q.candidates.length?'找到可能相符的項目；同名不等於這次已存。可開原項核對，沒有重送。':'目前沒有相符項目，原先的儲存可能晚到。沒有重送。';
  return false
 }
 async function careSave(form){
  const k=form.dataset.kind,d=CARE_DRAFT[k];if(!d?.open||d.pending||d.uncertain||!careReady())return;
- for(const key of careFields)d[key]=form.elements[key].value;
- const name=d.name.trim(),date=d.date,extra=d.extra.trim(),cyc=careCycle(extra),r=k==='rout';
+ for(const key of careFields)if(form.elements[key])d[key]=form.elements[key].value;
+ const name=d.name.trim(),date=d.date,extra=d.extra.trim(),cyc=careCycle(extra),r=k==='rout',category=String(d[careCategoryField(k)]??'').trim();
  const fail=(msg,focus)=>{d.error=msg;careRefresh();careFocus(focus)};
  if(!name||name.length>200)return fail('請填名稱，最多 200 字。','#careName');
  if(r&&((extra&&cyc===null)||form.elements.extra.validity.badInput))return fail('請填 1 以上的整數天數，或留白。','#careExtra');
  if(date&&careDay(date)===null)return fail('請填今天或更早的實際日期。','#careDate');
  const patch={name};if(date)patch.last_date=date;
  if(r&&cyc!==null)patch.cycle_days=cyc;
- if(!r&&extra)patch.cat=extra.slice(0,50);
+ if(category)patch.cat=category.slice(0,50);
  d.error='';d.pending=true;d.patch=patch;d.api=LV.api;d.previous=new Set((LV.life?.items||[]).map(x=>String(x.id)));careRefresh();
  try{
   const reply=await d.api.lifeSet(null,k,patch),row=Array.isArray(reply)&&reply.length===1?reply[0]:reply;
