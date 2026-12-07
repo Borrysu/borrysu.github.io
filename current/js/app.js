@@ -396,10 +396,10 @@ function render(dir){const R=document.documentElement,previousSheet=shownSheet,s
  try{localStorage.setItem('zl3',JSON.stringify({layout:S.layout,skin:S.skin}))}catch(e){}}
 
 /* ---------- 導航：自己記堆疊，系統返回也走同一條 ---------- */
-const snap=()=>({tab:S.tab,sub:Object.assign({},S.sub),filt:S.filt,sheet:S.sheet,page:S.page,chat:S.chat,pengTodayTask:S.pengTodayTask??null,pengStockRoute:S.pengStockRoute??null});
+const snap=()=>({tab:S.tab,sub:Object.assign({},S.sub),filt:S.filt,sheet:S.sheet,page:S.page,chat:S.chat,pengTodayTask:S.pengTodayTask??null,pengStockRoute:S.pengStockRoute??null,pengCareRoute:S.pengCareRoute??null});
 // A shortcut and its result stay in the room's browser history.
 const pengForward=new Map();let pengHistoryId=0;
-function go(patch,dir,localReturn){pengForward.clear();const insidePeng=S.tab==='life'&&(!patch.tab||patch.tab==='life')&&H.some(x=>x.pengReturn);H.push({...snap(),...(localReturn?{pengReturn:localReturn}:{})});if(patch.tab&&patch.tab!==S.tab)scrollY[S.tab]=window.scrollY;if(patch.tab||patch.sub){S.pengTodayTask=null;S.pengStockRoute=null;}Object.assign(S,patch);S.err='';
+function go(patch,dir,localReturn){pengForward.clear();const insidePeng=S.tab==='life'&&(!patch.tab||patch.tab==='life')&&H.some(x=>x.pengReturn);H.push({...snap(),...(localReturn?{pengReturn:localReturn}:{})});if(patch.tab&&patch.tab!==S.tab)scrollY[S.tab]=window.scrollY;if(patch.tab||patch.sub){S.pengTodayTask=null;S.pengStockRoute=null;S.pengCareRoute=null;}Object.assign(S,patch);S.err='';
  const pengId=(localReturn||insidePeng)?++pengHistoryId:null;if(pengId)H.at(-1).pengId=pengId;
  try{history.pushState({n:H.length,...(pengId?{pengId}:{})},'');usedH=true}catch(e){usedH=false}
  render(dir);if(patch.tab&&!patch.sheet&&!patch.page)window.scrollTo(0,scrollY[patch.tab]||0)}
@@ -442,7 +442,7 @@ const ACT={
  retry(){S.st='loading';render();setTimeout(()=>{S.st='ok';render('fadein')},RM?0:900)},
  tab(id){if(id===S.tab&&!S.page){window.scrollTo({top:0,behavior:RM?'auto':'smooth'});return}const ts=tabsOf();go({tab:id,sheet:null,page:null},ts.indexOf(id)>ts.indexOf(S.tab)?'goL':'goR')},
  room(id,el){const r=el.getBoundingClientRect(),v=$('#view');v.style.transformOrigin=`${r.left+r.width/2}px ${r.top+r.height/2-v.getBoundingClientRect().top}px`;go({tab:id},'zin')},
- sub(id){const [z,s]=id.split(':');if(z==='life'){S.pengTodayTask=null;S.pengStockRoute=null;}S.sub[z]=s;render('keep');const v=document.querySelector((S.page?'#page':'#view')+' .stg');if(v){v.classList.remove('stg');void v.offsetWidth;v.classList.add('stg')}},
+ sub(id){const [z,s]=id.split(':');if(z==='life'){S.pengTodayTask=null;S.pengStockRoute=null;S.pengCareRoute=null;}S.sub[z]=s;render('keep');const v=document.querySelector((S.page?'#page':'#view')+' .stg');if(v){v.classList.remove('stg');void v.offsetWidth;v.classList.add('stg')}},
  lifesub(id){S.sub.life=id;ACT.tab('life')},
  filt(id){S.filt=id;render('keep')},
  open(id){S.open[id]=id==='subs'?S.open.subs===false:!S.open[id];render('keep')},
@@ -7665,10 +7665,10 @@ function pengRoomNav(key){
  return `<nav class="peng-nav" aria-label="朋朋房間入口">${Object.entries(PENG_SECTIONS).map(([id,x])=>`<button type="button" class="peng-nav-btn" data-act="pengSection" data-id="life:${id}" aria-pressed="${g===id}"><span class="peng-icon">${pengGlyph(x.path)}</span><span><b>${x.label}</b><small>${x.hint}</small></span></button>`).join('')}</nav>
  ${next.length?`<div class="peng-switch" role="group" aria-label="${g==='wish'?'購物清單':'例行與備品清單'}">${next.map(([id,n])=>`<button type="button" data-act="pengSub" data-id="${id}" aria-pressed="${key===id}">${n}</button>`).join('')}</div>`:''}`;
 }
-function pengRoomFocus(key,target,origin,fromPinned=false,todayTask=null,stockRoute=null){
+function pengRoomFocus(key,target,origin,fromPinned=false,todayTask=null,stockRoute=null,careRoute=null){
  const route=key!=='overview'&&S.tab==='life'&&S.sub.life==='overview'&&!S.sheet&&!S.page&&origin;
  const available=Object.hasOwn(PENG_SECTIONS,key)||key==='ord'||key==='sup';if(!available)return;
- if(route)go({sub:{...S.sub,life:key},pengTodayTask:todayTask,pengStockRoute:stockRoute},'keep',{y:window.scrollY,selector:origin});else ACT.sub('life:'+key);requestAnimationFrame(()=>{if(S.tab!=='life'||S.sub.life!==key||S.sheet||S.page)return;const el=target?$(target):$('#peng-room-heading');if(el){if(fromPinned&&!target){
+ if(route)go({sub:{...S.sub,life:key},pengTodayTask:todayTask,pengStockRoute:stockRoute,pengCareRoute:careRoute},'keep',{y:window.scrollY,selector:origin});else ACT.sub('life:'+key);requestAnimationFrame(()=>{if(S.tab!=='life'||S.sub.life!==key||S.sheet||S.page)return;const el=target?$(target):$('#peng-room-heading');if(el){if(fromPinned&&!target){
   const nav=el.parentElement.querySelector('.peng-nav');
   const bar=$('#top')?.getBoundingClientRect().bottom||0;
   const edge=bar+(nav?.offsetHeight||0)+8;
@@ -7995,9 +7995,11 @@ const CARE_VIEWS={
  missing:{title:'待補資料',hint:'直接補缺少的欄位；無法確認到期的例行留在這裡。',empty:'目前沒有缺日期或週期的例行。',match:r=>!!routNeeds(r)}
 };
 let careView='all';
+// A Today shortcut is temporary. A deliberate filter choice is remembered for regular entry.
+const pengCareScope=()=>S.pengCareRoute??careView;
 let pengRoutineSoonOrigin=null;
 ACT.pengRoutineSoonOpen=id=>{
- if(S.tab!=='life'||S.sub.life!=='rout'||careView!=='soon'||S.sheet||S.page||S.chat||!LV.life||E())return;
+ if(S.tab!=='life'||S.sub.life!=='rout'||pengCareScope()!=='soon'||S.sheet||S.page||S.chat||!LV.life||E())return;
  const r=routs().find(x=>'rout:'+String(x.id)===id);
  if(!r||!routSoon(r)){render('keep');$('[data-act=careView][data-id=soon]')?.focus({preventScroll:true});return}
  pengRoutineSoonOrigin=id;
@@ -8006,14 +8008,14 @@ ACT.pengRoutineSoonOpen=id=>{
 function pengRoutineSoonReturn(previous){
  const id=pengRoutineSoonOrigin;if(id===null||S.sheet===id)return;
  pengRoutineSoonOrigin=null;
- if(previous!==id||S.sheet||S.page||S.chat||S.tab!=='life'||S.sub.life!=='rout'||careView!=='soon')return;
+ if(previous!==id||S.sheet||S.page||S.chat||S.tab!=='life'||S.sub.life!=='rout'||pengCareScope()!=='soon')return;
  const el=[...document.querySelectorAll('#peng-care-list [data-act=pengRoutineSoonOpen]')].find(x=>x.dataset.id===id);
  (el||$('[data-act=careView][data-id=soon]'))?.focus({preventScroll:true})
 }
 let pengRoutineRepairOrigin=null;
 ACT.pengRoutineRepair=id=>{
  const r=routs().find(t=>String(t.id)===String(id)),need=r&&routNeeds(r);
- if(S.tab!=='life'||S.sub.life!=='rout'||careView!=='missing'||S.sheet||S.page||S.chat||!careReady()||!need)return;
+ if(S.tab!=='life'||S.sub.life!=='rout'||pengCareScope()!=='missing'||S.sheet||S.page||S.chat||!careReady()||!need)return;
  pengRoutineRepairOrigin=String(id);
  ACT.sheet('rout:'+id);
  requestAnimationFrame(()=>{if(S.sheet==='rout:'+id)$('#'+need.first)?.focus({preventScroll:false})})
@@ -8032,17 +8034,16 @@ function routNeedsRow(r){
 }
 ACT.pengCareQueue=key=>{
  if(S.tab!=='life'||S.sub.life!=='overview'||!['due','soon','missing'].includes(key))return;
- careView=key;
- pengRoomFocus('rout',`[data-act="careView"][data-id="${key}"]`,`#view [data-act=pengCareQueue][data-id="${key}"]`)
+ pengRoomFocus('rout',`[data-act="careView"][data-id="${key}"]`,`#view [data-act=pengCareQueue][data-id="${key}"]`,false,null,null,key)
 };
 ACT.careView=k=>{
  if(S.tab!=='life'||S.sub.life!=='rout'||!Object.hasOwn(CARE_VIEWS,k))return;
- careView=k;render('keep');
+ careView=k;S.pengCareRoute=null;render('keep');
  requestAnimationFrame(()=>$(`[data-act="careView"][data-id="${k}"]`)?.focus({preventScroll:true}))
 };
 {const before=zoneLife;zoneLife=function(){
  const h=before();if(S.sub.life!=='rout'||E()||!LV.life)return h;
- const rows=routs(),key=careView;if(!rows.length&&key==='all')return h;
+ const rows=routs(),key=pengCareScope();if(!rows.length&&key==='all')return h;
  const opts=Object.entries(CARE_VIEWS),view=CARE_VIEWS[key];
  const tp=document.createElement('template');tp.innerHTML=h;
  const heading=tp.content.querySelector('#peng-room-heading');if(!heading)return h;
