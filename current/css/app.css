@@ -2418,3 +2418,9 @@ html[data-skin="1"] :is(.peng-nav,.peng-today,.peng-switch,.peng-page-title),htm
 #pengRoomFindResults h4{margin:4px 0}
 #pengRoomFindResults button{min-height:44px}
 #pengRoomFindResults button small{display:block;overflow-wrap:anywhere;color:var(--ink2)}
+
+/* Keep state and location separate, including on touch screens. */
+.peng-stock-category{display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:center;gap:10px;margin:8px 0;}
+.peng-stock-category label{color:var(--ink2);font-size:.9rem}
+.peng-stock-category select{width:100%;min-width:0;min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--paper);color:var(--ink);font:inherit;}
+.peng-stock-category select:focus-visible{outline:2px solid currentColor;outline-offset:2px;}
