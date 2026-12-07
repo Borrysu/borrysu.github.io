@@ -2624,7 +2624,7 @@ ACT.done=id=>routMark(id,'done');
 ACT.saverout=id=>{if(routEditBlocked(id))return;const r=DB.rout.find(x=>x.id===id);if(!r)return;const d=($('#rDate')||{}).value||'',cyInput=($('#rCyc')||{}).value||'',c=careCycle(cyInput);
  if((d&&careDay(d)===null)||(cyInput&&c===null)){toast('請填實際日期，週期要是正整數天');return}
  if(d&&c!==null&&careDay(d)+c>2932896){toast('週期太長，無法算到期日');return}
- const patch={},undo={};if(d!==r.last){patch.last_date=d;undo.last_date=r.last||''}
+ const patch={},undo={};if(d!==r.last){patch.last_date=d;undo.last_date=Object.hasOwn(r.raw2||{},'last_date')?r.raw2.last_date:r.last||''}
  if(c!==null&&c!==r.cyc){patch.cycle_days=c;undo.cycle_days=r.raw2.cycle_days??null}
  if(!Object.keys(patch).length){closeThen(()=>toast('沒有改到資料'));return}
  routEditWrite(id,patch,{msg:'存好了',undo,close:true})};
@@ -2702,7 +2702,7 @@ ACT.ordgot=ACT.ordback=()=>toast('訂單還沒有後端，朋朋下單後會跟�
 // 例行的抽屜：設計稿的日期是寫死的，換成真的上次日期，欄位加 id 才存得回去
 {const _s=sheetHTML;sheetHTML=function(){const a=(S.sheet||'').split(':');if(a[0]!=='rout'||!LV.life)return _s();const r=DB.rout.find(x=>x.id===a[1]);if(!r)return shHead('這項不在了');
  const when=routWhen(r);
- return shHead(esc(r.name))+`${when?`<div class="peng-rout-due">${routDateText(when)}${routDateTag(when)}</div>`:''}<p style="margin-top:8px">${esc(routHistory(r,!!when))}</p><label class="f">上次做的日期<input id="rDate" data-rout-draft type="date" value="${esc(r.last)}" max="${today()}"></label><label class="f">多久一次（天）<input id="rCyc" data-rout-draft type="number" inputmode="numeric" min="1" value="${r.cyc??''}"></label><div class="btns">${B('存好這一項','saverout',r.id,'pri wide')}</div><div class="mrow">${routControl(r)}${mb('拿掉這一項','routdel',r.id)}</div>${routBox(String(r.id))}`}}
+ return shHead(esc(r.name))+`${when?`<div class="peng-rout-due">${routDateText(when)}${routDateTag(when)}</div>`:''}<p style="margin-top:8px">${esc(routHistory(r,!!when))}</p>${routUndoDateNote(r)}<label class="f">上次做的日期<input id="rDate" data-rout-draft type="date" value="${esc(r.last)}" max="${today()}"></label><label class="f">多久一次（天）<input id="rCyc" data-rout-draft type="number" inputmode="numeric" min="1" value="${r.cyc??''}"></label><div class="btns">${B('存好這一項','saverout',r.id,'pri wide')}</div><div class="mrow">${routControl(r)}${mb('拿掉這一項','routdel',r.id)}</div>${routBox(String(r.id))}`}}
 {const f=wishCard;wishCard=function(){const h=f.apply(this,arguments);return LV.life?h.replace('<small>示意圖</small>',''):h}}   // 真資料的縮圖是品名首字，不是示意圖
 WRITE.push('add','done','saverout','routdel','buy','bought','wishadd','wishdel','wishmark');
 
@@ -8186,12 +8186,26 @@ function routEditBox(only){
 }
 const routEditSame=(row,patch)=>!!row&&Object.entries(patch).every(([k,value])=>String(row[k]??'')===String(value??''));
 function routEditCurrent(m){return routEditing(m.id)===m}
+const ROUT_UNDO_DATE_TRACE=new Map();
+function routUndoDateNote(r){
+ const raw=r.raw2?.last_date,trace=ROUT_UNDO_DATE_TRACE.get(String(r.id));
+ const invalid=typeof raw==='string'&&raw&&careDay(raw)===null;
+ return (invalid?`<p class="note">原記錄的日期：${esc(clip(raw,100))}，不當作有效日期。</p>`:'')+
+  (trace?.api===LV.api?`<p class="note" role="status">${trace.uncertain?'尚未確認復原的原日期':'未復原的原日期'}：${esc(clip(trace.value,100))}。目前仍以原卡讀到的日期為準。</p>`:'')
+}
+function routKeepUndoDate(m,uncertain=false){
+ if(typeof m.cfg.undoDate==='string'&&m.cfg.undoDate)ROUT_UNDO_DATE_TRACE.set(m.id,{api:m.api,value:m.cfg.undoDate,uncertain})
+}
+function routRejectEdit(m){
+ routKeepUndoDate(m);
+ routEditFinish(m,null,false,m.cfg.undoDate?'原日期無法復原，保留你剛存的日期。可開原卡查看原記錄。':'沒存上，草稿還在。')
+}
 function routEditFinish(m,row,ok,msg){
  if(!routEditCurrent(m))return;
  if(ok){
   LIFE_READ.epoch++;
   if(Object.hasOwn(m.patch,'last_date')||Object.hasOwn(m.patch,'status')){
-   ROUT_UNDO.delete(m.id);ROUT_GUARDS.delete(m.id)
+   ROUT_UNDO_DATE_TRACE.delete(m.id);ROUT_UNDO.delete(m.id);ROUT_GUARDS.delete(m.id)
   }
   if(LV.life?.items){
    let index=LV.life.items.findIndex(x=>String(x.id)===m.id);
@@ -8204,7 +8218,7 @@ function routEditFinish(m,row,ok,msg){
  }
  const close=ok&&m.cfg.close&&m.sheet&&m.sheet===S.sheet&&JSON.stringify(routInputs())===m.input;
  ROUT_EDITS.delete(m.id);routPaint(m.id);
- const undo=ok&&m.cfg.undo?()=>routEditWrite(m.id,m.cfg.undo,{msg:'已復原',restore:m.patch.status==='dropped',expect:m.patch}):null;
+ const undo=ok&&m.cfg.undo?()=>routEditWrite(m.id,m.cfg.undo,{msg:'已復原',restore:m.patch.status==='dropped',expect:m.patch,undoDate:m.cfg.undo.last_date}):null;
  if(close)closeThen(()=>toast(msg,undo));else toast(msg,undo)
 }
 async function routEditCheck(m,manual=false,receipt=null){
@@ -8221,10 +8235,10 @@ async function routEditCheck(m,manual=false,receipt=null){
    if(!routEditCurrent(m))return;
    if(proof.seq===LIFE_READ.issued&&proof.epoch===LIFE_READ.epoch&&gone?.some(x=>x.kind==='rout'&&String(x.id)===m.id)){routEditFinish(m,null,true,m.cfg.msg);return}
   }
-  if(manual&&row){routEditFinish(m,row,false,routEditSame(row,m.before)?'清單仍是原狀態。草稿保留，可手動再存。':'原卡有別的更新。沒有重送；請核對草稿再存。');return}
+  if(manual&&row){routKeepUndoDate(m);routEditFinish(m,row,false,m.cfg.undoDate?'沒有確認原日期復原；請查看原卡的目前日期。':routEditSame(row,m.before)?'清單仍是原狀態。草稿保留，可手動再存。':'原卡有別的更新。沒有重送；請核對草稿再存。');return}
  }catch(e){}
  if(!routEditCurrent(m))return;
- m.mode='check';routPaint(m.id);toast('這筆還沒確認。草稿保留，可查編輯結果，不會重送。')
+ m.mode='check';routKeepUndoDate(m,true);routPaint(m.id);toast(m.cfg.undoDate?'還沒確認原日期是否復原，可查原卡結果，不會重送。':'這筆還沒確認。草稿保留，可查編輯結果，不會重送。')
 }
 async function routEditWrite(id,patch,cfg){
  id=String(id||'');if(!id||routEditBlocked(id)||!careReady())return;
@@ -8240,11 +8254,11 @@ async function routEditWrite(id,patch,cfg){
  try{
   const data=await m.api.lifeSet(id,'rout',patch),item=Array.isArray(data)&&data.length===1?data[0]:data;
   if(!routEditCurrent(m))return;
-  if(data===false||item?.ok===false||item?.success===false){routEditFinish(m,null,false,'沒存上，草稿還在。');return}
+  if(data===false||item?.ok===false||item?.success===false){routRejectEdit(m);return}
   if(String(item?.id||'')===id&&item?.kind==='rout'&&!isLT(item)&&routEditSame(item,patch))receipt=item;
  }catch(e){
   if(!routEditCurrent(m))return;
-  if(['forbidden','auth','state','validation','shape'].includes(e?.kind)){routEditFinish(m,null,false,'沒存上，草稿還在。');return}
+  if(['forbidden','auth','state','validation','shape'].includes(e?.kind)){routRejectEdit(m);return}
  }
  await routEditCheck(m,false,receipt)
 }
