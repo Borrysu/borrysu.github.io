@@ -392,7 +392,7 @@ function render(dir){const R=document.documentElement,previousSheet=shownSheet,s
  if(stockFocus&&document.activeElement===document.body&&S.tab==='life'&&S.sub.life==='sup'&&!S.sheet&&!S.page){
   document.querySelector('#pengStockScope [data-id="'+stockFocus+'"]')?.focus({preventScroll:true});
  }
- if(previousSheet){pengStockFindReturn(previousSheet);pengRoutineRepairReturn(previousSheet);pengDoneFindReturn(previousSheet);}
+ if(previousSheet){pengStockFindReturn(previousSheet);pengRoutineRepairReturn(previousSheet);pengDoneFindReturn(previousSheet);pengTodayReplyReturn(previousSheet);}
  try{localStorage.setItem('zl3',JSON.stringify({layout:S.layout,skin:S.skin}))}catch(e){}}
 
 /* ---------- 導航：自己記堆疊，系統返回也走同一條 ---------- */
@@ -4173,7 +4173,7 @@ async function lpLoad(fresh=false){
  if(serial!==lpSerial)return;
  const k=ms===null?'unavailable':JSON.stringify(ms.map(m=>[m.id,m.at,m.ctx,m.body]));
  lpMsgs=ms;
- if(k!==lpKey){lpKey=k;if(S.tab==='life'&&['todo','overview'].includes(S.sub.life)&&(!S.sheet||S.sheet.startsWith('lt-slot-review:'))){LV.sig='';paint()}}
+ if(k!==lpKey){lpKey=k;if(S.tab==='life'&&['todo','overview'].includes(S.sub.life)&&(!S.sheet||S.sheet.startsWith('lt-slot-review:')||S.sheet.startsWith('peng-today-reply:'))){LV.sig='';paint()}}
  return ms!==null
 }
 let lpSerial=0;
@@ -7651,12 +7651,44 @@ ACT.pengSub=id=>pengRoomFocus(id);
 ACT.lifeCapture=()=>pengRoomFocus('todo','#ltIn','#view [data-act=lifeCapture]');
 ACT.pengTodayTodo=()=>pengRoomFocus('todo',null,'#view [data-act=pengTodayTodo]');
 const pengCanChooseTodaySlot=(st)=>st?.k==='slots'&&st.slots.length>0&&S.st==='ok'&&LV.net!=='offline';
+// Today can show an exact scheduling reply without opening chat or resending the request.
+const pengReplyPrefix='peng-today-reply:';
+let pengReplyOrigin=null;
+const pengTodayHasReply=(st)=>st?.k==='picked'&&!!st.r;
+const pengTodayReplyHere=()=>S.tab==='life'&&S.sub.life==='overview'&&!S.page&&!S.chat;
+const pengTodayReplyButton=t=>`<button type="button" class="peng-schedule-link" data-act="pengTodayReply" data-id="${esc(t.id)}" aria-label="看安排回覆：${esc(t.name)}">看安排回覆<span aria-hidden="true"> ›</span></button>`;
+ACT.pengTodayReply=value=>{
+ const id=String(value||''),t=LT(id),st=t&&!t.done&&ltSt2(t);
+ if(!pengTodayReplyHere()||S.sheet||!pengTodayHasReply(st))return;
+ pengReplyOrigin=id;ACT.sheet(pengReplyPrefix+JSON.stringify([id,st.r.id,ltReplyRef(st.r)]))
+};
+function pengTodayReplyReturn(previous){
+ if(pengReplyOrigin===null||!previous.startsWith(pengReplyPrefix)||S.sheet?.startsWith(pengReplyPrefix))return;
+ const id=pengReplyOrigin;pengReplyOrigin=null;
+ if(!pengTodayReplyHere()||S.sheet)return;
+ const result=[...document.querySelectorAll('#view [data-act=pengTodayReply]')].find(x=>x.dataset.id===id);
+ (result||$('#peng-room-heading'))?.focus({preventScroll:true})
+}
+{const previous=sheetHTML;sheetHTML=function(){
+ const sheet=S.sheet||'';if(!sheet.startsWith(pengReplyPrefix))return previous();
+ const token=ltReviewParts(sheet.slice(pengReplyPrefix.length),3);
+ const t=token&&LT(token[0]),st=t&&!t.done&&ltSt2(t);
+ const title=shHead('安排回覆');
+ if(!token||!pengTodayHasReply(st)||st.r.id!==token[1]||ltReplyRef(st.r)!==token[2])
+  return title+'<p class="note">這筆回覆已更新或不在清單，關閉後回朋朋今天確認。</p>';
+ const body=String(st.r.body).replace(/^【時段單：[a-f0-9-]{36}】[ \t]*(?:\r?\n|$)/,'').trim();
+ return title+`<div class="lt-slot-review"><p class="lt-slot-label">待辦</p><p class="lt-slot-item">${esc(t.name)}</p>${t.note?`<p class="note">${esc(t.note)}</p>`:''}
+  ${st.slot?`<p class="lt-slot-label">先前交給朋朋的時間（台灣時間）</p><p class="lt-slot-item">${esc(st.slot)}</p>`:''}
+  <p class="lt-slot-label">朋朋原回覆</p><p class="peng-reply-body">${esc(body||'這則回覆沒有文字內容。')}</p>
+  ${pengOnline()?'':'<p class="note">離線，只顯示上次讀到的回覆。</p>'}<p class="note">收到回覆不等於已預約。請以這則回覆的內容為準。</p></div>`
+}}
 function pengTodayTiming(t){
  const pending=ltSlotSending.get(t.id),st=ltSt2(t),id=esc(t.id);
  if(pending)return '<small class="peng-schedule-note">時段正在交給朋朋</small>';
  if(!st)return '';
+ if(pengTodayHasReply(st))return pengTodayReplyButton(t);
  if(pengCanChooseTodaySlot(st))return `<button type="button" class="peng-schedule-link" data-act="pengTodaySlots" data-id="${id}" aria-label="看可選時段：${esc(t.name)}">看可選時段<span aria-hidden="true"> ›</span></button>`;
- const status=st.k==='wait'?(st.unverified?'還沒有能確認的時段':'等朋朋提案'):st.k==='picked'?(st.r?'朋朋已回覆，請看結果':'已交給朋朋，尚未確認預約'):st.k==='legacy'?'舊提案未核對':st.slots.length?'上次讀到有可選時段':'回覆沒有可直接選的時段';
+ const status=st.k==='wait'?(st.unverified?'還沒有能確認的時段':'等朋朋提案'):st.k==='picked'?'已交給朋朋，尚未確認預約':st.k==='legacy'?'舊提案未核對':st.slots.length?'上次讀到有可選時段':'回覆沒有可直接選的時段';
  return `<small class="peng-schedule-note">${status}</small>`;
 }
 ACT.pengTodaySlots=id=>{
@@ -7684,10 +7716,12 @@ function lifeOverview(){
  };
  const moreSlots=fresh?todo.slice(4).filter(t=>!ltSlotSending.has(t.id)&&pengCanChooseTodaySlot(ltSt2(t))):[];
  const moreSlotHTML=moreSlots.length?`<section class="peng-more-slots" aria-label="其他已有可選時段"><h4>其他已有可選時段 <span>${moreSlots.length} 筆</span></h4><ul class="peng-queue">${moreSlots.map(t=>`<li><span><b>${esc(t.name)}</b>${t.note?`<small class="peng-task-note">${esc(clip(t.note,72))}</small>`:''}</span>${pengTodayTiming(t)}</li>`).join('')}</ul></section>`:'';
+ const moreReplies=todo.slice(4).filter(t=>!ltSlotSending.has(t.id)&&pengTodayHasReply(ltSt2(t)));
+ const moreRepliesHTML=moreReplies.length?`<section class="peng-more-slots" aria-label="其他已收到安排回覆"><h4>其他已收到安排回覆 <span>${moreReplies.length} 筆</span></h4><ul class="peng-queue">${moreReplies.map(t=>`<li><span><b>${esc(t.name)}</b>${t.note?`<small class="peng-task-note">${esc(clip(t.note,72))}</small>`:''}</span>${pengTodayReplyButton(t)}</li>`).join('')}</ul></section>`:'';
  const recent=doneIds.length||checkIds.length?`<div class="peng-recent"><h4>剛才的操作</h4><ul class="peng-queue">${doneIds.map(id=>rec(id)).join('')}${checkIds.map(id=>rec(id,true)).join('')}</ul></div>`:'';
  const section=(key,title,hint,list,open,verb,empty)=>`<section class="peng-work-card peng-work-${key}" aria-label="${title}">
   <div class="peng-work-head"><div><h3>${title}</h3><p>${hint}</p></div>${has?`<span class="peng-number" aria-label="${list.length} 項">${list.length}</span>`:''}</div>
-  ${key==='todo'?moreSlotHTML:''}
+  ${key==='todo'?moreSlotHTML+moreRepliesHTML:''}
     ${list.length?`<ul class="peng-queue">${list.slice(0,4).map(x=>{const when=key==='rout'?routWhen(x):null;return `<li${key==='todo'?' class="peng-action-row"':''}><button type="button" data-act="sheet" data-id="${esc(open+x.id)}"><span><b>${esc(x.name)}</b>${key==='todo'&&x.note?`<small class="peng-task-note">${esc(x.note)}</small>`:key==='sup'?`<small class="peng-task-note">${esc(x.cat)}</small>`:routDateText(when)}</span>${key!=='todo'?(routDateTag(when)||`<span class="peng-row-verb">${verb}</span>`):''}</button>${key==='todo'?action(x)+pengTodayTiming(x):''}</li>`}).join('')}</ul>`:`<p class="peng-empty">${has?empty:'尚未讀到清單'}</p>`}
   ${key==='todo'?recent:''}
   ${key==='rout'?`<div class="mrow"><button type="button" class="peng-text" data-act="pengCareQueue" data-id="due">看全部到期${has?`（${list.length}）`:''}</button></div>
