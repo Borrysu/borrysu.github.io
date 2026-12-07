@@ -62,8 +62,41 @@ def test_browser(browser,w,h,mode):
         p.locator('#view [data-id="life:todo"][aria-pressed]').click()
         a=p.locator('#view .rowi[data-card=l7]')
         b=p.locator('#view .rowi[data-card=l15]')
+        expect(a.locator('[data-act=ltplan]')).to_be_hidden()
+        expect(b.locator('[data-act=ltplan]')).to_be_hidden()
+        a.locator('[data-act=ltScheduleToggle]').click()
         expect(a.locator('[data-act=ltplan]')).to_be_visible()
-        expect(b.locator('[data-act=ltplan]')).to_be_visible()
+        expect(b.locator('[data-act=ltplan]')).to_be_hidden()
+        # Disclosure is per original card; expanding and closing never sends.
+        a.locator('[data-act=ltownt]').click()
+        x=a.get_by_role('textbox',name='希望的時間')
+        x.fill('只屬於待辦 A 的草稿')
+        a.locator('[data-act=ltScheduleToggle]').click()
+        expect(x).to_be_hidden()
+        b.locator('[data-act=ltScheduleToggle]').click()
+        b.locator('[data-act=ltownt]').click()
+        b.get_by_role('textbox',name='希望的時間').fill('只屬於待辦 B')
+        b.locator('[data-act=ltScheduleToggle]').click()
+        a.locator('[data-act=ltScheduleToggle]').click()
+        expect(x).to_have_value('只屬於待辦 A 的草稿')
+        x.evaluate('''el=>{
+          el.focus();
+          el.dispatchEvent(new CompositionEvent('compositionstart',{bubbles:true}));
+          el.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',isComposing:true,keyCode:13,bubbles:true,cancelable:true}));
+          el.dispatchEvent(new CompositionEvent('compositionend',{bubbles:true}));
+          const event=new KeyboardEvent('keydown',{key:'Enter',isComposing:false,keyCode:229,bubbles:true,cancelable:true});
+          if(event.keyCode!==229)Object.defineProperty(event,'keyCode',{value:229});
+          el.dispatchEvent(event);
+        }''')
+        assert p.evaluate("pengTest.lookup('l7')===null"), 'Selecting Chinese text must not submit a scheduling request.'
+        expect(x).to_have_value('只屬於待辦 A 的草稿')
+        expect(x).to_be_focused()
+        b.locator('[data-act=ltScheduleToggle]').click()
+        expect(b.get_by_role('textbox',name='希望的時間')).to_have_value('只屬於待辦 B')
+        b.locator('[data-act=ltScheduleToggle]').click()
+        assert p.evaluate("pengTest.lookup('l7')===null&&pengTest.lookup('l15')===null")
+        assert p.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+        assert a.locator('[data-act=ltScheduleToggle]').bounding_box()['height']>=44
         # Real demo adapter: both ask and reply inherit the thread. No fixture write override yet.
         if w<700:
             a.locator('[data-act=ltplan]').click()
@@ -77,6 +110,8 @@ def test_browser(browser,w,h,mode):
             p.reload(wait_until='domcontentloaded')
             p.locator('#tabs [data-id=life]').click()
             p.locator('#view [data-id="life:todo"][aria-pressed]').click()
+            expect(a.locator('[data-act=ltplan]')).to_be_hidden()
+            a.locator('[data-act=ltScheduleToggle]').click()
             expect(a.locator('[data-act=ltplan]')).to_be_visible()
         p.evaluate('pengTest.install()')
         base=[ask(1,'l7',A),ask(2,'l15',B)]

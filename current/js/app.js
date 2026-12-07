@@ -5065,7 +5065,7 @@ WRITE.push('blksave','blkdone','blkhand');
 
 // 2 待辦：朋朋安排就地選時段
 const LTP='zl_lt_pick';let ltPicks={};try{ltPicks=JSON.parse(localStorage.getItem(LTP)||'{}')}catch(e){}
-const LT2={own:{}};
+const LT2={own:{},draft:new Map(),reveal:new Set()};
 // 候選必須同時有待辦對話 scope 與這一輪的識別碼；共用聊天不是可驗證的提案。
 const ltRef=m=>((String(m.body||'').match(/【時段單：([a-f0-9-]{36})】/)||[])[1]||'');
 const ltReplyRef=m=>((String(m.body||'').match(/^【時段單：([a-f0-9-]{36})】[ \t]*(?:\r?\n|$)/)||[])[1]||'');
@@ -5105,9 +5105,13 @@ function ltSt2(t){
 }
 const ltClean=s=>String(s||'').replace(/^［[^］]*］\s*/,'').replace(/\s+/g,' ').trim();
 function lt2HTML(t){const st=ltSt2(t),id=esc(t.id),own=LT2.own[t.id];
- const ownBox=own?`<div class="lt2-own"><input id="lt2In_${id}" type="text" maxlength="60" autocomplete="off" placeholder="例：11/28 下午三點、週末都可以" aria-label="希望的時間"><button type="button" class="lt2-go" data-act="ltown" data-id="${id}">請朋朋提案</button></div>`:'';
+ const named=esc(t.name);
+ const open=LT2.reveal.has(t.id);
+ const label=open?'收起安排時間':'安排時間';
+ const toggle=`<div class="lt2-entry"><button type="button" class="lt2-c lt2-entry-btn" data-act="ltScheduleToggle" data-id="${id}" aria-expanded="${open}" aria-controls="ltSchedule_${id}" aria-label="${label}：${named}">${label}</button></div>`;
+ const ownBox=own?`<div class="lt2-own"><input id="lt2In_${id}" type="text" maxlength="60" autocomplete="off" data-card-draft value="${esc(LT2.draft.get(t.id)||'')}" placeholder="例：11/28 下午三點、週末都可以" aria-label="希望的時間"><button type="button" class="lt2-go" data-act="ltown" data-id="${id}">請朋朋提案</button></div>`:'';
  const ownC=`<button type="button" class="lt2-c dim" data-act="ltownt" data-id="${id}" aria-expanded="${!!own}">${own?'收起':'提供希望時間'}</button>`;
- if(!st)return `<div class="lt2"><button type="button" class="lt2-c ask" data-act="ltplan" data-id="${id}">${bm('peng','','sm')}<span>請朋朋排時間</span></button>${ownC}</div>${ownBox}`;
+ if(!st)return toggle+`<div id="ltSchedule_${id}"${open?'':' hidden'}><div class="lt2"><button type="button" class="lt2-c ask" data-act="ltplan" data-id="${id}">${bm('peng','','sm')}<span>請朋朋排時間</span></button>${ownC}</div>${ownBox}</div>`;
  if(st.k==='wait')return `<div class="lt2"><span class="lt2-st run">${bm('peng','thinking','sm')}<span>已請朋朋排時間・${LHM(st.at)}${st.unverified?'；有回覆，尚不能確認時段':''}</span></span><button type="button" class="lt2-c dim" data-act="ltchat" data-id="${id}">看這筆待辦的對話</button>${ownC}</div>${ownBox}`;
  if(st.k==='legacy')return `<div class="lt2 col"><p>舊提案無法確認屬於這筆待辦。</p><div class="lt2-sl"><button type="button" class="lt2-c ask" data-act="ltplan" data-id="${id}">重新請朋朋排時間</button><button type="button" class="lt2-c dim" data-act="ltlegacy">看朋朋總對話</button></div></div>`;
  if(st.k==='slots')return `<div class="lt2 col">${st.slots.length?`<p class="lt2-h">${bm('peng','','sm')}<span>選定後會交給朋朋代辦（台灣時間）：</span></p>`:`<p class="lt2-h">${bm('peng','','sm')}<span>有回覆，但沒有可直接選的時段。</span></p>`}<div class="lt2-sl">${st.slots.map(s=>`<button type="button" class="lt2-c slot" data-act="ltslot" data-id="${esc(JSON.stringify([t.id,st.r.id,st.ref,s]))}">${esc(s)}</button>`).join('')}${ownC}<button type="button" class="lt2-c dim" data-act="ltchat" data-id="${id}">看朋朋回什麼</button></div></div>${ownBox}`;
@@ -5130,10 +5134,31 @@ async function ltPlan(id,preference=''){
  ltBusy.add(id);ltAsks[id]={ref,at:Date.now()};LV.sig='';paint();
  try{
   const ok=await ltSend(t,`【請朋朋安排】【逐流時段：安排】【時段單：${ref}】待辦「${t.name}」（待辦編號 ${id}）${t.note?'，備註：'+t.note:''}${preference?'，希望的時間：'+preference:''}。請先看我未來 14 天的行事曆空檔，列 2 到 3 個適合的時段給我選（台灣時間）。回覆第一行原樣帶上「【時段單：${ref}】」，每個時段另起一行，格式「時段：YYYY/MM/DD HH:MM～HH:MM」。我選定前先不要訂。要付款一律走逐流付款授權單。我的行事曆（9:00 到 21:00 之間至少 1 小時的空檔）：${free}`,preference?`請依「${preference}」提案，先不要預約`:`請幫我排「${t.name}」的時間`);
-  if(ok){delete LT2.own[id];toast('已請朋朋提案，還沒預約')}else if(old)ltAsks[id]=old;else delete ltAsks[id];
+  if(ok){if(!preference||(LT2.draft.get(id)||'').trim()===preference){
+   if(preference)LT2.draft.delete(id);
+   if(!LT2.draft.get(id))delete LT2.own[id];
+  }toast('已請朋朋提案，還沒預約')}else if(old)ltAsks[id]=old;else delete ltAsks[id];
   try{localStorage.setItem(LTA,JSON.stringify(ltAsks))}catch(e){}
  }finally{ltBusy.delete(id);LV.sig='';paint()}
 }
+ACT.ltScheduleToggle=id=>{
+ const t=LT(id);if(!t||t.done||ltSt2(t))return;
+ if(LT2.reveal.has(id))LT2.reveal.delete(id);else LT2.reveal.add(id);
+ LV.sig='';paint();
+ const row=document.getElementById('ltSchedule_'+id);
+ row?.previousElementSibling?.querySelector('[data-act=ltScheduleToggle]')?.focus({preventScroll:true});
+};
+const ltOwnField=el=>el?.id?.startsWith('lt2In_');
+const ltOwnIme=new WeakSet();
+function ltOwnDraft(el){
+ if(!ltOwnField(el))return;
+ const id=el.id.slice(6);
+ if(!LT(id))return;
+ if(el.value)LT2.draft.set(id,el.value.slice(0,60));else LT2.draft.delete(id);
+}
+document.addEventListener('input',e=>ltOwnDraft(e.target));
+document.addEventListener('compositionstart',e=>{if(ltOwnField(e.target))ltOwnIme.add(e.target)});
+document.addEventListener('compositionend',e=>{if(ltOwnField(e.target)){ltOwnIme.delete(e.target);ltOwnDraft(e.target)}});
 ACT.ltplan=id=>ltPlan(id);
 ACT.ltslot=async v=>{
  let key;try{key=JSON.parse(v)}catch(e){return}
@@ -5157,7 +5182,12 @@ ACT.ltownt=id=>{LT2.own[id]=!LT2.own[id];LV.sig='';paint();if(LT2.own[id])setTim
 ACT.ltown=id=>{const x=document.getElementById('lt2In_'+id),v=x?x.value.trim():'';if(!v){toast('寫一下想要的時間');if(x)x.focus();return}if(x)x.blur();ltPlan(id,v.slice(0,60))};
 ACT.ltchat=(id,el)=>openChat('peng','lt:'+id,el,null);
 ACT.ltlegacy=(_,el)=>openChat('peng','',el,null);
-document.addEventListener('keydown',e=>{const t=e.target;if(e.key!=='Enter'||e.isComposing||!t||!t.id||t.id.indexOf('lt2In_')!==0)return;e.preventDefault();ACT.ltown(t.id.slice(6))});
+document.addEventListener('keydown',e=>{
+ const t=e.target;
+ // Some WebKit input methods report compositionend before the Enter used to select text.
+ if(e.key!=='Enter'||e.defaultPrevented||e.repeat||!ltOwnField(t)||e.isComposing||e.keyCode===229||ltOwnIme.has(t))return;
+ e.preventDefault();ACT.ltown(t.id.slice(6));
+});
 setInterval(()=>{if(document.hidden||S.tab!=='life'||S.sub.life!=='todo'||S.sheet||!LV.life)return;if(ltodos().some(t=>{if(t.done)return false;const s=ltSt2(t);return s&&(s.k==='wait'||s.k==='slots'||(s.k==='picked'&&!s.r))})){lpAt=0;lpLoad()}},60000);   // 2026-11-24 DB 降載：8 秒改 60 秒
 WRITE.push('ltplan','ltslot','ltown');
 
