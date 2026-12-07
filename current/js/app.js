@@ -394,7 +394,7 @@ function render(dir){const R=document.documentElement,previousSheet=shownSheet,s
  if(stockFocus&&document.activeElement===document.body&&S.tab==='life'&&S.sub.life==='sup'&&!S.sheet&&!S.page){
   document.querySelector('#pengStockScope [data-id="'+stockFocus+'"]')?.focus({preventScroll:true});
  }
- if(previousSheet){pengStockFindReturn(previousSheet);pengRoutineRepairReturn(previousSheet);pengRoutineSoonReturn(previousSheet);pengRoutineFindReturn(previousSheet);pengDoneFindReturn(previousSheet);pengTodayReplyReturn(previousSheet);pengCrossFindReturn(previousSheet);}
+ if(previousSheet){pengStockFindReturn(previousSheet);pengRoutineRepairReturn(previousSheet);pengRoutineSoonReturn(previousSheet);pengRoutineFindReturn(previousSheet);pengDoneFindReturn(previousSheet);pengTodayReplyReturn(previousSheet);pengCrossFindReturn(previousSheet);pengTodayExpandReturn(previousSheet);}
  try{localStorage.setItem('zl3',JSON.stringify({layout:S.layout,skin:S.skin}))}catch(e){}}
 
 /* ---------- 導航：自己記堆疊，系統返回也走同一條 ---------- */
@@ -7802,6 +7802,32 @@ ACT.pengTodaySlots=id=>{
  pengRoomFocus('todo',`#view .rowi[data-card="${key}"] [data-act=ltSlotReview]`,`#view [data-act=pengTodaySlots][data-id="${key}"]`,false,String(id));
 };
 ACT.pengBackToday=()=>{if(H.at(-1)?.pengReturn&&S.tab==='life'&&!S.sheet&&!S.page)back()};
+let pengTodayExpandOrigin=null;
+const pengTodayInView=()=>S.tab==='life'&&S.sub.life==='overview'&&!S.page&&!S.chat;
+ACT.pengTodayExpandedOpen=(id,el)=>{
+ if(!pengTodayInView()||S.sheet||!el?.closest('#view .peng-today'))return;
+ const group=el.closest('.peng-work-card')?.id;
+ if(!group)return;
+ pengTodayExpandOrigin={id,group};ACT.sheet(id)
+};
+function pengTodayExpandReturn(previous){
+ const origin=pengTodayExpandOrigin;if(!origin||S.sheet===origin.id)return;
+ pengTodayExpandOrigin=null;
+ if(previous!==origin.id||!pengTodayInView()||S.sheet)return;
+ const trigger=[...(document.getElementById(origin.group)?.querySelectorAll('ul.peng-today-list button[data-act=sheet],ul.peng-today-list button[data-act=pengTodayExpandedOpen]')||[])].find(el=>el.dataset.id===origin.id&&!el.closest('[hidden]'));
+ const key=origin.group.replace('peng-today-group-',''),fallback=['todo','rout','sup'].includes(key)&&$('#view [data-act="pengTodayExpand"][data-id="'+key+'"]');
+ (trigger||fallback||$('#peng-room-heading'))?.focus({preventScroll:true})
+}
+const PENG_TODAY_FIRST=4;
+const pengTodayExpanded=key=>!!S.open['pengTodayOpen:'+key];
+ACT.pengTodayExpand=key=>{
+ if(!['todo','rout','sup'].includes(key)||S.tab!=='life'||S.sub.life!=='overview'||S.page||S.sheet||S.chat||!LV.life)return;
+ const button='#view [data-act="pengTodayExpand"][data-id="'+key+'"]';
+ if(!$(button))return;
+ S.open['pengTodayOpen:'+key]=!pengTodayExpanded(key);
+ render('keep');
+ ($(button)||$('#peng-room-heading'))?.focus({preventScroll:true})
+};
 function lifeOverview(){
  const has=!!LV.life&&!E(),fresh=has&&S.st!=='offline'&&LV.net!=='offline';
  const todo=has?ltodos().filter(t=>!t.done):[],allRoutine=has?routs():[],routine=routByDate(allRoutine.filter(routDue)),stock=has?tobuy():[];
@@ -7816,19 +7842,24 @@ function lifeOverview(){
   const t=LT(id)||pengTodoOp(id)?.t||PENG_RECENT.get(id);if(!t)return '';
   return `<li class="peng-action-row"><span class="peng-recent-name"><b>${esc(t.name)}</b>${t.note?`<small>${esc(t.note)}</small>`:''}<small>${check?'尚未確認':'已完成'}</small></span>${action({...t,id},true)}</li>`
  };
- const moreSlots=fresh?todo.slice(4).filter(t=>!ltSlotSending.has(t.id)&&pengCanChooseTodaySlot(ltSt2(t))):[];
+ const extraTodo=pengTodayExpanded('todo')?[]:todo.slice(PENG_TODAY_FIRST);
+ const moreSlots=fresh?extraTodo.filter(t=>!ltSlotSending.has(t.id)&&pengCanChooseTodaySlot(ltSt2(t))):[];
  const moreSlotHTML=moreSlots.length?`<section class="peng-more-slots" aria-label="其他已有可選時段"><h4>其他已有可選時段 <span>${moreSlots.length} 筆</span></h4><ul class="peng-queue">${moreSlots.map(t=>`<li><span><b>${esc(t.name)}</b>${t.note?`<small class="peng-task-note">${esc(clip(t.note,72))}</small>`:''}</span>${pengTodayTiming(t)}</li>`).join('')}</ul></section>`:'';
- const moreReplies=todo.slice(4).filter(t=>!ltSlotSending.has(t.id)&&pengTodayHasReply(pengTodayReadReply(t)));
+ const moreReplies=extraTodo.filter(t=>!ltSlotSending.has(t.id)&&pengTodayHasReply(pengTodayReadReply(t)));
  const moreRepliesHTML=moreReplies.length?`<section class="peng-more-slots" aria-label="其他已收到安排回覆"><h4>其他已收到安排回覆 <span>${moreReplies.length} 筆</span></h4><ul class="peng-queue">${moreReplies.map(t=>`<li><span><b>${esc(t.name)}</b>${t.note?`<small class="peng-task-note">${esc(clip(t.note,72))}</small>`:''}</span>${pengTodayReplyButton(t)}</li>`).join('')}</ul></section>`:'';
  const recent=doneIds.length||checkIds.length?`<div class="peng-recent"><h4>剛才的操作</h4><ul class="peng-queue">${doneIds.map(id=>rec(id)).join('')}${checkIds.map(id=>rec(id,true)).join('')}</ul></div>`:'';
- const section=(key,title,hint,list,open,verb,empty)=>`<section class="peng-work-card peng-work-${key}" aria-label="${title}">
+ const section=(key,title,hint,list,open,verb,empty)=>{const full=pengTodayExpanded(key),listId='peng-today-list-'+key,more=Math.max(0,list.length-PENG_TODAY_FIRST);
+ const row=(x,extra)=>{const when=key==='rout'?routWhen(x):null;return `<li${key==='todo'?' class="peng-action-row"':''}><button type="button" data-act="${extra?'pengTodayExpandedOpen':'sheet'}" data-id="${esc(open+x.id)}"><span><b>${esc(x.name)}</b>${key==='todo'&&x.note?`<small class="peng-task-note">${esc(x.note)}</small>`:key==='sup'?`<small class="peng-task-note">${esc(x.cat)}</small>`:routDateText(when)}</span>${key!=='todo'?(routDateTag(when)||`<span class="peng-row-verb">${verb}</span>`):''}</button>${key==='todo'?action(x)+pengTodayTiming(x):''}</li>`};
+ return `<section id="peng-today-group-${key}" class="peng-work-card peng-work-${key}" aria-label="${title}">
   <div class="peng-work-head"><div><h3>${title}</h3><p>${hint}</p></div>${has?`<span class="peng-number" aria-label="${list.length} 項">${list.length}</span>`:''}</div>
   ${key==='todo'?moreSlotHTML+moreRepliesHTML:''}
-    ${list.length?`<ul class="peng-queue">${list.slice(0,4).map(x=>{const when=key==='rout'?routWhen(x):null;return `<li${key==='todo'?' class="peng-action-row"':''}><button type="button" data-act="sheet" data-id="${esc(open+x.id)}"><span><b>${esc(x.name)}</b>${key==='todo'&&x.note?`<small class="peng-task-note">${esc(x.note)}</small>`:key==='sup'?`<small class="peng-task-note">${esc(x.cat)}</small>`:routDateText(when)}</span>${key!=='todo'?(routDateTag(when)||`<span class="peng-row-verb">${verb}</span>`):''}</button>${key==='todo'?action(x)+pengTodayTiming(x):''}</li>`}).join('')}</ul>`:`<p class="peng-empty">${has?empty:'尚未讀到清單'}</p>`}
+    ${list.length?`<ul id="${listId}" class="peng-queue peng-today-list">${list.slice(0,PENG_TODAY_FIRST).map(x=>row(x,false)).join('')}</ul>`:`<p class="peng-empty">${has?empty:'尚未讀到清單'}</p>`}
+  ${more?`<button type="button" class="peng-today-expand" data-act="pengTodayExpand" data-id="${key}" aria-controls="${listId}-extra" aria-expanded="${full}" aria-label="${full?'收起':'展開'}${title}">${full?'收起清單':'再看 '+more+' 項'} <span aria-hidden="true">${full?'⌃':'⌄'}</span></button>`:''}
+  ${more?`<ul id="${listId}-extra" class="peng-queue peng-today-list"${full?'':' hidden'}>${full?list.slice(PENG_TODAY_FIRST).map(x=>row(x,true)).join(''):''}</ul>`:''}
   ${key==='todo'?recent:''}
   ${key==='rout'?`<div class="mrow"><button type="button" class="peng-text" data-act="pengCareQueue" data-id="due">看全部到期${has?`（${list.length}）`:''}</button>${has?`<button type="button" class="peng-text" data-act="pengCareQueue" data-id="soon">看接下來 7 天（${soonCount}）</button>`:''}</div>
   ${pendingCare?`<div class="peng-recent"><p class="note">另有 ${pendingCare} 項${careHasError?'日期或週期要核對':'缺日期或週期'}，不列入到期。</p><button type="button" class="peng-text" data-act="pengCareQueue" data-id="missing">看待補資料（${pendingCare}）</button></div>`:''}`:key==='sup'?`<button type="button" class="peng-text" data-act="pengStockQueue" data-id="need"${has?'':' disabled'}>${has?`看要補貨（${list.length}）`:'備品清單尚未讀到'}</button>`:`<button type="button" class="peng-text" data-act="pengTodayTodo">看全部待辦</button>`}
- </section>`;
+ </section>`};
  return `<div class="peng-today" aria-label="今天的生活安排">
    <div class="peng-today-head"><p>先做眼前的事；想買和到貨到購物看。</p><button type="button" class="peng-primary" data-act="lifeCapture"${fresh?'':' disabled'}><span aria-hidden="true">＋</span> 新增待辦</button></div>
    ${pengCrossFindControl()}
