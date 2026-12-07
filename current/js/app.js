@@ -8271,8 +8271,28 @@ WRITE.push('careRead');
 const CARE_VIEWS={
  all:{title:'全部',hint:'按原本分類顯示。'},
  due:{title:'到期',hint:'只列能確認的到期日，較早到期的排前面。',empty:'目前沒有確認到期的例行。',match:routDue},
- soon:{title:'接下來 7 天',hint:'從明天起算，到期日近的排前面；不含今天已到期。',empty:'接下來 7 天沒有已知到期的例行。',match:routSoon},
+ soon:{title:'接下來 7 天',hint:'按台灣日期分組，只顯示有已知到期項目的日期，不含今天。',empty:'接下來 7 天沒有已知到期的例行。',match:routSoon},
  missing:{title:'待補資料',hint:'直接補缺少的欄位；無法確認到期的例行留在這裡。',empty:'目前沒有缺日期或週期的例行。',match:r=>!!routNeeds(r)}
+};
+// Read-only agenda uses the same validated civil-day date as the original cards.
+function pengWeekAgenda(items,mode,row){
+ const groups=new Map();
+ for(const r of items){
+  const when=routWhen(r);if(!when||when.gap<1||when.gap>7)continue;
+  const g=groups.get(when.iso)||{when,items:[]};g.items.push(r);groups.set(when.iso,g)
+ }
+ const days=[...groups.values()];
+ if(!days.length)return '';
+ const title=when=>'週'+'日一二三四五六'[new Date(when.at*864e5).getUTCDay()]+' '+when.short;
+ const target=when=>'peng-week-'+mode+'-'+when.iso;
+ return `<nav class="peng-week-days" aria-label="跳到到期日期">${days.map(({when,items})=>`<button type="button" data-act="pengWeekJump" data-id="${target(when)}" aria-controls="${target(when)}"><span>${title(when)}</span><small>${items.length} 項</small></button>`).join('')}</nav>`+
+ days.map(({when,items})=>`<section class="peng-week-day" aria-labelledby="${target(when)}"><h3 id="${target(when)}" tabindex="-1"><time datetime="${when.iso}">${title(when)}</time><span>${items.length} 項</span></h3>${mode==='search'?'<ul class="peng-queue">':'<div class="rows stg">'}${items.map(row).join('')}${mode==='search'?'</ul>':'</div>'}</section>`).join('')
+}
+ACT.pengWeekJump=(id,button)=>{
+ if(S.tab!=='life'||S.sub.life!=='rout'||pengCareScope()!=='soon'||S.sheet||S.page||S.chat||!button?.closest('#view .peng-week-days'))return;
+ const h=document.getElementById(id);
+ if(!h?.matches('.peng-week-day h3')||h.closest('[hidden]')||button.getAttribute('aria-controls')!==id)return;
+ h.focus({preventScroll:true});h.scrollIntoView({block:'start',behavior:'instant'})
 };
 let careView='all';
 // A Today shortcut is temporary. A deliberate filter choice is remembered for regular entry.
@@ -8340,7 +8360,7 @@ ACT.careView=k=>{
  }
  if(key==='all'){if(original)original.id='peng-care-list';return tp.innerHTML}
  const q=tp.content.querySelector('.peng-care-queue');
- const body=`<section class="sec peng-care-matches" id="peng-care-list" aria-label="${view.title}例行">${items.length?`<div class="rows stg">${items.map(r=>key==='missing'?routNeedsRow(r):routRow(r,key)).join('')}</div>`:`<p class="note">${view.empty}</p>`}</section>`;
+ const body=`<section class="sec peng-care-matches" id="peng-care-list" aria-label="${view.title}例行">${items.length?key==='soon'?pengWeekAgenda(items,'list',r=>routRow(r,'soon')):`<div class="rows stg">${items.map(r=>key==='missing'?routNeedsRow(r):routRow(r,key)).join('')}</div>`:`<p class="note">${view.empty}</p>`}</section>`;
  q.insertAdjacentHTML('afterend',swDecorate(body));original?.remove();
  return tp.innerHTML
 }}
@@ -8369,11 +8389,12 @@ function pengRoutineFindPaint(root=$('#view')){
  const hits=active?pengRoutineFindRows(query):[];
  const message=active?(hits.length?`「${CARE_VIEWS[scope].title}」找到 ${hits.length} 項。`:`「${CARE_VIEWS[scope].title}」沒有符合的例行。`):'依名稱、分類或備註搜尋目前的篩選。';
  if(status.textContent!==message+stale)status.textContent=message+stale;
- const next=hits.length?'<ul class="peng-queue">'+hits.map(r=>{
+ const row=r=>{
   const category=rcat(r),when=routWhen(r),need=routNeeds(r);
   const date=when?routDateText(when):esc([need?.date,need?.cycle].filter(Boolean).join('・')||'沒有可確認的到期日');
   return `<li><button type="button" data-act="pengRoutineFindOpen" data-id="${esc(r.id)}" aria-label="例行資料：${esc(r.name)}，${esc(category)}"><span><b>${esc(r.name)}</b><small>${esc(category)}・${date}</small></span></button></li>`
- }).join('')+'</ul>':'';
+ };
+ const next=hits.length?(scope==='soon'?pengWeekAgenda(hits,'search',row):'<ul class="peng-queue">'+hits.map(row).join('')+'</ul>'):'';
  if(out.innerHTML!==next)out.innerHTML=next
 }
 function pengRoutineFindInput(input){
