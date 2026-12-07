@@ -2393,3 +2393,5 @@ html[data-skin="1"] :is(.peng-nav,.peng-today,.peng-switch,.peng-page-title),htm
 .peng-more-slots li{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding-block:7px}
 .peng-more-slots li:first-child{border-top:0}
 .peng-more-slots li>span{min-width:0;flex:1 1 126px;overflow-wrap:anywhere}
+
+#peng-care-list [data-act=pengRoutineRepair]{min-width:44px;min-height:46px;white-space:nowrap}
