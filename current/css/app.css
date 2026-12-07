@@ -2407,3 +2407,8 @@ html[data-skin="1"] :is(.peng-nav,.peng-today,.peng-switch,.peng-page-title),htm
 .peng-care-categories{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:4px 0 9px}
 .peng-care-categories button,.peng-care-categories select{min-height:44px;max-width:100%;overflow-wrap:anywhere}
 .peng-care-categories button[aria-pressed=true]{border-color:var(--ink);color:var(--ink);font-weight:750}
+
+.peng-room-fresh{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;margin:0 0 8px;padding:0 2px}
+.peng-room-fresh p{font-size:.84rem;line-height:1.45;color:var(--ink2);margin:4px 0;min-width:0}
+.peng-room-fresh button{min-height:44px;white-space:normal}
+.peng-room-fresh [aria-disabled=true]{opacity:.65;cursor:default}
