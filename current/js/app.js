@@ -369,6 +369,7 @@ function render(dir){const R=document.documentElement,stockFocus=document.active
  renderProto();renderTabs();$('#offline').hidden=S.st!=='offline';
  const v=$('#view'),vh=viewHTML();if(v.__h!==vh||!v.firstChild){if(v.firstChild&&v.__h&&(!dir||dir==='keep'))morphInto(v,vh);else v.innerHTML=vh;v.__h=vh}v.className='';   /* v177：畫面字串沒變就不重寫，不然補丁加上的頭像會被清掉再閃一下 */
  if(S.tab==='life'&&S.sub.life==='wish')pengWishSearchPaint(v);
+ if(S.tab==='life'&&S.sub.life==='todo')pengTodoFindPaint(v);
  if(dir&&dir!=='keep'){void v.offsetWidth;v.className=dir}
  const pg=$('#page'),sh=$('#sheet'),sc=$('#scrim'),bgs=[v,$('#top'),$('#dock'),document.querySelector('.tabs')];
  if(S.page){const ph=pageHTML();if(pg.__h!==ph||pg.hidden||!pg.firstChild){if(!pg.hidden&&pg.firstChild&&shownPage===S.page)morphInto(pg,ph);else pg.innerHTML=ph;pg.__h=ph}pg.hidden=false;if(shownPage!==S.page){if(!shownPage){pg.scrollTop=0;requestAnimationFrame(()=>pg.classList.add('in'))}const b=$('#pBack');if(b&&!S.sheet)b.focus({preventScroll:true})}}
@@ -3034,12 +3035,45 @@ function ltCaptureBox(){
  <button type="button" class="btn ghost" data-act="ltCaptureClose"${q.reading?' disabled':''}>結束核對，不重送</button>
  ${current&&q.checked&&!q.matches?.length?`<button type="button" class="btn ghost" data-act="ltCaptureNew"${q.reading||!pengOnline()?' disabled':''}>我確認要另存一筆</button>`:''}</div></section>`
 }
+let pengTodoQuery='';
+const pengTodoFindIme=new WeakSet();
+function pengTodoFindPaint(root=$('#view')){
+ const input=root?.querySelector('#pengTodoFind');if(!input)return;
+ const words=pengWishNorm(pengTodoQuery).split(/\s+/).filter(Boolean),has=words.length>0;
+ const ids=has?new Set(ltodos().filter(t=>!t.done&&words.every(q=>[t.name,t.note].some(v=>pengWishNorm(v).includes(q)))).map(t=>String(t.id))):null;
+ let found=0;
+ for(const row of root.querySelectorAll('#pengTodoList .rows > .rowi[data-card]')){
+  const show=!ids||ids.has(row.dataset.card);row.hidden=!show;if(show)found++;
+ }
+ const status=root.querySelector('#pengTodoFindStatus'),empty=root.querySelector('#pengTodoEmpty');
+ const offline=LV.life&&!pengOnline();
+ const msg=!LV.life?'還沒讀到清單，不能搜尋。':has
+  ?(found?'找到 '+found+' 項未完成的待辦。':'沒有符合的未完成待辦。')+(offline?' 這是上次讀到的清單。':'')
+  :'搜尋名稱或備註。已完成的待辦不列入搜尋。';
+ if(status&&status.textContent!==msg)status.textContent=msg;
+ if(empty)empty.hidden=has;
+ const clear=root.querySelector('[data-act=pengTodoFindClear]');if(clear)clear.disabled=!input.value;
+}
+ACT.pengTodoFindClear=()=>{
+ const el=$('#pengTodoFind');
+ if(!el||S.tab!=='life'||S.sub.life!=='todo'||S.sheet||S.page||S.chat)return;
+ pengTodoQuery='';el.value='';pengTodoFindPaint();el.focus({preventScroll:true});
+};
+document.addEventListener('compositionstart',e=>{if(e.target?.id==='pengTodoFind')pengTodoFindIme.add(e.target)});
+document.addEventListener('compositionend',e=>{
+ const el=e.target;if(el?.id!=='pengTodoFind')return;
+ pengTodoFindIme.delete(el);pengTodoQuery=el.value;pengTodoFindPaint();
+});
+document.addEventListener('input',e=>{
+ const el=e.target;if(el?.id!=='pengTodoFind'||e.isComposing||pengTodoFindIme.has(el))return;
+ pengTodoQuery=el.value;pengTodoFindPaint();
+});
 function todoHTML(){const a=ltodos(),open=a.filter(t=>!t.done),checks=pengTodoOps().filter(([id,m])=>(m.mode==='check'&&(!LT(id)||LT(id).done))||(m.mode==='failed'&&LT(id)?.done)),checkIds=new Set(checks.map(([id])=>id)),done=a.filter(t=>t.done&&!checkIds.has(t.id)),gone=E()?[]:ltGone(),od=!!S.open.ltdone,og=!!S.open.ltgone;
  let h=`<div class="wadd"><label class="vh" for="ltIn">新增待辦</label><input id="ltIn" data-card-draft type="text" value="${esc(LTDRAFT.text)}" placeholder="要做的事，例：預約牙醫" enterkeyhint="done" autocomplete="off" maxlength="200"><button class="btn pri" data-act="ltadd"${LTDRAFT.saving||LTDRAFT.pending||!pengOnline()?' disabled':''}>${LTDRAFT.saving?'新增中…':'加進去'}</button></div><span class="vh" role="status">${LTDRAFT.saving?'正在新增待辦':''}</span>${S.err==='lt'?'<p class="err" role="alert">▲ 還沒寫字。寫要做的事就好。</p>':''}`;
  if(!LV.life||!pengOnline())h+=`<p class="note" role="status">${LV.life?'目前離線，可看上次讀到的待辦。':'尚未讀到待辦，不能判斷是否有未完成事項。'}</p>`;
  h+=ltCaptureBox();
  if(checks.length)h+=`<section class="sec" aria-label="待確認的操作">${sh('','待確認的操作') }<ul class="peng-queue">${checks.map(([id,m])=>{const t=LT(id)||m.t;return `<li class="peng-action-row"><span class="peng-recent-name"><b>${esc(t.name)}</b><small>${m.mode==='failed'?'清單仍是已完成':m.status==='done'?'完成尚未確認':'復原尚未確認'}</small></span>${pengTodoAction({...t,id},m.status!=='done')}</li>`}).join('')}</ul></section>`;
- h+=open.length?`<section class="sec" style="margin-top:14px"><h2 class="vh">待辦，新的在上面</h2><div class="rows stg">${open.map(todoRow).join('')}</div></section>`:LV.life?emptyBox('沒有未完成的待辦','想到要做的事寫在上面，做完點一下打勾。'):'';
+ h+=`<section class="peng-shop-panel peng-todo-find-panel" aria-label="搜尋待辦清單"><h3><label for="pengTodoFind">找未完成的待辦</label></h3><div class="wadd"><input id="pengTodoFind" type="search" value="${esc(pengTodoQuery)}" placeholder="輸入名稱或備註" maxlength="100" autocomplete="off" enterkeyhint="search" aria-controls="pengTodoList"${LV.life?'':' disabled'}><button type="button" class="btn" data-act="pengTodoFindClear">清除搜尋</button></div><p id="pengTodoFindStatus" role="status"></p></section><section id="pengTodoList" class="sec" style="margin-top:14px"><h2 class="vh">未完成待辦，新的在上面</h2>${open.length?`<div class="rows stg">${open.map(todoRow).join('')}</div>`:LV.life?`<div id="pengTodoEmpty">${emptyBox('沒有未完成的待辦','想到要做的事寫在上面，做完點一下打勾。')}</div>`:''}</section>`;
  if(done.length)h+=`<section class="sec"><div class="rows"><div class="rowi"><button class="rowb" data-act="open" data-id="ltdone" aria-expanded="${od}"><span class="tx"><b>做完的 ${done.length} 項</b></span><span class="rt"><span class="chev" aria-hidden="true">${od?'⌃':'⌄'}</span></span></button></div>${od?done.map(t=>`<div class="rowi" data-card="${esc(t.id)}"><div class="rowb"><button class="tx" data-act="sheet" data-id="ltodo:${esc(t.id)}" style="min-height:44px"><b style="font-weight:500"><s>${esc(t.name)}</s></b></button><span class="rt">${pengTodoAction(t,true)}</span></div></div>`).join(''):''}</div></section>`;
  if(gone.length)h+=`<section class="sec"><div class="rows"><div class="rowi"><button class="rowb" data-act="open" data-id="ltgone" aria-expanded="${og}"><span class="tx"><b>最近刪掉的 ${gone.length} 項</b><small>72 小時內可以救回</small></span><span class="rt"><span class="chev" aria-hidden="true">${og?'⌃':'⌄'}</span></span></button></div>${og?gone.map(t=>`<div class="rowi"><div class="rowb"><span class="tx"><b style="font-weight:500">${esc(t.name)}</b></span><span class="rt">${mb('↺ 救回','ltrestore',t.id)}</span></div></div>`).join(''):''}</div></section>`;
  return h}
