@@ -371,6 +371,7 @@ function render(dir){const R=document.documentElement,previousSheet=shownSheet,s
  if(S.tab==='life'&&S.sub.life==='wish')pengWishSearchPaint(v);
  if(S.tab==='life'&&S.sub.life==='todo'){pengTodoFindPaint(v);pengDoneFindPaint(v)}
  if(S.tab==='life'&&S.sub.life==='sup')pengStockFindPaint(v);
+ if(S.tab==='life'&&S.sub.life==='rout')pengRoutineFindPaint(v);
  if(dir&&dir!=='keep'){void v.offsetWidth;v.className=dir}
  const pg=$('#page'),sh=$('#sheet'),sc=$('#scrim'),bgs=[v,$('#top'),$('#dock'),document.querySelector('.tabs')];
  if(S.page){const ph=pageHTML();if(pg.__h!==ph||pg.hidden||!pg.firstChild){if(!pg.hidden&&pg.firstChild&&shownPage===S.page)morphInto(pg,ph);else pg.innerHTML=ph;pg.__h=ph}pg.hidden=false;if(shownPage!==S.page){if(!shownPage){pg.scrollTop=0;requestAnimationFrame(()=>pg.classList.add('in'))}const b=$('#pBack');if(b&&!S.sheet)b.focus({preventScroll:true})}}
@@ -392,7 +393,7 @@ function render(dir){const R=document.documentElement,previousSheet=shownSheet,s
  if(stockFocus&&document.activeElement===document.body&&S.tab==='life'&&S.sub.life==='sup'&&!S.sheet&&!S.page){
   document.querySelector('#pengStockScope [data-id="'+stockFocus+'"]')?.focus({preventScroll:true});
  }
- if(previousSheet){pengStockFindReturn(previousSheet);pengRoutineRepairReturn(previousSheet);pengRoutineSoonReturn(previousSheet);pengDoneFindReturn(previousSheet);pengTodayReplyReturn(previousSheet);}
+ if(previousSheet){pengStockFindReturn(previousSheet);pengRoutineRepairReturn(previousSheet);pengRoutineSoonReturn(previousSheet);pengRoutineFindReturn(previousSheet);pengDoneFindReturn(previousSheet);pengTodayReplyReturn(previousSheet);}
  try{localStorage.setItem('zl3',JSON.stringify({layout:S.layout,skin:S.skin}))}catch(e){}}
 
 /* ---------- 導航：自己記堆疊，系統返回也走同一條 ---------- */
@@ -8040,6 +8041,7 @@ function routNeedsRow(r){
 }
 ACT.pengCareQueue=key=>{
  if(S.tab!=='life'||S.sub.life!=='overview'||!['due','soon','missing'].includes(key))return;
+ pengRoutineShortcutQueries[key]='';
  pengRoomFocus('rout',`[data-act="careView"][data-id="${key}"]`,`#view [data-act=pengCareQueue][data-id="${key}"]`,false,null,null,key)
 };
 ACT.careView=k=>{
@@ -8069,6 +8071,69 @@ ACT.careView=k=>{
  q.insertAdjacentHTML('afterend',swDecorate(body));original?.remove();
  return tp.innerHTML
 }}
+
+// Routine search is a local view of the selected queue; collapsed groups and Today links stay intact.
+let pengRoutineQuery='',pengRoutineFindOrigin=null;
+const pengRoutineShortcutQueries={due:'',soon:'',missing:''},pengRoutineIme=new WeakSet();
+const pengRoutineCurrentQuery=()=>S.pengCareRoute?pengRoutineShortcutQueries[S.pengCareRoute]||'':pengRoutineQuery;
+function pengRoutineFindRows(query){
+ const scope=pengCareScope(), view=CARE_VIEWS[scope];
+ const words=pengWishNorm(query).split(/\s+/).filter(Boolean);
+ if(!words.length)return [];
+ const rows=routs().filter(r=>(!view.match||view.match(r))&&words.every(q=>[r.name,rcat(r),r.raw2?.note].some(x=>pengWishNorm(x).includes(q))));
+ return scope==='due'||scope==='soon'?routByDate(rows):rows
+}
+function pengRoutineFindPaint(root=$('#view')){
+ const input=root?.querySelector('#pengRoutineFind'),out=root?.querySelector('#pengRoutineMatches'),list=root?.querySelector('#peng-care-list'),status=root?.querySelector('#pengRoutineFindStatus');
+ if(!input||!out||!list||!status)return;
+ const query=pengRoutineCurrentQuery(), active=!!pengWishNorm(query);
+ if(input.value!==query&&!pengRoutineIme.has(input))input.value=query;
+ const clear=root.querySelector('[data-act=pengRoutineFindClear]');
+ if(clear)clear.disabled=!query;
+ const stale=LV.net==='offline'||S.st==='offline'?' 離線，僅查上次讀到的例行。':'';
+ const scope=pengCareScope();
+ out.hidden=!active;list.hidden=active;
+ const hits=active?pengRoutineFindRows(query):[];
+ const message=active?(hits.length?`「${CARE_VIEWS[scope].title}」找到 ${hits.length} 項。`:`「${CARE_VIEWS[scope].title}」沒有符合的例行。`):'依名稱、分類或備註搜尋目前的篩選。';
+ if(status.textContent!==message+stale)status.textContent=message+stale;
+ const next=hits.length?'<ul class="peng-queue">'+hits.map(r=>{
+  const category=rcat(r),when=routWhen(r),need=routNeeds(r);
+  const date=when?routDateText(when):esc([need?.date,need?.cycle].filter(Boolean).join('・')||'沒有可確認的到期日');
+  return `<li><button type="button" data-act="pengRoutineFindOpen" data-id="${esc(r.id)}" aria-label="例行資料：${esc(r.name)}，${esc(category)}"><span><b>${esc(r.name)}</b><small>${esc(category)}・${date}</small></span></button></li>`
+ }).join('')+'</ul>':'';
+ if(out.innerHTML!==next)out.innerHTML=next
+}
+function pengRoutineFindInput(input){
+ if(S.pengCareRoute)pengRoutineShortcutQueries[S.pengCareRoute]=input.value;
+ else pengRoutineQuery=input.value;
+ pengRoutineFindPaint()
+}
+ACT.pengRoutineFindClear=()=>{
+ const input=$('#pengRoutineFind');if(!input)return;
+ input.value='';pengRoutineFindInput(input);input.focus({preventScroll:true})
+};
+ACT.pengRoutineFindOpen=id=>{
+ if(S.sheet||S.page||S.chat||S.tab!=='life'||S.sub.life!=='rout'||!pengRoutineFindRows(pengRoutineCurrentQuery()).some(r=>String(r.id)===String(id)))return;
+ pengRoutineFindOrigin=String(id);ACT.sheet('rout:'+id)
+};
+function pengRoutineFindReturn(previous){
+ const id=pengRoutineFindOrigin;if(id===null||S.sheet==='rout:'+id)return;
+ pengRoutineFindOrigin=null;
+ if(previous!=='rout:'+id||S.sheet||S.page||S.chat||S.tab!=='life'||S.sub.life!=='rout')return;
+ const out=$('#pengRoutineMatches'),target=out&&!out.hidden&&[...out.querySelectorAll('[data-act=pengRoutineFindOpen]')].find(el=>el.dataset.id===id);
+ (target||$('#pengRoutineFind'))?.focus({preventScroll:true})
+}
+document.addEventListener('compositionstart',e=>{if(e.target?.id==='pengRoutineFind')pengRoutineIme.add(e.target)});
+document.addEventListener('compositionend',e=>{if(e.target?.id!=='pengRoutineFind')return;pengRoutineIme.delete(e.target);pengRoutineFindInput(e.target)});
+document.addEventListener('input',e=>{if(e.target?.id==='pengRoutineFind'&&!e.isComposing&&!pengRoutineIme.has(e.target))pengRoutineFindInput(e.target)});
+{const before=zoneLife;zoneLife=function(){
+ const h=before();if(S.sub.life!=='rout'||E()||!LV.life)return h;
+ const t=document.createElement('template');t.innerHTML=h;
+ const list=t.content.querySelector('#peng-care-list');if(!list)return h;
+ list.insertAdjacentHTML('beforebegin',`<section class="peng-shop-panel" aria-label="搜尋例行清單"><h3><label for="pengRoutineFind">找例行</label></h3><div class="wadd"><input id="pengRoutineFind" type="search" value="${esc(pengRoutineCurrentQuery())}" placeholder="輸入名稱、分類或備註" maxlength="100" autocomplete="off" enterkeyhint="search" aria-controls="pengRoutineMatches"><button type="button" class="btn" data-act="pengRoutineFindClear">清除搜尋</button></div><p id="pengRoutineFindStatus" role="status"></p></section><section id="pengRoutineMatches" class="sec" aria-label="符合的例行" hidden></section>`);
+ return t.innerHTML
+}}
+
 // Stock marks and request drafts are separate actions; neither view nor mark sends a message.
 const SUP_OP=new Map(),SUP_UNDO=new Map(),SUP_GUARDS=new Map(),SUP_EDITS=new Map(),SUP_RETRY=new Map();
 const supSnap=row=>({need:row.need===true,last_date:row.last_date||''});
