@@ -8818,29 +8818,39 @@ WRITE.push('routRead','routUndo');
 
 // Today reaches the exact restock queue. The shelf and shopping remain separate.
 const PENG_STOCK_LABELS={all:'全部',need:'要補貨',ready:'家裡還有'};
-let pengStockScope='all',pengStockQuery='',pengStockFindOrigin=null;
+let pengStockScope='all',pengStockQuery='',pengStockCategory='',pengStockFindOrigin=null;
+// Use the original category, not the shelf's display fallback, to keep missing categories distinct.
+const pengStockCatKey=u=>{const c=CLN(u.raw2?.cat);return c?'group:'+c:'missing'};
+const pengStockCatLabel=k=>k==='missing'?'未填分類':k.slice(6)+(k==='group:未填分類'?'（已填）':'');
+function pengStockCatOptions(selected){
+ const keys=[...new Set(sups().map(pengStockCatKey))];
+ return '<option value="">所有分類</option>'+[...new Set([...keys,...(selected?[selected]:[])])].sort((a,b)=>a==='missing'?1:b==='missing'?-1:pengStockCatLabel(a).localeCompare(pengStockCatLabel(b),'zh-Hant')).map(k=>'<option value="'+esc(k)+'"'+(k===selected?' selected':'')+'>'+esc(pengStockCatLabel(k))+'</option>').join('')
+}
 const pengStockViewScope=()=>S.pengStockRoute??pengStockScope;
 const pengStockIme=new WeakSet();
 function pengStockFindPaint(root=$('#view')){
  const input=root?.querySelector('#pengStockFind'),out=root?.querySelector('#pengStockMatches'),list=root?.querySelector('#peng-stock-list'),status=root?.querySelector('#pengStockFindStatus');
  if(!input||!out||!list||!status)return;
  const scope=pengStockViewScope(),paused=S.pengStockRoute!==null&&S.pengStockRoute!==undefined;
- const words=pengWishNorm(pengStockQuery).split(/\s+/).filter(Boolean),active=!!words.length&&!paused;
+ const words=pengWishNorm(pengStockQuery).split(/\s+/).filter(Boolean),category=paused?'':pengStockCategory,active=!!(words.length||category)&&!paused;
+ const select=root.querySelector('#pengStockCategory');if(select&&select.value!==category)select.value=category;
  const button=root.querySelector('[data-act=pengStockFindClear]'),resume=root.querySelector('[data-act=pengStockFindResume]');
  if(button)button.disabled=!input.value;
- if(resume)resume.hidden=!paused||!words.length;
+ if(resume){resume.hidden=!paused||!(words.length||pengStockCategory);resume.textContent=pengStockCategory?'用回原本的篩選':'用原關鍵字篩選'}
  out.hidden=!active;list.hidden=active;
  const offline=careReady()?'':' 離線，僅查上次讀到的備品。';
  if(!active){
   out.innerHTML='';
-  status.textContent=(paused&&words.length?'從「今天」先顯示全部要補貨；原關鍵字還在，原範圍是「'+PENG_STOCK_LABELS[pengStockScope]+'」。':'依名稱、分類或備註搜尋目前篩選的備品。')+offline;
+  status.textContent=(paused&&(words.length||pengStockCategory)?(pengStockCategory?'從「今天」先顯示全部要補貨；原本的搜尋和分類篩選還在。':'從「今天」先顯示全部要補貨；原關鍵字還在。'):'可選分類，也能依名稱、分類或備註搜尋。')+offline;
   return
  }
- const hits=sups().filter(u=>(scope==='all'||(scope==='need'?u.buy:!u.buy))&&words.every(q=>[u.name,u.cat,u.raw2?.note].some(v=>pengWishNorm(v).includes(q))));
- status.textContent=(hits.length?'「'+PENG_STOCK_LABELS[scope]+'」找到 '+hits.length+' 項。':'「'+PENG_STOCK_LABELS[scope]+'」中沒有符合的備品。')+offline;
+ const hits=sups().filter(u=>(!category||pengStockCatKey(u)===category)&&(scope==='all'||(scope==='need'?u.buy:!u.buy))&&words.every(q=>[u.name,u.cat,u.raw2?.note].some(v=>pengWishNorm(v).includes(q))));
+ const scopeLabel=PENG_STOCK_LABELS[scope]+(category?'／'+pengStockCatLabel(category):'');
+ status.textContent=(hits.length?'「'+scopeLabel+'」找到 '+hits.length+' 項。':'「'+scopeLabel+'」中沒有符合的備品。')+offline;
  const next=hits.length?'<ul class="peng-queue">'+hits.map(u=>{
+  const categoryName=pengStockCatLabel(pengStockCatKey(u));
   const note=String(u.raw2?.note??'').replace(/\s+/g,' ').trim(),short=[...note];
-  return `<li><button type="button" data-act="pengStockFindOpen" data-id="${esc(u.id)}" aria-label="備品資料：${esc(u.name)}，${esc(u.cat)}"${note?' aria-describedby="stock-find-note-'+esc(u.id)+'"':''}><span><b>${esc(u.name)}</b><small>${esc(u.cat)}・${u.buy?'要補貨':'家裡還有'}</small>${note?`<small id="stock-find-note-${esc(u.id)}">${esc(short.slice(0,90).join('')+(short.length>90?'…':''))}</small>`:''}</span></button></li>`
+  return `<li><button type="button" data-act="pengStockFindOpen" data-id="${esc(u.id)}" aria-label="備品資料：${esc(u.name)}，${esc(categoryName)}"${note?' aria-describedby="stock-find-note-'+esc(u.id)+'"':''}><span><b>${esc(u.name)}</b><small>${esc(categoryName)}・${u.buy?'要補貨':'家裡還有'}</small>${note?`<small id="stock-find-note-${esc(u.id)}">${esc(short.slice(0,90).join('')+(short.length>90?'…':''))}</small>`:''}</span></button></li>`
  }).join('')+'</ul>':'';
  if(out.innerHTML!==next)out.innerHTML=next;
 }
@@ -8861,9 +8871,15 @@ ACT.pengStockFindClear=()=>{
 };
 ACT.pengStockFindResume=()=>{
  const input=$('#pengStockFind');if(!input)return;
- S.pengStockRoute=null;render('keep');$('#pengStockFind')?.focus({preventScroll:true})
+ S.pengStockRoute=null;render('keep');$(pengStockCategory?'#pengStockCategory':'#pengStockFind')?.focus({preventScroll:true})
 };
 function pengStockFindInput(input){pengStockQuery=input.value;pengStockScope=pengStockViewScope();S.pengStockRoute=null;pengStockFindPaint()}
+document.addEventListener('change',e=>{
+ const sel=e.target;if(sel?.id!=='pengStockCategory'||S.sheet||S.page||S.chat||S.tab!=='life'||S.sub.life!=='sup')return;
+ const next=sel.value;if(next&&next!==pengStockCategory&&!sups().some(u=>pengStockCatKey(u)===next))return;
+ pengStockScope=pengStockViewScope();S.pengStockRoute=null;pengStockCategory=next;render('keep');
+ $('#pengStockCategory')?.focus({preventScroll:true})
+});
 document.addEventListener('compositionstart',e=>{if(e.target?.id==='pengStockFind')pengStockIme.add(e.target)});
 document.addEventListener('compositionend',e=>{if(e.target?.id!=='pengStockFind')return;pengStockIme.delete(e.target);pengStockFindInput(e.target)});
 document.addEventListener('input',e=>{if(e.target?.id==='pengStockFind'&&!e.isComposing&&!pengStockIme.has(e.target))pengStockFindInput(e.target)});
@@ -8891,7 +8907,7 @@ ACT.pengStockFilter=id=>{
    const mark=t.content.querySelector('[data-stock-part="ready"]');mark?.insertAdjacentHTML('beforeend','<p class="note">沒有尚有庫存的備品。可切回全部或要補貨。</p>')
   }
  }
- t.content.querySelector('#peng-stock-filters')?.insertAdjacentHTML('beforeend',`<section class="peng-shop-panel" aria-label="搜尋備品清單"><h3><label for="pengStockFind">找備品</label></h3><div class="wadd"><input id="pengStockFind" type="search" value="${esc(pengStockQuery)}" placeholder="輸入名稱、分類或備註" maxlength="100" autocomplete="off" enterkeyhint="search" aria-controls="pengStockMatches"><button type="button" class="btn" data-act="pengStockFindClear">清除搜尋</button></div><p id="pengStockFindStatus" role="status"></p><button type="button" class="btn" hidden data-act="pengStockFindResume">用原關鍵字篩選</button></section><section id="pengStockMatches" class="sec" aria-label="符合的備品" hidden></section>`);
+ t.content.querySelector('#peng-stock-filters')?.insertAdjacentHTML('beforeend',`<section class="peng-shop-panel" aria-label="搜尋備品清單"><h3><label for="pengStockFind">找備品</label></h3><div class="peng-stock-category"><label for="pengStockCategory">依分類</label><select id="pengStockCategory" aria-controls="pengStockMatches">${pengStockCatOptions(S.pengStockRoute?'':pengStockCategory)}</select></div><div class="wadd"><input id="pengStockFind" type="search" value="${esc(pengStockQuery)}" placeholder="輸入名稱、分類或備註" maxlength="100" autocomplete="off" enterkeyhint="search" aria-controls="pengStockMatches"><button type="button" class="btn" data-act="pengStockFindClear">清除搜尋</button></div><p id="pengStockFindStatus" role="status"></p><button type="button" class="btn" hidden data-act="pengStockFindResume">用回原本的篩選</button></section><section id="pengStockMatches" class="sec" aria-label="符合的備品" hidden></section>`);
  const parts=[...t.content.querySelectorAll('[data-stock-part]')],content=document.createElement('section');
  content.id='peng-stock-list';content.setAttribute('aria-label',PENG_STOCK_LABELS[scope]+'備品');
  if(parts.length){parts[0].before(content);content.append(...parts)}
