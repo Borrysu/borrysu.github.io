@@ -5148,12 +5148,17 @@ ACT.ltScheduleToggle=id=>{
  const row=document.getElementById('ltSchedule_'+id);
  row?.previousElementSibling?.querySelector('[data-act=ltScheduleToggle]')?.focus({preventScroll:true});
 };
-document.addEventListener('input',e=>{
- const el=e.target;if(!el?.id?.startsWith('lt2In_'))return;
+const ltOwnField=el=>el?.id?.startsWith('lt2In_');
+const ltOwnIme=new WeakSet();
+function ltOwnDraft(el){
+ if(!ltOwnField(el))return;
  const id=el.id.slice(6);
  if(!LT(id))return;
  if(el.value)LT2.draft.set(id,el.value.slice(0,60));else LT2.draft.delete(id);
-});
+}
+document.addEventListener('input',e=>ltOwnDraft(e.target));
+document.addEventListener('compositionstart',e=>{if(ltOwnField(e.target))ltOwnIme.add(e.target)});
+document.addEventListener('compositionend',e=>{if(ltOwnField(e.target)){ltOwnIme.delete(e.target);ltOwnDraft(e.target)}});
 ACT.ltplan=id=>ltPlan(id);
 ACT.ltslot=async v=>{
  let key;try{key=JSON.parse(v)}catch(e){return}
@@ -5177,7 +5182,12 @@ ACT.ltownt=id=>{LT2.own[id]=!LT2.own[id];LV.sig='';paint();if(LT2.own[id])setTim
 ACT.ltown=id=>{const x=document.getElementById('lt2In_'+id),v=x?x.value.trim():'';if(!v){toast('寫一下想要的時間');if(x)x.focus();return}if(x)x.blur();ltPlan(id,v.slice(0,60))};
 ACT.ltchat=(id,el)=>openChat('peng','lt:'+id,el,null);
 ACT.ltlegacy=(_,el)=>openChat('peng','',el,null);
-document.addEventListener('keydown',e=>{const t=e.target;if(e.key!=='Enter'||e.isComposing||!t||!t.id||t.id.indexOf('lt2In_')!==0)return;e.preventDefault();ACT.ltown(t.id.slice(6))});
+document.addEventListener('keydown',e=>{
+ const t=e.target;
+ // Some WebKit input methods report compositionend before the Enter used to select text.
+ if(e.key!=='Enter'||e.defaultPrevented||e.repeat||!ltOwnField(t)||e.isComposing||e.keyCode===229||ltOwnIme.has(t))return;
+ e.preventDefault();ACT.ltown(t.id.slice(6));
+});
 setInterval(()=>{if(document.hidden||S.tab!=='life'||S.sub.life!=='todo'||S.sheet||!LV.life)return;if(ltodos().some(t=>{if(t.done)return false;const s=ltSt2(t);return s&&(s.k==='wait'||s.k==='slots'||(s.k==='picked'&&!s.r))})){lpAt=0;lpLoad()}},60000);   // 2026-11-24 DB 降載：8 秒改 60 秒
 WRITE.push('ltplan','ltslot','ltown');
 

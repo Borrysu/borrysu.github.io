@@ -79,6 +79,18 @@ def test_browser(browser,w,h,mode):
         b.locator('[data-act=ltScheduleToggle]').click()
         a.locator('[data-act=ltScheduleToggle]').click()
         expect(x).to_have_value('只屬於待辦 A 的草稿')
+        x.evaluate('''el=>{
+          el.focus();
+          el.dispatchEvent(new CompositionEvent('compositionstart',{bubbles:true}));
+          el.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',isComposing:true,keyCode:13,bubbles:true,cancelable:true}));
+          el.dispatchEvent(new CompositionEvent('compositionend',{bubbles:true}));
+          const event=new KeyboardEvent('keydown',{key:'Enter',isComposing:false,keyCode:229,bubbles:true,cancelable:true});
+          if(event.keyCode!==229)Object.defineProperty(event,'keyCode',{value:229});
+          el.dispatchEvent(event);
+        }''')
+        assert p.evaluate("pengTest.lookup('l7')===null"), 'Selecting Chinese text must not submit a scheduling request.'
+        expect(x).to_have_value('只屬於待辦 A 的草稿')
+        expect(x).to_be_focused()
         b.locator('[data-act=ltScheduleToggle]').click()
         expect(b.get_by_role('textbox',name='希望的時間')).to_have_value('只屬於待辦 B')
         b.locator('[data-act=ltScheduleToggle]').click()
