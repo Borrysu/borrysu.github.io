@@ -4106,7 +4106,7 @@ async function lpLoad(fresh=false){
  if(serial!==lpSerial)return;
  const k=ms===null?'unavailable':JSON.stringify(ms.map(m=>[m.id,m.at,m.ctx,m.body]));
  lpMsgs=ms;
- if(k!==lpKey){lpKey=k;if(S.tab==='life'&&S.sub.life==='todo'&&(!S.sheet||S.sheet.startsWith('lt-slot-review:'))){LV.sig='';paint()}}
+ if(k!==lpKey){lpKey=k;if(S.tab==='life'&&['todo','overview'].includes(S.sub.life)&&(!S.sheet||S.sheet.startsWith('lt-slot-review:'))){LV.sig='';paint()}}
  return ms!==null
 }
 let lpSerial=0;
@@ -5259,7 +5259,7 @@ document.addEventListener('keydown',e=>{
  if(e.key!=='Enter'||e.defaultPrevented||e.repeat||!ltOwnField(t)||e.isComposing||e.keyCode===229||ltOwnIme.has(t))return;
  e.preventDefault();ACT.ltown(t.id.slice(6));
 });
-setInterval(()=>{if(document.hidden||S.tab!=='life'||S.sub.life!=='todo'||S.sheet||!LV.life)return;if(ltodos().some(t=>{if(t.done)return false;const s=ltSt2(t);return s&&(s.k==='wait'||s.k==='slots'||(s.k==='picked'&&!s.r))})){lpAt=0;lpLoad()}},60000);   // 2026-11-24 DB 降載：8 秒改 60 秒
+setInterval(()=>{if(document.hidden||S.tab!=='life'||!['todo','overview'].includes(S.sub.life)||S.sheet||!LV.life)return;if(ltodos().some(t=>{if(t.done)return false;const s=ltSt2(t);return s&&(s.k==='wait'||s.k==='slots'||(s.k==='picked'&&!s.r))})){lpAt=0;lpLoad()}},60000);   // 2026-11-24 DB 降載：8 秒改 60 秒
 WRITE.push('ltplan','ltslot','ltown');
 
 // 3 想買詳情重排
@@ -7556,11 +7556,29 @@ ACT.pengSection=(id,button)=>{
 ACT.pengSub=id=>pengRoomFocus(id);
 ACT.lifeCapture=()=>pengRoomFocus('todo','#ltIn','#view [data-act=lifeCapture]');
 ACT.pengTodayTodo=()=>pengRoomFocus('todo',null,'#view [data-act=pengTodayTodo]');
+function pengTodayTiming(t){
+ const pending=ltSlotSending.get(t.id),st=ltSt2(t),id=esc(t.id);
+ if(pending)return '<small class="peng-schedule-note">時段正在交給朋朋</small>';
+ if(!st)return '';
+ if(st.k==='slots'&&st.slots.length&&S.st==='ok'&&LV.net!=='offline')return `<button type="button" class="peng-schedule-link" data-act="pengTodaySlots" data-id="${id}" aria-label="看可選時段：${esc(t.name)}">看可選時段<span aria-hidden="true"> ›</span></button>`;
+ const status=st.k==='wait'?(st.unverified?'還沒有能確認的時段':'等朋朋提案'):st.k==='picked'?(st.r?'朋朋已回覆，請看結果':'已交給朋朋，尚未確認預約'):st.k==='legacy'?'舊提案未核對':st.slots.length?'上次讀到有可選時段':'回覆沒有可直接選的時段';
+ return `<small class="peng-schedule-note">${status}</small>`;
+}
+ACT.pengTodaySlots=id=>{
+ const t=LT(id),st=t&&!t.done&&ltSt2(t);
+ if(S.tab!=='life'||S.sub.life!=='overview'||S.sheet||S.page||S.chat||st?.k!=='slots'||!st.slots.length||S.st!=='ok'||LV.net==='offline'){
+  toast('目前不能確認有可選時段');return
+ }
+ const key=CSS.escape(String(id)),words=pengWishNorm(pengTodoQuery).split(/\s+/).filter(Boolean);
+ if(!words.every(q=>[t.name,t.note].some(v=>pengWishNorm(v).includes(q))))pengTodoQuery='';
+ pengRoomFocus('todo',`#view .rowi[data-card="${key}"] [data-act=ltSlotReview]`,`#view [data-act=pengTodaySlots][data-id="${key}"]`);
+};
 ACT.pengBackToday=()=>{if(H.at(-1)?.pengReturn&&S.tab==='life'&&!S.sheet&&!S.page)back()};
 function lifeOverview(){
  const has=!!LV.life&&!E(),fresh=has&&S.st!=='offline'&&LV.net!=='offline';
  const todo=has?ltodos().filter(t=>!t.done):[],allRoutine=has?routs():[],routine=routByDate(allRoutine.filter(routDue)),stock=has?tobuy():[];
  const pendingCare=allRoutine.filter(r=>routRatio(r)<0).length;
+ if(fresh&&todo.length&&S.tab==='life'&&S.sub.life==='overview')lpLoad();
  const doneIds=has?[...PENG_RECENT.keys()].reverse().filter(id=>LT(id)?.done):[];
  const checkIds=has?pengTodoOps().filter(([id,m])=>m.mode==='check'&&!todo.some(t=>t.id===id)&&!doneIds.includes(id)).map(([id])=>id):[];
  const action=pengTodoAction;
@@ -7571,7 +7589,7 @@ function lifeOverview(){
  const recent=doneIds.length||checkIds.length?`<div class="peng-recent"><h4>剛才的操作</h4><ul class="peng-queue">${doneIds.map(id=>rec(id)).join('')}${checkIds.map(id=>rec(id,true)).join('')}</ul></div>`:'';
  const section=(key,title,hint,list,open,verb,empty)=>`<section class="peng-work-card peng-work-${key}" aria-label="${title}">
   <div class="peng-work-head"><div><h3>${title}</h3><p>${hint}</p></div>${has?`<span class="peng-number" aria-label="${list.length} 項">${list.length}</span>`:''}</div>
-    ${list.length?`<ul class="peng-queue">${list.slice(0,4).map(x=>{const when=key==='rout'?routWhen(x):null;return `<li${key==='todo'?' class="peng-action-row"':''}><button type="button" data-act="sheet" data-id="${esc(open+x.id)}"><span><b>${esc(x.name)}</b>${key==='todo'&&x.note?`<small class="peng-task-note">${esc(x.note)}</small>`:key==='sup'?`<small class="peng-task-note">${esc(x.cat)}</small>`:routDateText(when)}</span>${key!=='todo'?(routDateTag(when)||`<span class="peng-row-verb">${verb}</span>`):''}</button>${key==='todo'?action(x):''}</li>`}).join('')}</ul>`:`<p class="peng-empty">${has?empty:'尚未讀到清單'}</p>`}
+    ${list.length?`<ul class="peng-queue">${list.slice(0,4).map(x=>{const when=key==='rout'?routWhen(x):null;return `<li${key==='todo'?' class="peng-action-row"':''}><button type="button" data-act="sheet" data-id="${esc(open+x.id)}"><span><b>${esc(x.name)}</b>${key==='todo'&&x.note?`<small class="peng-task-note">${esc(x.note)}</small>`:key==='sup'?`<small class="peng-task-note">${esc(x.cat)}</small>`:routDateText(when)}</span>${key!=='todo'?(routDateTag(when)||`<span class="peng-row-verb">${verb}</span>`):''}</button>${key==='todo'?action(x)+pengTodayTiming(x):''}</li>`}).join('')}</ul>`:`<p class="peng-empty">${has?empty:'尚未讀到清單'}</p>`}
   ${key==='todo'?recent:''}
   ${key==='rout'?`<div class="mrow"><button type="button" class="peng-text" data-act="pengCareQueue" data-id="due">看全部到期${has?`（${list.length}）`:''}</button></div>
   ${pendingCare?`<div class="peng-recent"><p class="note">另有 ${pendingCare} 項缺日期或週期，不列入到期。</p><button type="button" class="peng-text" data-act="pengCareQueue" data-id="missing">看待補資料（${pendingCare}）</button></div>`:''}`:key==='sup'?`<button type="button" class="peng-text" data-act="pengStockQueue" data-id="need"${has?'':' disabled'}>${has?`看要補貨（${list.length}）`:'備品清單尚未讀到'}</button>`:`<button type="button" class="peng-text" data-act="pengTodayTodo">看全部待辦</button>`}
