@@ -2380,3 +2380,5 @@ html[data-skin="1"] :is(.peng-nav,.peng-today,.peng-switch,.peng-page-title),htm
  .wc-row .wc-sp,.wc-row .wc-m,.wc-row .wc-d,.wc-row .wc-ps{grid-column:1/-1;overflow-wrap:anywhere;min-width:0}
  .wc-row .wc-sp{display:none}
 }
+#pengTodoList .rowi[data-peng-todo-pin]{border-inline-start:3px solid var(--ok)}
+#pengTodoShortcutNotice{border-inline-start:2px solid var(--ok);padding-inline-start:8px}
