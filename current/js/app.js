@@ -7594,17 +7594,18 @@ ACT.pengSection=(id,button)=>{
 ACT.pengSub=id=>pengRoomFocus(id);
 ACT.lifeCapture=()=>pengRoomFocus('todo','#ltIn','#view [data-act=lifeCapture]');
 ACT.pengTodayTodo=()=>pengRoomFocus('todo',null,'#view [data-act=pengTodayTodo]');
+const pengCanChooseTodaySlot=(st)=>st?.k==='slots'&&st.slots.length>0&&S.st==='ok'&&LV.net!=='offline';
 function pengTodayTiming(t){
  const pending=ltSlotSending.get(t.id),st=ltSt2(t),id=esc(t.id);
  if(pending)return '<small class="peng-schedule-note">時段正在交給朋朋</small>';
  if(!st)return '';
- if(st.k==='slots'&&st.slots.length&&S.st==='ok'&&LV.net!=='offline')return `<button type="button" class="peng-schedule-link" data-act="pengTodaySlots" data-id="${id}" aria-label="看可選時段：${esc(t.name)}">看可選時段<span aria-hidden="true"> ›</span></button>`;
+ if(pengCanChooseTodaySlot(st))return `<button type="button" class="peng-schedule-link" data-act="pengTodaySlots" data-id="${id}" aria-label="看可選時段：${esc(t.name)}">看可選時段<span aria-hidden="true"> ›</span></button>`;
  const status=st.k==='wait'?(st.unverified?'還沒有能確認的時段':'等朋朋提案'):st.k==='picked'?(st.r?'朋朋已回覆，請看結果':'已交給朋朋，尚未確認預約'):st.k==='legacy'?'舊提案未核對':st.slots.length?'上次讀到有可選時段':'回覆沒有可直接選的時段';
  return `<small class="peng-schedule-note">${status}</small>`;
 }
 ACT.pengTodaySlots=id=>{
  const t=LT(id),st=t&&!t.done&&ltSt2(t);
- if(S.tab!=='life'||S.sub.life!=='overview'||S.sheet||S.page||S.chat||st?.k!=='slots'||!st.slots.length||S.st!=='ok'||LV.net==='offline'){
+ if(S.tab!=='life'||S.sub.life!=='overview'||S.sheet||S.page||S.chat||!pengCanChooseTodaySlot(st)||ltSlotSending.has(t.id)){
   toast('目前不能確認有可選時段');return
  }
  const key=CSS.escape(String(id));
@@ -7623,9 +7624,12 @@ function lifeOverview(){
   const t=LT(id)||pengTodoOp(id)?.t||PENG_RECENT.get(id);if(!t)return '';
   return `<li class="peng-action-row"><span class="peng-recent-name"><b>${esc(t.name)}</b>${t.note?`<small>${esc(t.note)}</small>`:''}<small>${check?'尚未確認':'已完成'}</small></span>${action({...t,id},true)}</li>`
  };
+ const moreSlots=fresh?todo.slice(4).filter(t=>!ltSlotSending.has(t.id)&&pengCanChooseTodaySlot(ltSt2(t))):[];
+ const moreSlotHTML=moreSlots.length?`<section class="peng-more-slots" aria-label="其他已有可選時段"><h4>其他已有可選時段 <span>${moreSlots.length} 筆</span></h4><ul class="peng-queue">${moreSlots.map(t=>`<li><span><b>${esc(t.name)}</b>${t.note?`<small class="peng-task-note">${esc(clip(t.note,72))}</small>`:''}</span>${pengTodayTiming(t)}</li>`).join('')}</ul></section>`:'';
  const recent=doneIds.length||checkIds.length?`<div class="peng-recent"><h4>剛才的操作</h4><ul class="peng-queue">${doneIds.map(id=>rec(id)).join('')}${checkIds.map(id=>rec(id,true)).join('')}</ul></div>`:'';
  const section=(key,title,hint,list,open,verb,empty)=>`<section class="peng-work-card peng-work-${key}" aria-label="${title}">
   <div class="peng-work-head"><div><h3>${title}</h3><p>${hint}</p></div>${has?`<span class="peng-number" aria-label="${list.length} 項">${list.length}</span>`:''}</div>
+  ${key==='todo'?moreSlotHTML:''}
     ${list.length?`<ul class="peng-queue">${list.slice(0,4).map(x=>{const when=key==='rout'?routWhen(x):null;return `<li${key==='todo'?' class="peng-action-row"':''}><button type="button" data-act="sheet" data-id="${esc(open+x.id)}"><span><b>${esc(x.name)}</b>${key==='todo'&&x.note?`<small class="peng-task-note">${esc(x.note)}</small>`:key==='sup'?`<small class="peng-task-note">${esc(x.cat)}</small>`:routDateText(when)}</span>${key!=='todo'?(routDateTag(when)||`<span class="peng-row-verb">${verb}</span>`):''}</button>${key==='todo'?action(x)+pengTodayTiming(x):''}</li>`}).join('')}</ul>`:`<p class="peng-empty">${has?empty:'尚未讀到清單'}</p>`}
   ${key==='todo'?recent:''}
   ${key==='rout'?`<div class="mrow"><button type="button" class="peng-text" data-act="pengCareQueue" data-id="due">看全部到期${has?`（${list.length}）`:''}</button></div>
