@@ -4163,15 +4163,20 @@ function calFree(days){const out=[],now=new Date(),t0=new Date();t0.setHours(0,0
   out.push(`${lab}${all.length?'（整天有：'+all.map(e=>e.n).join('、')+'）':''}${fr.length?' 空：'+fr.map(r=>hm2(r[0])+'-'+hm2(r[1])).join('、'):' 沒有空檔'}`)}
  return out}
 const LTA='zl_lt_ask';let ltAsks={};try{ltAsks=JSON.parse(localStorage.getItem(LTA)||'{}')}catch(e){}
-let lpMsgs=null,lpKey='',lpAt=0;
+let lpMsgs=null,lpKey='',lpAt=0,lpOwner=null,lpReplyCache=null,lpReadState='unknown';
 async function lpLoad(fresh=false){
- if(!LV.api||!LV.api.msgs)return;
+ const api=LV.api;if(!api?.msgs)return;
+ if(lpOwner!==api){lpOwner=api;lpMsgs=null;lpReplyCache=null;lpReadState='unknown';lpKey='';lpAt=0}
  if(!fresh&&Date.now()-lpAt<8000)return;
  lpAt=Date.now();
- const serial=++lpSerial;let ms=null;
- try{ms=(await LV.api.msgs(null,'peng','all')).filter(m=>m.ctx.startsWith('lt:')||m.kind==='user'&&m.body.includes('【請朋朋安排】'))}catch(e){}
- if(serial!==lpSerial)return;
- const k=ms===null?'unavailable':JSON.stringify(ms.map(m=>[m.id,m.at,m.ctx,m.body]));
+ const serial=++lpSerial;let ms=null,readState='stale';
+ try{ms=(await api.msgs(null,'peng','all')).filter(m=>m.ctx.startsWith('lt:')||m.kind==='user'&&m.body.includes('【請朋朋安排】'));readState='fresh'}
+ catch(e){if(e?.kind==='auth'||e?.kind==='forbidden'||[401,403].includes(e?.status))readState='auth'}
+ if(serial!==lpSerial||api!==LV.api)return false;
+ const k=readState+':'+(ms===null?'':JSON.stringify(ms.map(m=>[m.id,m.at,m.ctx,m.body])));
+ lpReadState=readState;
+ if(readState==='fresh'||readState==='auth')lpReplyCache=ms;
+ // The last reply is only for reading on Today. Failed reads never authorize writes.
  lpMsgs=ms;
  if(k!==lpKey){lpKey=k;if(S.tab==='life'&&['todo','overview'].includes(S.sub.life)&&(!S.sheet||S.sheet.startsWith('lt-slot-review:')||S.sheet.startsWith('peng-today-reply:'))){LV.sig='';paint()}}
  return ms!==null
@@ -5187,8 +5192,8 @@ function ltSlots(txt,requestedAt,now=Date.now()){
  }
  return out
 }
-function ltSt2(t){
- const ctx='lt:'+t.id,ms=(lpMsgs||[]).filter(m=>m.ctx===ctx&&ltRecent(m.at,14)&&!String(m.body).includes('【測試】')).sort((a,b)=>a.id-b.id);
+function ltSt2(t,messages=lpOwner===LV.api?lpMsgs:null){
+ const ctx='lt:'+t.id,ms=(messages||[]).filter(m=>m.ctx===ctx&&ltRecent(m.at,14)&&!String(m.body).includes('【測試】')).sort((a,b)=>a.id-b.id);
  const qs=ms.filter(m=>m.kind==='user'&&ltKind(m)&&ltRef(m));
  const q=qs.at(-1),la=ltAsks[t.id],lp=ltPicks[t.id];
  const local=ltRecent(la?.at,1)&&(!q||la.ref!==ltRef(q)&&la.at>=q.at);
@@ -5200,7 +5205,7 @@ function ltSt2(t){
   if(r)return {k:'slots',slots:ltSlots(r.body,q.at),r,ref};
   return {k:'wait',at:q.at,unverified:ms.some(m=>m.id>q.id&&m.at>=q.at&&m.kind==='bot'&&!ltReplyRef(m))}
  }
- const legacy=(lpMsgs||[]).some(m=>m.kind==='user'&&ltRecent(m.at,14)&&m.body.includes('【請朋朋安排】')&&m.body.includes(`（待辦編號 ${t.id}）`));
+ const legacy=(messages||[]).some(m=>m.kind==='user'&&ltRecent(m.at,14)&&m.body.includes('【請朋朋安排】')&&m.body.includes(`（待辦編號 ${t.id}）`));
  if(legacy||ltRecent(la,1))return {k:'legacy'};
  return null
 }
@@ -7655,10 +7660,12 @@ const pengCanChooseTodaySlot=(st)=>st?.k==='slots'&&st.slots.length>0&&S.st==='o
 const pengReplyPrefix='peng-today-reply:';
 let pengReplyOrigin=null;
 const pengTodayHasReply=(st)=>st?.k==='picked'&&!!st.r;
+const pengTodayReadReply=t=>lpOwner===LV.api&&LV.net!=='auth'&&lpReadState!=='auth'&&t&&!t.done
+ ?ltSt2(t,lpReadState==='stale'?lpReplyCache:lpMsgs):null;
 const pengTodayReplyHere=()=>S.tab==='life'&&S.sub.life==='overview'&&!S.page&&!S.chat;
 const pengTodayReplyButton=t=>`<button type="button" class="peng-schedule-link" data-act="pengTodayReply" data-id="${esc(t.id)}" aria-label="看安排回覆：${esc(t.name)}">看安排回覆<span aria-hidden="true"> ›</span></button>`;
 ACT.pengTodayReply=value=>{
- const id=String(value||''),t=LT(id),st=t&&!t.done&&ltSt2(t);
+ const id=String(value||''),t=LT(id),st=pengTodayReadReply(t);
  if(!pengTodayReplyHere()||S.sheet||!pengTodayHasReply(st))return;
  pengReplyOrigin=id;ACT.sheet(pengReplyPrefix+JSON.stringify([id,st.r.id,ltReplyRef(st.r)]))
 };
@@ -7672,21 +7679,25 @@ function pengTodayReplyReturn(previous){
 {const previous=sheetHTML;sheetHTML=function(){
  const sheet=S.sheet||'';if(!sheet.startsWith(pengReplyPrefix))return previous();
  const token=ltReviewParts(sheet.slice(pengReplyPrefix.length),3);
- const t=token&&LT(token[0]),st=t&&!t.done&&ltSt2(t);
+ const t=token&&LT(token[0]),st=pengTodayReadReply(t);
  const title=shHead('安排回覆');
+ if(lpOwner!==LV.api||LV.net==='auth'||lpReadState==='auth')
+  return title+'<p class="note">目前無法讀取這筆回覆。請重新登入後再看。</p>';
+ if(lpReadState==='stale'&&!lpReplyCache)
+  return title+'<p class="note">暫時讀不到這筆回覆。可稍後再看。</p>';
  if(!token||!pengTodayHasReply(st)||st.r.id!==token[1]||ltReplyRef(st.r)!==token[2])
   return title+'<p class="note">這筆回覆已更新或不在清單，關閉後回朋朋今天確認。</p>';
  const body=String(st.r.body).replace(/^【時段單：[a-f0-9-]{36}】[ \t]*(?:\r?\n|$)/,'').trim();
  return title+`<div class="lt-slot-review"><p class="lt-slot-label">待辦</p><p class="lt-slot-item">${esc(t.name)}</p>${t.note?`<p class="note">${esc(t.note)}</p>`:''}
   ${st.slot?`<p class="lt-slot-label">先前交給朋朋的時間（台灣時間）</p><p class="lt-slot-item">${esc(st.slot)}</p>`:''}
   <p class="lt-slot-label">朋朋原回覆</p><p class="peng-reply-body">${esc(body||'這則回覆沒有文字內容。')}</p>
-  ${pengOnline()?'':'<p class="note">離線，只顯示上次讀到的回覆。</p>'}<p class="note">收到回覆不等於已預約。請以這則回覆的內容為準。</p></div>`
+  ${!pengOnline()?'<p class="note">離線，只顯示上次讀到的回覆。</p>':lpReadState==='stale'?'<p class="note">暫時讀不到更新，只顯示上次讀到的回覆。</p>':''}<p class="note">收到回覆不等於已預約。請以這則回覆的內容為準。</p></div>`
 }}
 function pengTodayTiming(t){
  const pending=ltSlotSending.get(t.id),st=ltSt2(t),id=esc(t.id);
  if(pending)return '<small class="peng-schedule-note">時段正在交給朋朋</small>';
+ if(pengTodayHasReply(pengTodayReadReply(t)))return pengTodayReplyButton(t);
  if(!st)return '';
- if(pengTodayHasReply(st))return pengTodayReplyButton(t);
  if(pengCanChooseTodaySlot(st))return `<button type="button" class="peng-schedule-link" data-act="pengTodaySlots" data-id="${id}" aria-label="看可選時段：${esc(t.name)}">看可選時段<span aria-hidden="true"> ›</span></button>`;
  const status=st.k==='wait'?(st.unverified?'還沒有能確認的時段':'等朋朋提案'):st.k==='picked'?'已交給朋朋，尚未確認預約':st.k==='legacy'?'舊提案未核對':st.slots.length?'上次讀到有可選時段':'回覆沒有可直接選的時段';
  return `<small class="peng-schedule-note">${status}</small>`;
@@ -7716,7 +7727,7 @@ function lifeOverview(){
  };
  const moreSlots=fresh?todo.slice(4).filter(t=>!ltSlotSending.has(t.id)&&pengCanChooseTodaySlot(ltSt2(t))):[];
  const moreSlotHTML=moreSlots.length?`<section class="peng-more-slots" aria-label="其他已有可選時段"><h4>其他已有可選時段 <span>${moreSlots.length} 筆</span></h4><ul class="peng-queue">${moreSlots.map(t=>`<li><span><b>${esc(t.name)}</b>${t.note?`<small class="peng-task-note">${esc(clip(t.note,72))}</small>`:''}</span>${pengTodayTiming(t)}</li>`).join('')}</ul></section>`:'';
- const moreReplies=todo.slice(4).filter(t=>!ltSlotSending.has(t.id)&&pengTodayHasReply(ltSt2(t)));
+ const moreReplies=todo.slice(4).filter(t=>!ltSlotSending.has(t.id)&&pengTodayHasReply(pengTodayReadReply(t)));
  const moreRepliesHTML=moreReplies.length?`<section class="peng-more-slots" aria-label="其他已收到安排回覆"><h4>其他已收到安排回覆 <span>${moreReplies.length} 筆</span></h4><ul class="peng-queue">${moreReplies.map(t=>`<li><span><b>${esc(t.name)}</b>${t.note?`<small class="peng-task-note">${esc(clip(t.note,72))}</small>`:''}</span>${pengTodayReplyButton(t)}</li>`).join('')}</ul></section>`:'';
  const recent=doneIds.length||checkIds.length?`<div class="peng-recent"><h4>剛才的操作</h4><ul class="peng-queue">${doneIds.map(id=>rec(id)).join('')}${checkIds.map(id=>rec(id,true)).join('')}</ul></div>`:'';
  const section=(key,title,hint,list,open,verb,empty)=>`<section class="peng-work-card peng-work-${key}" aria-label="${title}">
