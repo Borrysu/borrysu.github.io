@@ -2427,3 +2427,6 @@ html[data-skin="1"] :is(.peng-nav,.peng-today,.peng-switch,.peng-page-title),htm
 
 .peng-wish-scopes{margin-top:10px;}
 .peng-wish-scopes button span{min-width:0;overflow-wrap:anywhere;text-align:start;}
+
+.peng-today-expand{min-height:44px;width:100%;margin-block:4px 8px;border:1px solid var(--line);border-radius:10px;background:var(--solid);color:var(--ink);font:inherit;font-weight:650;padding:7px 12px;}
+.peng-today-expand:focus-visible{outline:2px solid var(--peng-action);outline-offset:2px;}
