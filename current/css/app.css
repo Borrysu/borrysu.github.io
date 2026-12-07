@@ -2385,3 +2385,11 @@ html[data-skin="1"] :is(.peng-nav,.peng-today,.peng-switch,.peng-page-title),htm
 
 /* Stock search results show which exact list row matched. */
 #pengStockMatches .peng-queue small{display:block;color:var(--ink2);font-weight:450;overflow-wrap:anywhere}
+
+/* On Today, new tasks must not bury ready-to-review scheduling replies. */
+.peng-more-slots{margin:10px 0 14px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--peng-action) 6%,var(--solid))}
+.peng-more-slots h4{margin:0;color:var(--ink);font-size:var(--fs-sm)}
+.peng-more-slots h4 span{color:var(--ink2);margin-inline-start:4px}
+.peng-more-slots li{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding-block:7px}
+.peng-more-slots li:first-child{border-top:0}
+.peng-more-slots li>span{min-width:0;flex:1 1 126px;overflow-wrap:anywhere}
