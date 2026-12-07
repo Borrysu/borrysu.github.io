@@ -372,6 +372,7 @@ function render(dir){const R=document.documentElement,previousSheet=shownSheet,s
  if(S.tab==='life'&&S.sub.life==='todo'){pengTodoFindPaint(v);pengDoneFindPaint(v)}
  if(S.tab==='life'&&S.sub.life==='sup')pengStockFindPaint(v);
  if(S.tab==='life'&&S.sub.life==='rout')pengRoutineFindPaint(v);
+ if(S.tab==='life'&&S.sub.life==='overview')pengCrossFindPaint(v);
  if(dir&&dir!=='keep'){void v.offsetWidth;v.className=dir}
  const pg=$('#page'),sh=$('#sheet'),sc=$('#scrim'),bgs=[v,$('#top'),$('#dock'),document.querySelector('.tabs')];
  if(S.page){const ph=pageHTML();if(pg.__h!==ph||pg.hidden||!pg.firstChild){if(!pg.hidden&&pg.firstChild&&shownPage===S.page)morphInto(pg,ph);else pg.innerHTML=ph;pg.__h=ph}pg.hidden=false;if(shownPage!==S.page){if(!shownPage){pg.scrollTop=0;requestAnimationFrame(()=>pg.classList.add('in'))}const b=$('#pBack');if(b&&!S.sheet)b.focus({preventScroll:true})}}
@@ -393,7 +394,7 @@ function render(dir){const R=document.documentElement,previousSheet=shownSheet,s
  if(stockFocus&&document.activeElement===document.body&&S.tab==='life'&&S.sub.life==='sup'&&!S.sheet&&!S.page){
   document.querySelector('#pengStockScope [data-id="'+stockFocus+'"]')?.focus({preventScroll:true});
  }
- if(previousSheet){pengStockFindReturn(previousSheet);pengRoutineRepairReturn(previousSheet);pengRoutineSoonReturn(previousSheet);pengRoutineFindReturn(previousSheet);pengDoneFindReturn(previousSheet);pengTodayReplyReturn(previousSheet);}
+ if(previousSheet){pengStockFindReturn(previousSheet);pengRoutineRepairReturn(previousSheet);pengRoutineSoonReturn(previousSheet);pengRoutineFindReturn(previousSheet);pengDoneFindReturn(previousSheet);pengTodayReplyReturn(previousSheet);pengCrossFindReturn(previousSheet);}
  try{localStorage.setItem('zl3',JSON.stringify({layout:S.layout,skin:S.skin}))}catch(e){}}
 
 /* ---------- 導航：自己記堆疊，系統返回也走同一條 ---------- */
@@ -7815,6 +7816,7 @@ function lifeOverview(){
  </section>`;
  return `<div class="peng-today" aria-label="今天的生活安排">
    <div class="peng-today-head"><p>先做眼前的事；想買和到貨到購物看。</p><button type="button" class="peng-primary" data-act="lifeCapture"${fresh?'':' disabled'}><span aria-hidden="true">＋</span> 新增待辦</button></div>
+   ${pengCrossFindControl()}
    ${!has||!fresh?`<p class="peng-read-note" role="status">${has?'目前離線，顯示上次讀到的資料。':'生活清單尚未讀到，不代表沒有待辦。'}</p>`:''}
    <div class="peng-work">
     ${section('todo','還沒做的事','不限定今天，也不把未安排當逾期',todo,'ltodo:','開待辦','目前沒有未完成的待辦。')}
@@ -7844,6 +7846,68 @@ function lifeOverview(){
  seg.replaceWith(replacement.content);
  return tp.innerHTML
 }}
+
+// A read-only search across the room's four lists, without opening another panel.
+const PENG_FIND_GROUPS={todo:'待辦',rout:'例行',sup:'備品',wish:'購物'};
+const PENG_FIND_IME=new WeakSet();
+let pengCrossQuery='',pengCrossOrigin=null;
+const pengCrossHere=()=>S.tab==='life'&&S.sub.life==='overview'&&!S.page&&!S.chat;
+const pengCrossAllowed=x=>x.id&&!['deleted','dropped','archived'].includes(x.raw2?.status);
+function pengCrossRows(query){
+ const tokens=pengWishNorm(query).split(/\s+/).filter(Boolean);
+ if(!LV.life||!tokens.length)return [];
+ const result=[
+  ...ltodos().filter(pengCrossAllowed).map(x=>({group:'todo',id:x.id,name:x.name,category:'',note:x.note,tag:x.done?'已完成':'待辦',sheet:'ltodo:'+x.id})),
+  ...routs().filter(pengCrossAllowed).map(x=>({group:'rout',id:x.id,name:x.name,category:rcat(x),note:x.raw2?.note,tag:'',sheet:'rout:'+x.id})),
+  ...sups().filter(pengCrossAllowed).map(x=>({group:'sup',id:x.id,name:x.name,category:x.cat,note:x.raw2?.note,tag:x.buy?'要補貨':'',sheet:'ledit:'+x.id})),
+  ...DB.wish.filter(pengCrossAllowed).map(x=>({group:'wish',id:x.id,name:x.name,category:'',note:x.spec,tag:x.st==='bought'?'自己標成已買':'想買',sheet:(x.st==='bought'?'ledit:':'wdet:')+x.id}))
+ ];
+ const counts=new Map(),key=x=>x.group+':'+x.id;
+ for(const x of result)counts.set(key(x),(counts.get(key(x))||0)+1);
+ return result.filter(x=>counts.get(key(x))===1&&tokens.every(q=>[x.name,x.category,x.note].some(v=>pengWishNorm(v).includes(q))))
+}
+function pengCrossFindControl(){
+ return `<details id="pengRoomFindPanel" class="peng-shop-panel"${S.open.pengRoomFind?' open':''}><summary>找房間裡的東西</summary><div class="wadd"><label class="vh" for="pengRoomFind">搜尋朋朋房間</label><input type="search" id="pengRoomFind" value="${esc(pengCrossQuery)}" placeholder="搜尋名稱、分類或備註" maxlength="100" autocomplete="off" enterkeyhint="search" aria-controls="pengRoomFindResults"><button type="button" class="btn" data-act="pengCrossFindClear">清除搜尋</button></div><p id="pengRoomFindStatus" role="status"></p><div id="pengRoomFindResults"></div></details>`
+}
+function pengCrossFindPaint(root=$('#view')){
+ const input=root?.querySelector('#pengRoomFind'),status=root?.querySelector('#pengRoomFindStatus'),out=root?.querySelector('#pengRoomFindResults');
+ if(!input||!status||!out)return;
+ const clear=root.querySelector('[data-act=pengCrossFindClear]');if(clear)clear.disabled=!pengCrossQuery;
+ const matches=pengCrossRows(pengCrossQuery),active=!!pengWishNorm(pengCrossQuery),stale=LV.net==='offline'||S.st==='offline';
+ const message=!LV.life?'還沒讀到房間清單，不能判斷有沒有符合。':!active?'一次找待辦、例行、備品、購物。':matches.length?'找到 '+matches.length+' 項。'+(Object.keys(PENG_FIND_GROUPS).some(g=>matches.filter(x=>x.group===g).length>5)?'每類先列 5 項，可再加關鍵字。':''):'這些清單沒有符合的項目。';
+ const prose=message+(LV.life&&stale?' 離線，只查上次讀到的資料。':'');
+ if(status.textContent!==prose)status.textContent=prose;
+ const next=Object.entries(PENG_FIND_GROUPS).map(([group,label])=>{
+  const rows=matches.filter(x=>x.group===group);if(!rows.length)return '';
+  return `<section aria-label="${label}"><h4>${label} <small>${rows.length} 項</small></h4><ul class="peng-queue">${rows.slice(0,5).map(x=>{
+   const note=clip(x.note,82),detail=[x.category,x.tag,note].filter(Boolean).join('・'),name=x.name+(x.category?'，'+x.category:note?'，'+note:'');
+   return `<li><button type="button" data-act="pengCrossFindOpen" data-id="${esc(group+':'+x.id)}" aria-label="${esc(name)}"><span><b>${esc(x.name)}</b>${detail?`<small>${esc(detail)}</small>`:''}</span><span aria-hidden="true">›</span></button></li>`
+  }).join('')}</ul></section>`
+ }).join('');
+ if(out.innerHTML!==next)out.innerHTML=next
+}
+function pengCrossInput(el){pengCrossQuery=el.value;pengCrossFindPaint()}
+ACT.pengCrossFindClear=()=>{
+ const input=$('#pengRoomFind');if(!input)return;
+ input.value='';pengCrossInput(input);input.focus({preventScroll:true})
+};
+ACT.pengCrossFindOpen=id=>{
+ if(!pengCrossHere()||S.sheet||!$('#pengRoomFindPanel')?.open)return;
+ const x=pengCrossRows(pengCrossQuery).find(x=>x.group+':'+x.id===id);if(!x)return;
+ pengCrossOrigin={id,sheet:x.sheet};ACT.sheet(x.sheet)
+};
+function pengCrossFindReturn(previous){
+ const m=pengCrossOrigin;if(!m||S.sheet===m.sheet)return;
+ pengCrossOrigin=null;
+ if(previous!==m.sheet||S.sheet||!pengCrossHere()||!$('#pengRoomFindPanel')?.open)return;
+ const target=[...document.querySelectorAll('#pengRoomFindResults [data-act=pengCrossFindOpen]')].find(x=>x.dataset.id===m.id);
+ (target||$('#pengRoomFind'))?.focus({preventScroll:true})
+}
+document.addEventListener('toggle',e=>{if(e.target.id==='pengRoomFindPanel')S.open.pengRoomFind=e.target.open},true);
+document.addEventListener('compositionstart',e=>{if(e.target.id==='pengRoomFind')PENG_FIND_IME.add(e.target)});
+document.addEventListener('compositionend',e=>{if(e.target.id!=='pengRoomFind')return;PENG_FIND_IME.delete(e.target);pengCrossInput(e.target)});
+document.addEventListener('input',e=>{if(e.target.id==='pengRoomFind'&&!e.isComposing&&!PENG_FIND_IME.has(e.target))pengCrossInput(e.target)});
+
 // The purchase action in the wishlist opens a review, never auto-sends from a card.
 ACT.pengBuyCheck=id=>{
  const w=W(id);if(!w||w.st==='bought')return;ACT.sheet('peng-buy:'+id)

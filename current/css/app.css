@@ -2412,3 +2412,9 @@ html[data-skin="1"] :is(.peng-nav,.peng-today,.peng-switch,.peng-page-title),htm
 .peng-room-fresh p{font-size:.84rem;line-height:1.45;color:var(--ink2);margin:4px 0;min-width:0}
 .peng-room-fresh button{min-height:44px;white-space:normal}
 .peng-room-fresh [aria-disabled=true]{opacity:.65;cursor:default}
+
+#pengRoomFindPanel summary{min-height:44px;padding:9px 0;cursor:pointer;font-weight:730}
+#pengRoomFindResults section{margin-top:10px}
+#pengRoomFindResults h4{margin:4px 0}
+#pengRoomFindResults button{min-height:44px}
+#pengRoomFindResults button small{display:block;overflow-wrap:anywhere;color:var(--ink2)}
