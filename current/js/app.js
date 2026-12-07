@@ -7433,15 +7433,24 @@ function pengRoomNav(key){
  return `<nav class="peng-nav" aria-label="朋朋房間入口">${Object.entries(PENG_SECTIONS).map(([id,x])=>`<button type="button" class="peng-nav-btn" data-act="pengSection" data-id="life:${id}" aria-pressed="${g===id}"><span class="peng-icon">${pengGlyph(x.path)}</span><span><b>${x.label}</b><small>${x.hint}</small></span></button>`).join('')}</nav>
  ${next.length?`<div class="peng-switch" role="group" aria-label="${g==='wish'?'購物清單':'例行與備品清單'}">${next.map(([id,n])=>`<button type="button" data-act="pengSub" data-id="${id}" aria-pressed="${key===id}">${n}</button>`).join('')}</div>`:''}`;
 }
-function pengRoomFocus(key,target,origin){
+function pengRoomFocus(key,target,origin,fromPinned=false){
  const route=key!=='overview'&&S.tab==='life'&&S.sub.life==='overview'&&!S.sheet&&!S.page&&origin;
  const available=Object.hasOwn(PENG_SECTIONS,key)||key==='ord'||key==='sup';if(!available)return;
- if(route)go({sub:{...S.sub,life:key}},'keep',{y:window.scrollY,selector:origin});else ACT.sub('life:'+key);requestAnimationFrame(()=>{if(S.tab!=='life'||S.sub.life!==key||S.sheet||S.page)return;const el=target?$(target):$('#peng-room-heading');if(el)el.focus({preventScroll:!target})});
+ if(route)go({sub:{...S.sub,life:key}},'keep',{y:window.scrollY,selector:origin});else ACT.sub('life:'+key);requestAnimationFrame(()=>{if(S.tab!=='life'||S.sub.life!==key||S.sheet||S.page)return;const el=target?$(target):$('#peng-room-heading');if(el){if(fromPinned&&!target){
+  const nav=el.parentElement.querySelector('.peng-nav');
+  const bar=$('#top')?.getBoundingClientRect().bottom||0;
+  const edge=bar+(nav?.offsetHeight||0)+8;
+  if(el.getBoundingClientRect().top<edge||el.getBoundingClientRect().bottom>window.innerHeight-72){
+   window.scrollTo({top:Math.max(0,window.scrollY+el.getBoundingClientRect().top-edge),behavior:'instant'})
+  }
+ }el.focus({preventScroll:!target})}});
 }
-ACT.pengSection=id=>{
+ACT.pengSection=(id,button)=>{
  const key=String(id||'').replace(/^life:/,'');
  if(key==='overview'&&S.sub.life!=='overview'&&H.at(-1)?.pengReturn&&!S.sheet&&!S.page){ACT.pengBackToday();return}
- pengRoomFocus(PENG_LAST[key]||key)
+ const nav=button?.closest('.peng-nav'),style=nav&&getComputedStyle(nav);
+ const fromPinned=!!(nav&&style.position==='sticky'&&window.scrollY>0&&nav.getBoundingClientRect().top<=parseFloat(style.top)+1);
+ pengRoomFocus(PENG_LAST[key]||key,null,null,fromPinned)
 };
 ACT.pengSub=id=>pengRoomFocus(id);
 ACT.lifeCapture=()=>pengRoomFocus('todo','#ltIn','#view [data-act=lifeCapture]');

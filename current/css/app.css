@@ -2332,3 +2332,12 @@ html[data-skin="1"] :is(.peng-nav,.peng-today,.peng-switch,.peng-page-title),htm
 .peng-rout-status{display:inline-flex;align-items:center;flex:none;border:1px solid var(--line2);border-radius:999px;padding:3px 8px;font-size:.77rem;white-space:nowrap;color:var(--ink2)}
 .peng-rout-status[data-state="late"],.peng-rout-status[data-state="due"]{color:var(--ink);font-weight:750}
 .peng-rout-status[data-state="late"]{border-color:currentColor}
+
+/* 朋朋房內的四個入口：手機長清單保留既有按鈕，不另外浮一套導航。 */
+@media(max-width:699px) and (min-height:580px){
+  #view:has(.peng-nav){--peng-nav-top:var(--toph,calc(57px + env(safe-area-inset-top,0px)));--peng-nav-gap:104px}
+  #view .peng-nav{position:sticky;top:var(--peng-nav-top);z-index:10;background:var(--bg);padding-block:5px}
+  #view:has(.peng-nav) :is(.peng-page-title,input,textarea,button:not(.peng-nav-btn),select){scroll-margin-top:calc(var(--peng-nav-top) + var(--peng-nav-gap))}
+  #view:has(input:focus,textarea:focus) .peng-nav,
+  #app:has(#offline:not([hidden])) #view .peng-nav{position:relative;top:auto;z-index:auto}
+}
