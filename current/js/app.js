@@ -2577,11 +2577,17 @@ async function readLife(api=LV.api,proof=null){
    if(Date.now()>=rg.until||(now!==rg.prior&&now!==rg.expect))ROUT_GUARDS.delete(id);
    else return {...row,last_date:rg.expect}
   }
+  const wg=row.kind==='wish'?PENG_MARK_GUARDS.get(id):null;
+  if(wg){
+   if(Date.now()>=wg.until||row.status===wg.to||row.status!==wg.from)PENG_MARK_GUARDS.delete(id);
+   else return {...row,status:wg.to}
+  }
   const g=LIFE_READ.guards.get(id);if(!g)return row;
   if(row.status===g.status||Date.now()>=g.until){LIFE_READ.guards.delete(String(row.id));return row}
   return {...row,status:g.status}
  });
  for(const [id,g] of LIFE_READ.guards)if(Date.now()>=g.until)LIFE_READ.guards.delete(id);
+ for(const [id,g] of PENG_MARK_GUARDS)if(Date.now()>=g.until)PENG_MARK_GUARDS.delete(id);
  for(const [id,g] of SUP_GUARDS)if(Date.now()>=g.until)SUP_GUARDS.delete(id);
  for(const [id,g] of ROUT_GUARDS)if(Date.now()>=g.until)ROUT_GUARDS.delete(id);
  LV.life={...d,items};if(proof)Object.assign(proof,{seq,epoch});return d
@@ -2705,7 +2711,7 @@ ACT.wishcmp=id=>{const w=W(id);if(!w)return;LV.wishRun[id]='peng';LV.sig='';pain
 ACT.wishkim=id=>{const w=W(id);if(!w)return;LV.wishRun[id]='kim';LV.sig='';paint();botAsk('kim',`「${w.name}」${w.noPrice?'':nt(w.price)} 值得現在買嗎？`,'wish:'+id)};
 ACT.wishpick=()=>toast('比價結果在朋朋的對話裡，選好跟朋朋說');
 ACT.wishdel=id=>{const w=W(id);if(!w)return;closeThen(()=>lw(id,'wish',{status:'dropped'},'從購物清單拿掉了',{patch:{status:'active'}}))};
-ACT.wishmark=id=>{const w=W(id);if(!w)return;const b=w.st!=='bought';closeThen(()=>lw(id,'wish',{status:b?'done':'active'},b?'標成已買':'改回想買',{patch:{status:b?'active':'done'}}))};
+ACT.wishmark=id=>pengWishMarkStart(id);
 ACT.ordgot=ACT.ordback=()=>toast('訂單還沒有後端，朋朋下單後會跟你說');
 // 例行的抽屜：設計稿的日期是寫死的，換成真的上次日期，欄位加 id 才存得回去
 {const _s=sheetHTML;sheetHTML=function(){const a=(S.sheet||'').split(':');if(a[0]!=='rout'||!LV.life)return _s();const r=DB.rout.find(x=>x.id===a[1]);if(!r)return shHead('這項不在了');
@@ -7844,6 +7850,104 @@ ACT.pengBuyTalk=(id,el)=>{
  const id=S.sheet.slice('peng-buy:'.length),w=W(id);if(!w)return shHead('這項已不在清單');
  return shHead('購買選項')+`<div class="peng-shop-panel"><h3>${esc(w.name)}</h3><p>${w.noPrice?'還沒有核對過的價格。':'清單記錄 NT$ '+esc(nt(w.price))+'，不代表店家目前報價。'}</p><p>去這一項的對話只會開啟，不會送出、下單或付款。</p><button class="btn pri" type="button" data-act="pengBuyTalk" data-id="${esc(id)}">開啟這項的朋朋對話</button></div>`
 }}
+
+// Marking an item is a private list status, not a purchase, payment, or message.
+const PENG_MARKS=new Map(), PENG_MARK_UNDO=new Map(), PENG_MARK_GUARDS=new Map();
+let pengMarkFocusId=null;
+const pengMarkCurrent=m=>PENG_MARKS.get(m.id)===m&&m.api===LV.api;
+function pengMarkExact(rows,id){
+ const hits=rows?.filter(x=>x.kind==='wish'&&String(x.id)===id);
+ return hits?.length===1&&['active','done'].includes(hits[0].status)?hits[0]:null
+}
+const pengMarkHere=()=>S.tab==='life'&&['wish','ord'].includes(S.sub.life)&&!S.page&&!S.chat;
+function pengMarkStamp(x){
+ const n=String(x.note||'').replace(/\s+/g,' ').trim();
+ return n?[...n].slice(0,90).join(''):'' 
+}
+function pengMarkPaint(id){
+ const el=document.activeElement, fromControl=el?.dataset.id===id&&/^(wishmark|pengWishMark(Read|Retry|Undo))$/.test(el.dataset.act||'');
+ const active=fromControl||(el?.id==='pengMarkHeading'&&pengMarkFocusId===id);
+ LV.sig='';paint('keep');
+ if(active&&pengMarkHere()&&!S.sheet){
+  const items=[...document.querySelectorAll('#view [data-act][data-id]')].filter(e=>e.dataset.id===id&&!e.disabled&&e.getClientRects().length);
+  const target=items.find(e=>/^pengWishMark(Read|Retry|Undo)$/.test(e.dataset.act))||items.find(e=>e.dataset.act==='wishmark');
+  pengMarkFocusId=target?null:id;
+  (target||$('#pengMarkHeading')||$('#peng-room-heading'))?.focus({preventScroll:true})
+ }
+}
+function pengMarkStatus(m){
+ if(m.mode==='busy')return '正在核對這一項';
+ if(m.mode==='retry')return '目前讀到原狀態，沒有重送';
+ if(m.mode==='check')return '尚未確認這一項，沒有重送';
+ return m.to==='done'?'已記成自己買了':'已回到想買'
+}
+function pengMarkHTML(){
+ const pending=[...PENG_MARKS.values()].filter(m=>m.api===LV.api);
+ const undo=[...PENG_MARK_UNDO.values()].filter(m=>m.api===LV.api&&!PENG_MARKS.has(m.id)&&pengMarkExact(LV.life?.items,m.id)?.status===m.to).reverse();
+ const btn=(act,m,label)=>`<button type="button" class="btn ghost" data-act="${act}" data-id="${esc(m.id)}" aria-label="${label}：${esc(m.name+(m.note?'，'+m.note:''))}"${!pengWishReady()?' disabled':''}>${label}</button>`;
+ const row=(m,action)=>`<li class="peng-action-row"><span><b>${esc(m.name)}</b>${m.note?`<small>${esc(m.note)}</small>`:''}<small>${pengMarkStatus(m)}</small></span>${action}</li>`;
+ const rows=pending.map(m=>row(m,m.mode==='check'?btn('pengWishMarkRead',m,'核對清單'):m.mode==='retry'?btn('pengWishMarkRetry',m,'手動再試'):''))
+  .concat(undo.map(m=>row(m,btn('pengWishMarkUndo',m,'復原記號'))));
+ return rows.length?`<section class="peng-shop-panel" aria-label="核對購物記號"><h3 id="pengMarkHeading" tabindex="-1">核對購物記號</h3><p>只改清單記號，不會詢價、下單或付款。</p><ul class="peng-queue">${rows.join('')}</ul></section>`:''
+}
+async function pengMarkVerify(m,manual){
+ try{
+  const proof={}, result=await readLife(m.api,proof);
+  if(!pengMarkCurrent(m))return;
+  const fresh=proof.seq&&proof.seq===LIFE_READ.applied&&proof.seq===LIFE_READ.issued&&proof.epoch===LIFE_READ.epoch;
+  const row=fresh?pengMarkExact(result.items,m.id):null;
+  if(row?.status===m.to){
+   LIFE_READ.epoch++;
+   PENG_MARK_GUARDS.set(m.id,{from:m.from,to:m.to,until:Date.now()+20000});
+   LV.life={...LV.life,items:LV.life.items.map(x=>x.kind==='wish'&&String(x.id)===m.id?{...x,status:m.to}:x)};
+   PENG_MARKS.delete(m.id);PENG_MARK_UNDO.delete(m.id);
+   if(!m.undo){PENG_MARK_UNDO.set(m.id,m);if(PENG_MARK_UNDO.size>10)PENG_MARK_UNDO.delete(PENG_MARK_UNDO.keys().next().value)}
+   if(m.to==='done')S.open.pengBought=true;
+   pengMarkPaint(m.id);toast(m.undo?'已復原這一項':pengMarkStatus({...m,mode:'done'}));return
+  }
+  if(manual&&row?.status===m.from){m.mode='retry';pengMarkPaint(m.id);return}
+ }catch(e){}
+ if(pengMarkCurrent(m)){m.mode='check';pengMarkPaint(m.id)}
+}
+async function pengMarkWrite(m){
+ if(!pengMarkCurrent(m))return;
+ try{await m.api.lifeSet(m.id,'wish',{status:m.to})}catch(e){}
+ if(pengMarkCurrent(m))await pengMarkVerify(m,false)
+}
+function pengWishMarkStart(id,undo=false){
+ id=String(id||'');const row=pengMarkExact(LV.life?.items,id), prev=PENG_MARK_UNDO.get(id);
+ if(!row||!pengWishReady()||!pengMarkHere()||PENG_MARKS.get(id)?.api===LV.api||(undo&&(!prev||prev.api!==LV.api||row.status!==prev.to)))return;
+ const m={id,name:row.name,note:pengMarkStamp(row),from:row.status,to:row.status==='done'?'active':'done',mode:'busy',api:LV.api,undo};
+ PENG_MARKS.set(id,m);pengMarkPaint(id);closeThen(()=>void pengMarkWrite(m))
+}
+ACT.pengWishMarkRead=id=>{
+ const m=PENG_MARKS.get(String(id));if(!m||!pengMarkCurrent(m)||m.mode!=='check'||!pengWishReady()||!pengMarkHere()||S.sheet)return;
+ m.mode='busy';pengMarkPaint(m.id);void pengMarkVerify(m,true)
+};
+ACT.pengWishMarkRetry=id=>{
+ const m=PENG_MARKS.get(String(id));if(!m||!pengMarkCurrent(m)||m.mode!=='retry'||!pengWishReady()||!pengMarkHere()||S.sheet)return;
+ if(pengMarkExact(LV.life?.items,m.id)?.status!==m.from){m.mode='check';pengMarkPaint(m.id);void pengMarkVerify(m,true);return}
+ m.mode='busy';pengMarkPaint(m.id);void pengMarkWrite(m)
+};
+ACT.pengWishMarkUndo=id=>pengWishMarkStart(id,true);
+{const del=ACT.wishdel;ACT.wishdel=id=>{if(PENG_MARKS.get(String(id))?.api===LV.api)return;del(id)}}
+WRITE.push('pengWishMarkRetry','pengWishMarkUndo');
+{const before=zoneLife;zoneLife=function(){
+ const h=before();if(!['wish','ord'].includes(S.sub.life)||!LV.life||E())return h;
+ const t=document.createElement('template');t.innerHTML=h;
+ const heading=t.content.querySelector('#peng-room-heading');if(!heading)return h;
+ heading.insertAdjacentHTML('afterend',pengMarkHTML());
+ if(S.sub.life==='wish')for(const group of t.content.querySelectorAll('.peng-wish-actions')){
+  const id=group.closest('[data-card]')?.dataset.card,row=id&&pengMarkExact(LV.life.items,id);
+  if(row?.status==='active'&&!group.closest('[data-card]')?.querySelector('[data-act=wishmark]'))group.insertAdjacentHTML('beforeend',B('只記已買','wishmark',id,'ghost'))
+ }
+ for(const button of t.content.querySelectorAll('button[data-act=wishmark]')){
+  const m=PENG_MARKS.get(button.dataset.id);
+  if(!pengWishReady()||m?.api===LV.api)button.disabled=true
+ }
+ return t.innerHTML
+}}
+
 // Missing history is not a completed chore or a purchase. A new row uses only user-entered values.
 const CARE_DRAFT={rout:{},sup:{}};
 const careReady=()=>!!LV.life&&!E()&&S.st!=='offline'&&LV.net!=='offline';
