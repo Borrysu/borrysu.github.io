@@ -4072,7 +4072,7 @@ async function lpLoad(fresh=false){
  if(serial!==lpSerial)return;
  const k=ms===null?'unavailable':JSON.stringify(ms.map(m=>[m.id,m.at,m.ctx,m.body]));
  lpMsgs=ms;
- if(k!==lpKey){lpKey=k;if(S.tab==='life'&&S.sub.life==='todo'&&!S.sheet){LV.sig='';paint()}}
+ if(k!==lpKey){lpKey=k;if(S.tab==='life'&&S.sub.life==='todo'&&(!S.sheet||S.sheet.startsWith('lt-slot-review:'))){LV.sig='';paint()}}
  return ms!==null
 }
 let lpSerial=0;
@@ -5114,7 +5114,7 @@ function lt2HTML(t){const st=ltSt2(t),id=esc(t.id),own=LT2.own[t.id];
  if(!st)return toggle+`<div id="ltSchedule_${id}"${open?'':' hidden'}><div class="lt2"><button type="button" class="lt2-c ask" data-act="ltplan" data-id="${id}">${bm('peng','','sm')}<span>請朋朋排時間</span></button>${ownC}</div>${ownBox}</div>`;
  if(st.k==='wait')return `<div class="lt2"><span class="lt2-st run">${bm('peng','thinking','sm')}<span>已請朋朋排時間・${LHM(st.at)}${st.unverified?'；有回覆，尚不能確認時段':''}</span></span><button type="button" class="lt2-c dim" data-act="ltchat" data-id="${id}">看這筆待辦的對話</button>${ownC}</div>${ownBox}`;
  if(st.k==='legacy')return `<div class="lt2 col"><p>舊提案無法確認屬於這筆待辦。</p><div class="lt2-sl"><button type="button" class="lt2-c ask" data-act="ltplan" data-id="${id}">重新請朋朋排時間</button><button type="button" class="lt2-c dim" data-act="ltlegacy">看朋朋總對話</button></div></div>`;
- if(st.k==='slots')return `<div class="lt2 col">${st.slots.length?`<p class="lt2-h">${bm('peng','','sm')}<span>選定後會交給朋朋代辦（台灣時間）：</span></p>`:`<p class="lt2-h">${bm('peng','','sm')}<span>有回覆，但沒有可直接選的時段。</span></p>`}<div class="lt2-sl">${st.slots.map(s=>`<button type="button" class="lt2-c slot" data-act="ltslot" data-id="${esc(JSON.stringify([t.id,st.r.id,st.ref,s]))}">${esc(s)}</button>`).join('')}${ownC}<button type="button" class="lt2-c dim" data-act="ltchat" data-id="${id}">看朋朋回什麼</button></div></div>${ownBox}`;
+ if(st.k==='slots')return `<div class="lt2 col">${st.slots.length?`<p class="lt2-h">${bm('peng','','sm')}<span>先看時段，確認後才交給朋朋（台灣時間）：</span></p>`:`<p class="lt2-h">${bm('peng','','sm')}<span>有回覆，但沒有可直接選的時段。</span></p>`}<div class="lt2-sl">${st.slots.map(s=>`<button type="button" class="lt2-c slot" data-act="ltSlotReview" data-id="${esc(JSON.stringify([t.id,st.r.id,st.ref,s]))}">${esc(s)}</button>`).join('')}${ownC}<button type="button" class="lt2-c dim" data-act="ltchat" data-id="${id}">看朋朋回什麼</button></div></div>${ownBox}`;
  return `<div class="lt2 col"><p class="lt2-st ok">${ic('check')}<span>已把 ${esc(st.slot||'選定時段')} 交給朋朋</span></p>${st.r?`<p class="lt2-r">朋朋：${esc(clip(ltClean(st.r.body.replace(/【時段單：[a-f0-9-]{36}】/,'')),70))}</p>`:''}<div class="lt2-sl">${ownC.replace('提供希望時間','請朋朋重排')}${st.r?`<button type="button" class="lt2-c dim" data-act="ltchat" data-id="${id}">看朋朋回什麼</button>`:''}</div></div>${ownBox}`}
 {const f=zoneLife;zoneLife=function(){const h=f();if(S.sub.life!=='todo'||!LV.life)return h;
  const tp=document.createElement('template');tp.innerHTML=h;let ch=0;
@@ -5160,22 +5160,52 @@ document.addEventListener('input',e=>ltOwnDraft(e.target));
 document.addEventListener('compositionstart',e=>{if(ltOwnField(e.target))ltOwnIme.add(e.target)});
 document.addEventListener('compositionend',e=>{if(ltOwnField(e.target)){ltOwnIme.delete(e.target);ltOwnDraft(e.target)}});
 ACT.ltplan=id=>ltPlan(id);
+const ltReviewPrefix='lt-slot-review:';
+let ltReviewTicket=0;
+const ltReviewParts=(v,n)=>{try{const a=JSON.parse(v);return Array.isArray(a)&&a.length===n?a:null}catch{return null}};
+function ltValidChoice([id,rid,ref,slot]){
+ const t=LT(id),st=t&&!t.done&&ltSt2(t);
+ return st?.k==='slots'&&st.r.id===rid&&st.ref===ref&&st.slots.includes(slot)?t:null
+}
+ACT.ltSlotReview=v=>{
+ const choice=ltReviewParts(v,4);
+ if(S.tab!=='life'||S.sub.life!=='todo'||S.sheet||S.chat||!choice||!ltValidChoice(choice)){
+  toast('這個時段已更新，請重新選');return
+ }
+ ACT.sheet(ltReviewPrefix+JSON.stringify([++ltReviewTicket,...choice]))
+};
+{const previous=sheetHTML;sheetHTML=function(){
+ const key=S.sheet||'';if(!key.startsWith(ltReviewPrefix))return previous();
+ const v=key.slice(ltReviewPrefix.length),chosen=ltReviewParts(v,5);
+ const choice=chosen?.slice(1),item=choice&&ltValidChoice(choice);
+ if(!item)return shHead('這個時段已更新')+`<div class="lt-slot-review"><p>這個舊選擇不會送出。回原待辦選新的時段。</p><button type="button" class="btn ghost" data-act="ltSlotCancel">回待辦</button></div>`;
+ const busy=ltBusy.has(item.id);
+ return shHead('確認交給朋朋')+`<div class="lt-slot-review"><p class="lt-slot-label">待辦</p><p class="lt-slot-item">${esc(item.name)}</p><p class="lt-slot-label">台灣時間</p><p class="lt-slot-item">${esc(choice[3])}</p><p class="note">確認後，朋朋才會照這個時段處理。送出不等於已預約；需要付款會再請你核准。</p><div class="btns"><button type="button" class="btn ghost" data-act="ltSlotCancel">先不送</button><button type="button" class="btn pri" data-act="ltslot" data-id="${esc(v)}"${busy?' disabled':''}>${busy?'核對時段中…':'確認交給朋朋'}</button></div></div>`;
+}}
+ACT.ltSlotCancel=()=>{
+ const sheet=S.sheet||'';if(!sheet.startsWith(ltReviewPrefix))return;
+ const chosen=ltReviewParts(sheet.slice(ltReviewPrefix.length),5);
+ const token=chosen?JSON.stringify(chosen.slice(1)):'';
+ closeThen(()=>requestAnimationFrame(()=>{
+  if(S.tab!=='life'||S.sub.life!=='todo'||S.sheet||S.page||S.chat)return;
+  const btn=[...document.querySelectorAll('#view [data-act=ltSlotReview]')].find(x=>x.dataset.id===token);
+  (btn||$('#peng-room-heading'))?.focus({preventScroll:true});
+ }));
+};
 ACT.ltslot=async v=>{
- let key;try{key=JSON.parse(v)}catch(e){return}
- if(!Array.isArray(key)||key.length!==4)return;
- const [id,rid,ref,slot]=key,t=LT(id);
- if(!t||t.done||ltBusy.has(id))return;
- ltBusy.add(id);
+ const sheet=ltReviewPrefix+v,review=ltReviewParts(v,5);
+ if(S.sheet!==sheet||S.tab!=='life'||S.sub.life!=='todo'||!review)return;
+ const choice=review.slice(1),[id,,ref,slot]=choice;
+ if(!ltValidChoice(choice)||ltBusy.has(id))return;
+ ltBusy.add(id);LV.sig='';paint();
  try{
-  const loaded=await lpLoad(true);
-  const fresh=LT(id),st=fresh&&!fresh.done&&ltSt2(fresh);
-  if(!loaded||st?.k!=='slots'||st.r.id!==rid||st.ref!==ref||!st.slots.includes(slot)){
-   toast('無法確認剛才的時段，請重新看這張待辦');return
-  }
+  const loaded=await lpLoad(true),fresh=ltValidChoice(choice);
+  if(S.sheet!==sheet||S.tab!=='life'||S.sub.life!=='todo')return;
+  if(!loaded||!fresh){toast('無法確認剛才的時段，請重新看這張待辦');return}
   if(!globalThis.crypto?.randomUUID){toast('請開啟安全連線再試');return}
   const next=crypto.randomUUID();
   const ok=await ltSend(fresh,`【逐流時段：確認】【時段單：${next}】待辦「${fresh.name}」（待辦編號 ${id}）老大選了時段，就這個時段：${slot}（台灣時間，對應提案 ${ref}）。只處理這筆待辦的預約、訂位或訂票。要付款就開付款授權單，不要直接付。回覆第一行原樣帶上「【時段單：${next}】」，再告訴我是否辦成及需要的下一步。`,`就這個時段：${slot}`);
-  if(ok){ltPicks[id]={slot,ref:next,at:Date.now()};try{localStorage.setItem(LTP,JSON.stringify(ltPicks))}catch(e){}delete LT2.own[id];toast('已把所選時段交給朋朋')}
+  if(ok){ltPicks[id]={slot,ref:next,at:Date.now()};try{localStorage.setItem(LTP,JSON.stringify(ltPicks))}catch(e){}delete LT2.own[id];toast('已把所選時段交給朋朋');if(S.sheet===sheet)ACT.close()}
  }finally{ltBusy.delete(id);LV.sig='';paint()}
 };
 ACT.ltownt=id=>{LT2.own[id]=!LT2.own[id];LV.sig='';paint();if(LT2.own[id])setTimeout(()=>{const x=document.getElementById('lt2In_'+id);if(x)x.focus()},60)};
