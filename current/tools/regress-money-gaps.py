@@ -17,6 +17,10 @@ Object.assign(window.__zl,{gapTest:{
  missing:()=>manualDue(7).map(d=>d.id)
 }});
 """
+from shell_fixture import fixture_shell
+a,z=APP.rsplit('})();',1);
+PATCHED_APP=a+HOOK+'})();'+z
+PATCHED_SHELL=fixture_shell(ROOT,PATCHED_APP)
 server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(http.server.SimpleHTTPRequestHandler,directory=str(ROOT)))
 threading.Thread(target=server.serve_forever,daemon=True).start()
 url=f'http://127.0.0.1:{server.server_port}/'
@@ -24,8 +28,10 @@ def run(b,w,scheme):
  with b.new_context(viewport={'width':w,'height':812},color_scheme=scheme,service_workers='block',reduced_motion='reduce',is_mobile=w<500,has_touch=w<500,timezone_id='Asia/Taipei') as c:
   def route(r):
    if not r.request.url.startswith(url) or r.request.method!='GET': return r.abort()
+   if r.request.is_navigation_request():
+    return r.fulfill(body=PATCHED_SHELL,content_type='text/html; charset=utf-8')
    if '/js/app.js?' in r.request.url:
-    a,z=APP.rsplit('})();',1);return r.fulfill(content_type='text/javascript',body=a+HOOK+'})();'+z)
+    return r.fulfill(content_type='text/javascript',body=PATCHED_APP)
    return r.continue_()
   c.route('**/*',route);p=c.new_page();errs=[];p.on('pageerror',lambda e:errs.append(str(e)))
   p.goto(url+'?mock=1&tip=0')
