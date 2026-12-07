@@ -5211,13 +5211,21 @@ function ltSt2(t,messages=lpOwner===LV.api?lpMsgs:null){
 }
 const ltClean=s=>String(s||'').replace(/^［[^］]*］\s*/,'').replace(/\s+/g,' ').trim();
 const ltSlotSending=new Map();
+const ltPlanHere=()=>S.tab==='life'&&S.sub.life==='todo'&&!S.sheet&&!S.page&&!S.chat;
+const ltPlanReadBlocked=()=>lpOwner===LV.api&&['stale','auth'].includes(lpReadState);
+const ltPlanStamp=t=>{
+ const st=ltSt2(t),q=(lpOwner===LV.api?lpMsgs||[]:[]).filter(m=>m.ctx==='lt:'+t.id&&m.kind==='user'&&ltKind(m)&&ltRef(m)&&ltRecent(m.at,14)).sort((a,b)=>a.id-b.id).at(-1);
+ return JSON.stringify([t.name,t.note,q?.id,ltRef(q||{}),st?.k,st?.at,st?.ref,st?.r?.id,st?.slot])
+};
 function lt2HTML(t){const st=ltSt2(t),id=esc(t.id),own=LT2.own[t.id],sending=ltSlotSending.get(t.id);
  if(sending)return `<div class="lt2 col"><p class="lt2-st run" data-lt-slot-pending tabindex="-1">${bm('peng','thinking','sm')}<span>等待送出結果・${esc(sending.slot)}</span></p></div>`;
  const named=esc(t.name);
  const open=LT2.reveal.has(t.id);
  const label=open?'收起安排時間':'安排時間';
  const toggle=`<div class="lt2-entry"><button type="button" class="lt2-c lt2-entry-btn" data-act="ltScheduleToggle" data-id="${id}" aria-expanded="${open}" aria-controls="ltSchedule_${id}" aria-label="${label}：${named}">${label}</button></div>`;
- const ownBox=own?`<div class="lt2-own"><input id="lt2In_${id}" type="text" maxlength="60" autocomplete="off" data-card-draft value="${esc(LT2.draft.get(t.id)||'')}" placeholder="例：11/28 下午三點、週末都可以" aria-label="希望的時間"><button type="button" class="lt2-go" data-act="ltown" data-id="${id}">請朋朋提案</button></div>`:'';
+ const blocked=ltPlanReadBlocked();
+ const ownBox=own?`<div class="lt2-own"><input id="lt2In_${id}" type="text" maxlength="60" autocomplete="off" data-card-draft value="${esc(LT2.draft.get(t.id)||'')}" placeholder="例：11/28 下午三點、週末都可以" aria-label="希望的時間"><button type="button" class="lt2-go" data-act="ltown" data-id="${id}"${blocked?' disabled':''}>請朋朋提案</button></div>`:'';
+ if(blocked)return `<div class="lt2 col"><p class="note" role="status">安排狀態待核。暫時讀不到安排紀錄，不會重新送出。</p><div class="lt2-sl"><button type="button" class="lt2-c dim" data-act="ltPlanCheck" data-id="${id}"${!pengOnline()?' disabled':''}>核對安排狀態</button></div></div>`+ownBox;
  const ownC=`<button type="button" class="lt2-c dim" data-act="ltownt" data-id="${id}" aria-expanded="${!!own}">${own?'收起':'提供希望時間'}</button>`;
  if(!st)return toggle+`<div id="ltSchedule_${id}"${open?'':' hidden'}><div class="lt2"><button type="button" class="lt2-c ask" data-act="ltplan" data-id="${id}">${bm('peng','','sm')}<span>請朋朋排時間</span></button>${ownC}</div>${ownBox}</div>`;
  if(st.k==='wait')return `<div class="lt2"><span class="lt2-st run">${bm('peng','thinking','sm')}<span>已請朋朋排時間・${LHM(st.at)}${st.unverified?'；有回覆，尚不能確認時段':''}</span></span><button type="button" class="lt2-c dim" data-act="ltchat" data-id="${id}">看這筆待辦的對話</button>${ownC}</div>${ownBox}`;
@@ -5235,12 +5243,35 @@ async function ltSend(t,body,shown){
  lpAt=0;setTimeout(()=>lpLoad(),600);return true
 }
 const ltBusy=new Set();
-async function ltPlan(id,preference=''){
- const t=LT(id);if(!t||t.done||ltBusy.has(id))return;
- if(!globalThis.crypto?.randomUUID){toast('請開啟安全連線再試');return}
- const ref=crypto.randomUUID(),old=ltAsks[id],free=calFree(14).join('；');
- ltBusy.add(id);ltAsks[id]={ref,at:Date.now()};LV.sig='';paint();
+ACT.ltPlanCheck=async id=>{
+ if(!ltPlanHere()||!LT(id)||!pengOnline()||ltBusy.has(id))return;
+ const api=LV.api;ltBusy.add(id);
  try{
+  const ok=await lpLoad(true),t=LT(id);
+  if(!ltPlanHere()||api!==LV.api||!t||t.done)return;
+  if(!ok){toast('暫時讀不到安排紀錄，沒有送出');return}
+  if(LT2.own[id]&&!ltSt2(t))LT2.reveal.add(id);
+  LV.sig='';paint('keep');
+  if(document.activeElement===document.body){
+   const row=[...document.querySelectorAll('#view .rowi[data-card]')].find(el=>el.dataset.card===id);
+   (row?.querySelector('[data-act=ltScheduleToggle],[data-act=ltchat],[data-act=ltownt],[data-act=ltSlotReview]')||$('#peng-room-heading'))?.focus({preventScroll:true})
+  }
+ }finally{ltBusy.delete(id)}
+};
+async function ltPlan(id,preference=''){
+ const initial=LT(id);if(!initial||initial.done||ltBusy.has(id)||!ltPlanHere()||!pengOnline())return;
+ if(ltPlanReadBlocked()){toast('先核對安排狀態，沒有送出');return}
+ if(!globalThis.crypto?.randomUUID){toast('請開啟安全連線再試');return}
+ const api=LV.api,stamp=ltPlanStamp(initial);ltBusy.add(id);
+ try{
+  const read=await lpLoad(true),t=LT(id);
+  if(api!==LV.api||!ltPlanHere()||!t||t.done)return;
+  if(!read||!pengOnline()){toast('暫時讀不到安排紀錄，沒有送出');return}
+  if(ltPlanStamp(t)!==stamp||(preference&&(LT2.draft.get(id)||'').trim()!==preference)){
+   toast('這筆安排有更新，請核對後再送');return
+  }
+  const ref=crypto.randomUUID(),old=ltAsks[id],free=calFree(14).join('；');
+  ltAsks[id]={ref,at:Date.now()};LV.sig='';paint();
   const ok=await ltSend(t,`【請朋朋安排】【逐流時段：安排】【時段單：${ref}】待辦「${t.name}」（待辦編號 ${id}）${t.note?'，備註：'+t.note:''}${preference?'，希望的時間：'+preference:''}。請先看我未來 14 天的行事曆空檔，列 2 到 3 個適合的時段給我選（台灣時間）。回覆第一行原樣帶上「【時段單：${ref}】」，每個時段另起一行，格式「時段：YYYY/MM/DD HH:MM～HH:MM」。我選定前先不要訂。要付款一律走逐流付款授權單。我的行事曆（9:00 到 21:00 之間至少 1 小時的空檔）：${free}`,preference?`請依「${preference}」提案，先不要預約`:`請幫我排「${t.name}」的時間`);
   if(ok){if(!preference||(LT2.draft.get(id)||'').trim()===preference){
    if(preference)LT2.draft.delete(id);
@@ -5250,7 +5281,7 @@ async function ltPlan(id,preference=''){
  }finally{ltBusy.delete(id);LV.sig='';paint()}
 }
 ACT.ltScheduleToggle=id=>{
- const t=LT(id);if(!t||t.done||ltSt2(t))return;
+ const t=LT(id);if(!t||t.done||ltPlanReadBlocked()||ltSt2(t))return;
  if(LT2.reveal.has(id))LT2.reveal.delete(id);else LT2.reveal.add(id);
  LV.sig='';paint();
  const row=document.getElementById('ltSchedule_'+id);
