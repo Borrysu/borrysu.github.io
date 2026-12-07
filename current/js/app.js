@@ -392,7 +392,7 @@ function render(dir){const R=document.documentElement,previousSheet=shownSheet,s
  if(stockFocus&&document.activeElement===document.body&&S.tab==='life'&&S.sub.life==='sup'&&!S.sheet&&!S.page){
   document.querySelector('#pengStockScope [data-id="'+stockFocus+'"]')?.focus({preventScroll:true});
  }
- if(previousSheet){pengStockFindReturn(previousSheet);pengRoutineRepairReturn(previousSheet);pengDoneFindReturn(previousSheet);pengTodayReplyReturn(previousSheet);}
+ if(previousSheet){pengStockFindReturn(previousSheet);pengRoutineRepairReturn(previousSheet);pengRoutineSoonReturn(previousSheet);pengDoneFindReturn(previousSheet);pengTodayReplyReturn(previousSheet);}
  try{localStorage.setItem('zl3',JSON.stringify({layout:S.layout,skin:S.skin}))}catch(e){}}
 
 /* ---------- 導航：自己記堆疊，系統返回也走同一條 ---------- */
@@ -1223,8 +1223,8 @@ scanRow=function(){const on=!!S.scan,turn=on&&Date.now()-(S.scanAt||0)<900;
  return `<div class="scanrow"><span class="lbl">${on?'集集掃描中，約 5～15 分鐘':'上次 8:00 掃描，新增 2 張'}</span><button class="scan${turn?' turn':''}" data-act="scan"${on?' aria-disabled="true"':''} aria-label="${on?'掃描中':'立即掃描'}"><span class="ri" aria-hidden="true">↻</span></button></div>`};
 
 /* ---------- 生活 ---------- */
-routRow=function(r){const when=routWhen(r);
- return `<div class="rowi" data-card="${esc(r.id)}"><div class="rowb peng-care-row"><button class="tx" data-act="sheet" data-id="rout:${esc(r.id)}" aria-label="例行資料：${esc(r.name)}"${when?` aria-describedby="peng-date-${esc(r.id)}"`:''}><b>${esc(r.name)}</b>${when?`<span class="peng-rout-due" id="peng-date-${esc(r.id)}">${routDateText(when)}${routDateTag(when)}</span>`:''}<small>${esc(routHistory(r,!!when))}</small></button><span class="rt">${routControl(r)}</span></div></div>`};
+routRow=function(r,scope){const when=routWhen(r),soon=scope==='soon',action=soon?'pengRoutineSoonOpen':'sheet',category=soon?CLN(r.raw2?.cat||''):'';
+ return `<div class="rowi" data-card="${esc(r.id)}"><div class="rowb peng-care-row"><button type="button" class="tx" data-act="${action}" data-id="rout:${esc(r.id)}" aria-label="例行資料：${esc(r.name+(category?'，'+category:''))}"${when?` aria-describedby="peng-date-${esc(r.id)}"`:''}><b>${esc(r.name)}</b>${when?`<span class="peng-rout-due" id="peng-date-${esc(r.id)}">${routDateText(when)}${routDateTag(when)}</span>`:''}<small>${category?esc(category)+'・':''}${esc(routHistory(r,!!when))}</small></button><span class="rt">${routControl(r)}</span></div></div>`};
 function wishSt(w){const pk=w.pick!=null&&Array.isArray(w.cmp),f=fin(w),bought=w.st==='bought',p=w.ord&&PAY['p'+w.ord];
  return [aiF('peng','wish:'+w.id,bought?'買了':p?(p.bad?'金額不對':p.st==='paid'?'付好了':'等你付'):''),
   aiF('mon','wish:'+w.id,w.cmp==='run'?'比價中':Array.isArray(w.cmp)&&!pk?'比好了':''),
@@ -2614,6 +2614,7 @@ function routNeeds(r){
  const range=!date&&!cycle&&!routWhen(r)?'週期太長，無法算到期日':'';
  return date||cycle||range?{date,cycle:cycle||range,first:date?'rDate':'rCyc'}:null
 }
+const routSoon=r=>{const gap=routWhen(r)?.gap;return gap>0&&gap<=7};
 const routByDate=rows=>rows.map(r=>({r,at:routWhen(r)?.at??Infinity})).sort((a,b)=>a.at===b.at?0:a.at-b.at).map(x=>x.r);
 const routDateText=m=>m?`<time class="peng-rout-date" datetime="${m.iso}">${m.short} 到期</time>`:'';
 const routDateTag=m=>m?`<span class="peng-rout-status" data-state="${m.gap<0?'late':m.gap?'later':'due'}">${m.label}</span>`:'';
@@ -7746,6 +7747,7 @@ ACT.pengBackToday=()=>{if(H.at(-1)?.pengReturn&&S.tab==='life'&&!S.sheet&&!S.pag
 function lifeOverview(){
  const has=!!LV.life&&!E(),fresh=has&&S.st!=='offline'&&LV.net!=='offline';
  const todo=has?ltodos().filter(t=>!t.done):[],allRoutine=has?routs():[],routine=routByDate(allRoutine.filter(routDue)),stock=has?tobuy():[];
+ const soonCount=allRoutine.filter(routSoon).length;
  const pendingCareRows=allRoutine.map(routNeeds).filter(Boolean),pendingCare=pendingCareRows.length;
  const careHasError=pendingCareRows.some(x=>/有誤/.test(x.date)||/正整數|太長/.test(x.cycle));
  if(fresh&&todo.length&&S.tab==='life'&&S.sub.life==='overview')lpLoad();
@@ -7766,7 +7768,7 @@ function lifeOverview(){
   ${key==='todo'?moreSlotHTML+moreRepliesHTML:''}
     ${list.length?`<ul class="peng-queue">${list.slice(0,4).map(x=>{const when=key==='rout'?routWhen(x):null;return `<li${key==='todo'?' class="peng-action-row"':''}><button type="button" data-act="sheet" data-id="${esc(open+x.id)}"><span><b>${esc(x.name)}</b>${key==='todo'&&x.note?`<small class="peng-task-note">${esc(x.note)}</small>`:key==='sup'?`<small class="peng-task-note">${esc(x.cat)}</small>`:routDateText(when)}</span>${key!=='todo'?(routDateTag(when)||`<span class="peng-row-verb">${verb}</span>`):''}</button>${key==='todo'?action(x)+pengTodayTiming(x):''}</li>`}).join('')}</ul>`:`<p class="peng-empty">${has?empty:'尚未讀到清單'}</p>`}
   ${key==='todo'?recent:''}
-  ${key==='rout'?`<div class="mrow"><button type="button" class="peng-text" data-act="pengCareQueue" data-id="due">看全部到期${has?`（${list.length}）`:''}</button></div>
+  ${key==='rout'?`<div class="mrow"><button type="button" class="peng-text" data-act="pengCareQueue" data-id="due">看全部到期${has?`（${list.length}）`:''}</button>${has?`<button type="button" class="peng-text" data-act="pengCareQueue" data-id="soon">看接下來 7 天（${soonCount}）</button>`:''}</div>
   ${pendingCare?`<div class="peng-recent"><p class="note">另有 ${pendingCare} 項${careHasError?'日期或週期要核對':'缺日期或週期'}，不列入到期。</p><button type="button" class="peng-text" data-act="pengCareQueue" data-id="missing">看待補資料（${pendingCare}）</button></div>`:''}`:key==='sup'?`<button type="button" class="peng-text" data-act="pengStockQueue" data-id="need"${has?'':' disabled'}>${has?`看要補貨（${list.length}）`:'備品清單尚未讀到'}</button>`:`<button type="button" class="peng-text" data-act="pengTodayTodo">看全部待辦</button>`}
  </section>`;
  return `<div class="peng-today" aria-label="今天的生活安排">
@@ -7989,9 +7991,25 @@ WRITE.push('careRead');
 const CARE_VIEWS={
  all:{title:'全部',hint:'按原本分類顯示。'},
  due:{title:'到期',hint:'只列能確認的到期日，較早到期的排前面。',empty:'目前沒有確認到期的例行。',match:routDue},
+ soon:{title:'接下來 7 天',hint:'從明天起算，到期日近的排前面；不含今天已到期。',empty:'接下來 7 天沒有已知到期的例行。',match:routSoon},
  missing:{title:'待補資料',hint:'直接補缺少的欄位；無法確認到期的例行留在這裡。',empty:'目前沒有缺日期或週期的例行。',match:r=>!!routNeeds(r)}
 };
 let careView='all';
+let pengRoutineSoonOrigin=null;
+ACT.pengRoutineSoonOpen=id=>{
+ if(S.tab!=='life'||S.sub.life!=='rout'||careView!=='soon'||S.sheet||S.page||S.chat||!LV.life||E())return;
+ const r=routs().find(x=>'rout:'+String(x.id)===id);
+ if(!r||!routSoon(r)){render('keep');$('[data-act=careView][data-id=soon]')?.focus({preventScroll:true});return}
+ pengRoutineSoonOrigin=id;
+ ACT.sheet(id)
+};
+function pengRoutineSoonReturn(previous){
+ const id=pengRoutineSoonOrigin;if(id===null||S.sheet===id)return;
+ pengRoutineSoonOrigin=null;
+ if(previous!==id||S.sheet||S.page||S.chat||S.tab!=='life'||S.sub.life!=='rout'||careView!=='soon')return;
+ const el=[...document.querySelectorAll('#peng-care-list [data-act=pengRoutineSoonOpen]')].find(x=>x.dataset.id===id);
+ (el||$('[data-act=careView][data-id=soon]'))?.focus({preventScroll:true})
+}
 let pengRoutineRepairOrigin=null;
 ACT.pengRoutineRepair=id=>{
  const r=routs().find(t=>String(t.id)===String(id)),need=r&&routNeeds(r);
@@ -8013,7 +8031,7 @@ function routNeedsRow(r){
  return `<div class="rowi" data-card="${id}"><div class="rowb peng-care-row"><button type="button" class="tx" data-act="sheet" data-id="rout:${id}" aria-label="例行資料：${esc(r.name)}" aria-describedby="rout-need-${id}"><b>${esc(r.name)}</b><small id="rout-need-${id}">${esc(details)}</small></button>${careReady()?`<span class="rt"><button type="button" class="btn" data-act="pengRoutineRepair" data-id="${id}" aria-label="${label}：${esc(r.name)}">${label}</button></span>`:''}</div></div>`
 }
 ACT.pengCareQueue=key=>{
- if(S.tab!=='life'||S.sub.life!=='overview'||!['due','missing'].includes(key))return;
+ if(S.tab!=='life'||S.sub.life!=='overview'||!['due','soon','missing'].includes(key))return;
  careView=key;
  pengRoomFocus('rout',`[data-act="careView"][data-id="${key}"]`,`#view [data-act=pengCareQueue][data-id="${key}"]`)
 };
@@ -8028,9 +8046,9 @@ ACT.careView=k=>{
  const opts=Object.entries(CARE_VIEWS),view=CARE_VIEWS[key];
  const tp=document.createElement('template');tp.innerHTML=h;
  const heading=tp.content.querySelector('#peng-room-heading');if(!heading)return h;
- const original=tp.content.querySelector('section.sec:has(.rows.stg)'),items=view.match?(key==='due'?routByDate(rows.filter(view.match)):rows.filter(view.match)):rows;
+ const original=tp.content.querySelector('section.sec:has(.rows.stg)'),items=view.match?((key==='due'||key==='soon')?routByDate(rows.filter(view.match)):rows.filter(view.match)):rows;
  const status=LV.net==='offline'||S.st==='offline'?'・上次讀到的資料':'';
- const tabHtml=`<section class="peng-care-queue" aria-label="例行清單篩選"><div class="peng-care-filters" role="group" aria-label="按例行狀態篩選">
+ const tabHtml=`<section class="peng-care-queue" aria-label="例行清單篩選"><div class="peng-care-filters peng-routine-filters" role="group" aria-label="按例行狀態篩選">
  ${opts.map(([id,o])=>`<button type="button" data-act="careView" data-id="${id}" aria-controls="peng-care-list" aria-pressed="${key===id}"><span>${o.title}</span><b>${o.match?rows.filter(o.match).length:rows.length}</b></button>`).join('')}
  </div><p class="note" role="status">${view.title} ${items.length} 項${status}。 ${view.hint}</p></section>`;
  const place=original||tp.content.querySelector('#pengCareForm,.addtop')?.nextElementSibling;
@@ -8040,7 +8058,7 @@ ACT.careView=k=>{
  }
  if(key==='all'){if(original)original.id='peng-care-list';return tp.innerHTML}
  const q=tp.content.querySelector('.peng-care-queue');
- const body=`<section class="sec peng-care-matches" id="peng-care-list" aria-label="${view.title}例行">${items.length?`<div class="rows stg">${items.map(r=>key==='missing'?routNeedsRow(r):routRow(r)).join('')}</div>`:`<p class="note">${view.empty}</p>`}</section>`;
+ const body=`<section class="sec peng-care-matches" id="peng-care-list" aria-label="${view.title}例行">${items.length?`<div class="rows stg">${items.map(r=>key==='missing'?routNeedsRow(r):routRow(r,key)).join('')}</div>`:`<p class="note">${view.empty}</p>`}</section>`;
  q.insertAdjacentHTML('afterend',swDecorate(body));original?.remove();
  return tp.innerHTML
 }}
