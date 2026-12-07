@@ -2542,7 +2542,11 @@ function applyLife(){const L=LV.life;if(!L){DB.wish=[];DB.rout=[];DB.sup=[];retu
  DB.wish=it.filter(x=>x.kind==='wish').map((x,i)=>{const np=x.price==null;
   return {id:x.id,name:x.name,raw:x.name,spec:x.note||'',price:np?0:+x.price,noPrice:np,shop:x.shop||(np?'朋朋還沒補價格':''),url:x.url||'',st:x.status==='done'?'bought':'want',cmp:(LV.wishRun[x.id]==='mon'||LV.wishRun[x.id]==='peng')?'run':undefined,kim:LV.wishRun[x.id]==='kim'?'run':undefined,
    load:0,ch:CLN(x.name).slice(0,1)||'買',col:LCOL[i%LCOL.length],raw2:x}});
- DB.rout=it.filter(x=>x.kind==='rout').map(x=>{const cyc=careCycle(x.cycle_days),d=careDay(x.last_date);return {id:x.id,name:x.name,get ago(){return d===null?null:careNow()-d},cyc,rem:!!x.remind,last:d===null?'':x.last_date,raw2:x}});
+ // A saved date can become valid at Taiwan midnight without fetching or editing the row.
+ DB.rout=it.filter(x=>x.kind==='rout').map(x=>({id:x.id,name:x.name,
+  get ago(){const d=careDay(x.last_date);return d===null?null:careNow()-d},
+  get last(){return careDay(x.last_date)===null?'':x.last_date},
+  cyc:careCycle(x.cycle_days),rem:!!x.remind,raw2:x}));
  DB.sup=it.filter(x=>x.kind==='sup').map(x=>({id:x.id,name:x.name,cat:CLN(x.cat)||'其他',buy:!!x.need,last:careDay(x.last_date)===null?'':x.last_date,raw2:x}));
  DB.orders=[]}
 // 塔塔：買不買得起（現金扣掉安全線還剩多少）
@@ -2622,10 +2626,12 @@ const routDateTag=m=>m?`<span class="peng-rout-status" data-state="${m.gap<0?'la
 function botAsk(b,text,ctx){openChat(b,ctx||'',null,()=>say(b,text,ctx||''))}
 ACT.bindok=()=>toast(LV.life?'朋朋已經接上了':'生活讀不到，重新整理再試');ACT.unbind=()=>toast('朋朋接在逐流的生活房間，不用解除');
 ACT.done=id=>routMark(id,'done');
-ACT.saverout=id=>{if(routEditBlocked(id))return;const r=DB.rout.find(x=>x.id===id);if(!r)return;const d=($('#rDate')||{}).value||'',cyInput=($('#rCyc')||{}).value||'',c=careCycle(cyInput);
+ACT.saverout=id=>{if(routEditBlocked(id))return;const r=DB.rout.find(x=>x.id===id);if(!r)return;const dateInput=$('#rDate');if(!dateInput)return;const d=dateInput.value||'',dateChanged=d!==dateInput.defaultValue,cyInput=($('#rCyc')||{}).value||'',c=careCycle(cyInput);
  if((d&&careDay(d)===null)||(cyInput&&c===null)){toast('請填實際日期，週期要是正整數天');return}
- if(d&&c!==null&&careDay(d)+c>2932896){toast('週期太長，無法算到期日');return}
- const patch={},undo={};if(d!==r.last){patch.last_date=d;undo.last_date=Object.hasOwn(r.raw2||{},'last_date')?r.raw2.last_date:r.last||''}
+ // An untouched date must not be written just because its validity changed during editing.
+ const last=dateChanged?d:r.last,cycle=c??r.cyc;
+ if(last&&cycle!==null&&careDay(last)+cycle>2932896){toast('週期太長，無法算到期日');return}
+ const patch={},undo={};if(dateChanged&&d!==r.last){patch.last_date=d;undo.last_date=Object.hasOwn(r.raw2||{},'last_date')?r.raw2.last_date:r.last||''}
  if(c!==null&&c!==r.cyc){patch.cycle_days=c;undo.cycle_days=r.raw2.cycle_days??null}
  if(!Object.keys(patch).length){closeThen(()=>toast('沒有改到資料'));return}
  routEditWrite(id,patch,{msg:'存好了',undo,close:true})};
@@ -8628,6 +8634,34 @@ function pengPlanSlotRefresh(){
  pengSlotDeadline=earliest;
  pengSlotTimer=setTimeout(()=>{if(!document.hidden)pengRefreshExpiredSlots()},Math.max(0,earliest-Date.now())+1)
 }
-{const previous=render;render=function(){const result=previous.apply(this,arguments);pengPlanSlotRefresh();return result}}
+// Routines follow Taiwan calendar days, even without a new server response.
+let pengCareDayTimer=null,pengCareDayOnScreen=null;
+const pengCareCalendarVisible=()=>S.tab==='life'&&['overview','rout'].includes(S.sub.life)&&!S.sheet&&!S.page&&!S.chat&&!!LV.life&&!E();
+function pengPlanCareDay(){
+ clearTimeout(pengCareDayTimer);pengCareDayTimer=null;
+ if(!pengCareCalendarVisible()){pengCareDayOnScreen=null;return}
+ const day=careNow(),midnight=(day+1)*864e5-288e5;
+ pengCareDayOnScreen=day;
+ pengCareDayTimer=setTimeout(pengCheckCareDay,Math.max(1,midnight-Date.now()+1))
+}
+function pengCheckCareDay(){
+ if(document.hidden||!pengCareCalendarVisible()||pengCareDayOnScreen===null||pengCareDayOnScreen===careNow())return;
+ const active=document.activeElement;
+ // Do not repaint under an open editor or active form input.
+ if(active?.closest('#view')&&active.matches('input,textarea,select,[contenteditable="true"]'))return;
+ const region=active?.closest('#peng-care-list,.peng-work-rout');
+ const action=region&&active.dataset.act,id=region&&active.dataset.id;
+ LV.sig='';paint('keep');
+ if(!action||!id||!pengCareCalendarVisible()||document.activeElement===active)return;
+ const section=S.sub.life==='rout'?'#peng-care-list':'.peng-work-rout';
+ const target=[...document.querySelectorAll(section+' button[data-act][data-id]')].find(el=>el.dataset.act===action&&el.dataset.id===id);
+ const fallback=S.sub.life==='rout'?$('[data-act="careView"][aria-pressed="true"]'):$('.peng-work-rout [data-id="due"]');
+ (target||fallback||$('#peng-room-heading'))?.focus({preventScroll:true})
+}
+{const previous=render;render=function(){const result=previous.apply(this,arguments);pengPlanSlotRefresh();pengPlanCareDay();return result}}
+document.addEventListener('visibilitychange',pengCheckCareDay);
+window.addEventListener('pageshow',pengCheckCareDay);
+window.addEventListener('focus',pengCheckCareDay);
+document.addEventListener('focusout',()=>{if(pengCareDayOnScreen!==null&&pengCareDayOnScreen!==careNow())setTimeout(pengCheckCareDay,0)});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&pengSlotOnPage()&&pengSlotDeadline!==null&&Date.now()>=pengSlotDeadline)pengRefreshExpiredSlots()});
 })();
