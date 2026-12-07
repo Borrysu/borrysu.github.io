@@ -2360,3 +2360,9 @@ html[data-skin="1"] :is(.peng-nav,.peng-today,.peng-switch,.peng-page-title),htm
 .peng-todo-find-panel{margin-block:14px 10px}
 #pengTodoList .rowi[hidden],#pengTodoEmpty[hidden]{display:none!important}
 #pengTodoFind::-webkit-search-cancel-button{display:none}
+
+.peng-work-todo .peng-action-row>.peng-schedule-note,.peng-work-todo .peng-action-row>.peng-schedule-link{grid-column:1/-1;justify-self:start;margin-inline:6px}
+.peng-work-todo .peng-schedule-note{color:var(--ink2);font-size:.85rem;padding-block:2px}
+.peng-work-todo .peng-queue .peng-schedule-link{min-height:44px;padding:5px 12px;width:auto;border-radius:12px;border:1px solid var(--peng-action);background:color-mix(in srgb,var(--peng-action) 12%,var(--solid));color:var(--ink);font-size:.9rem;font-weight:700}
+#pengTodoList .rowi[data-peng-todo-pin]{border-inline-start:3px solid var(--ok)}
+#pengTodoShortcutNotice{border-inline-start:2px solid var(--ok);padding-inline-start:8px}
