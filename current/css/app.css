@@ -2331,6 +2331,10 @@ html[data-skin="1"] :is(.peng-nav,.peng-today,.peng-switch,.peng-page-title),htm
 .peng-stock-notes li,.peng-stock-review li{border-top:1px solid var(--line);padding:8px 0;overflow-wrap:anywhere}
 .peng-stock-notes li{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .peng-stock-notes li small,.peng-stock-review li small{display:block}
+.peng-stock-receipt-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
+.peng-stock-receipt-actions button{white-space:nowrap;font-size:.84rem;padding-inline:8px}
+.peng-stock-receipt-note{white-space:pre-wrap;overflow-wrap:anywhere}
+
 .peng-stock-notes button,.peng-stock-review button,.peng-stock-mark,.peng-stock-review-btn{min-height:44px}
 .peng-stock-review-btn{white-space:normal}
 
