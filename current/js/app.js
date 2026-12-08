@@ -362,7 +362,7 @@ function morphNode(o,n){if(o.nodeType!==n.nodeType)return false;if(o.nodeType===
  if(o.classList&&o.classList.contains('bm')&&o.classList.contains('bf')&&o.firstChild)return true;
  if(o.nodeName==='SVG'||o.nodeName==='svg'){if(o.innerHTML!==n.innerHTML)o.innerHTML=n.innerHTML;return true}
  morphKids(o,n);return true}
-function render(dir){const R=document.documentElement,previousSheet=shownSheet,stockFocus=document.activeElement?.closest('#pengStockScope [data-act=pengStockFilter]')?.dataset.id;fixTop();
+function render(dir){const fullBefore=document.activeElement?.closest('#view .peng-bought-full > summary')?.parentElement?.dataset.boughtFull;const R=document.documentElement,previousSheet=shownSheet,stockFocus=document.activeElement?.closest('#pengStockScope [data-act=pengStockFilter]')?.dataset.id;fixTop();
  if(tabsOf().indexOf(S.tab)<0)S.tab='today';
  R.dataset.layout=S.layout;R.dataset.skin=S.skin;if(decs().length)delete R.dataset.calm;else R.dataset.calm='1';R.dataset.tab=S.page&&S.page.indexOf('zone:')===0?S.page.split(':')[1]:S.tab;
  const fl=$('#fontlink'),href=`https://fonts.googleapis.com/css2?${FONTS[S.skin]}&display=swap`;if(fl.getAttribute('href')!==href)fl.setAttribute('href',href);
@@ -391,6 +391,11 @@ function render(dir){const R=document.documentElement,previousSheet=shownSheet,s
  shownSheet=S.sheet;
  {const wide=matchMedia('(min-width:1000px)').matches,tb=document.querySelector('.tabs'),tp=$('#top');if(tp)R.style.setProperty('--toph',tp.offsetHeight+'px');bgs.forEach(e=>{if(e)e.inert=!!((S.sheet||S.page)&&!(wide&&(e===tb||e===tp)))})}   /* v222（msg 1095／1099／1148）：寬螢幕開著卡片或詳情時，左邊房間與頂列「逐流」仍可按 */pg.inert=!!S.sheet;   /* v179：寬螢幕開著任務頁時，左邊房間導覽（.tabs）沒被頁面蓋住，不能設成 inert，不然整排點不動（老大 msg 1099） */
  $('#app').classList.toggle('over',!!(S.sheet||S.page));
+ if(fullBefore&&(document.activeElement===document.body||!document.activeElement?.isConnected)&&S.tab==='life'&&['wish','ord'].includes(S.sub.life)&&!S.sheet&&!S.page&&!S.chat){
+  const row=[...v.querySelectorAll('.peng-bought [data-bought-row]')].find(el=>el.dataset.boughtRow===fullBefore&&!el.closest('[hidden]')&&el.closest('[data-peng-bought]')?.open);
+  const target=row?.querySelector('.peng-bought-full > summary')||row?.querySelector('[data-act=sheet]')||v.querySelector('#pengWishScope [aria-pressed=true]')||v.querySelector('#peng-room-heading');
+  target?.focus({preventScroll:true})
+ }
  if(stockFocus&&document.activeElement===document.body&&S.tab==='life'&&S.sub.life==='sup'&&!S.sheet&&!S.page){
   document.querySelector('#pengStockScope [data-id="'+stockFocus+'"]')?.focus({preventScroll:true});
  }
@@ -763,15 +768,26 @@ function pengBoughtExcerpt(entry,words=[]){
  }
  return (start?'…':'')+chars.slice(start,start+max).join('')+(start+max<chars.length?'…':'')
 }
+// Expansion belongs to the original row in this shopping pane, not to its current position.
+const pengBoughtFullOpen=new Set();
+document.addEventListener('click',e=>{
+ const toggle=e.target.closest?.('#view details[data-bought-full] > summary');
+ if(!toggle||S.tab!=='life'||!['wish','ord'].includes(S.sub.life)||S.sheet||S.page||S.chat)return;
+ const section=toggle.parentElement,key=section.dataset.boughtFull;
+ e.preventDefault();
+ if(section.open){pengBoughtFullOpen.delete(key);section.open=false}
+ else{pengBoughtFullOpen.add(key);section.open=true}
+},true);
 function pengBoughtRow(w,search,entry){
  const id=esc(w.id),name=esc(w.name),context=pengBoughtExcerpt(entry);
- const note='peng-bought-note-'+(search?'wish-':'ord-')+id;
+ const key=(search?'wish-':'ord-')+String(w.id),note='peng-bought-note-'+esc(key);
  const details=context?` aria-describedby="${note}"`:'';
- const full=entry&&entry.chars.length>84?`<details class="peng-bought-full"><summary><span class="when-closed">看完整備註</span><span class="when-open">收起完整備註</span></summary><p>${esc(entry.lines.join('\n'))}</p></details>`:'';
- return `<li class="peng-action-row"${search?' data-wish-find="'+id+'"':''}><button type="button" data-act="sheet" data-id="ledit:${id}" aria-label="${name}"${details}><span><b>${name}</b>${context?`<small id="${note}" class="peng-bought-note">${esc(context)}</small>`:''}</span></button><button type="button" class="peng-complete" data-act="wishmark" data-id="${id}" aria-label="改回想買：${name}"${details}>改回想買</button>${full}</li>`
+ const full=entry&&entry.chars.length>84?`<details class="peng-bought-full" data-bought-full="${esc(key)}"${pengBoughtFullOpen.has(key)?' open':''}><summary><span class="when-closed">看完整備註</span><span class="when-open">收起完整備註</span></summary><p>${esc(entry.lines.join('\n'))}</p></details>`:'';
+ return `<li class="peng-action-row" data-id="${esc(key)}" data-bought-row="${esc(key)}"${search?' data-wish-find="'+id+'"':''}><button type="button" data-act="sheet" data-id="ledit:${id}" aria-label="${name}"${details}><span><b>${name}</b>${context?`<small id="${note}" class="peng-bought-note">${esc(context)}</small>`:''}</span></button><button type="button" class="peng-complete" data-act="wishmark" data-id="${id}" aria-label="改回想買：${name}"${details}>改回想買</button>${full}</li>`
 }
 function pengBoughtShelf(items,search){
- const notes=pengBoughtNotes(items);
+ const notes=pengBoughtNotes(items),prefix=search?'wish-':'ord-';
+ for(const key of pengBoughtFullOpen)if(key.startsWith(prefix)&&!(notes.get(key.slice(prefix.length))?.chars.length>84))pengBoughtFullOpen.delete(key);
  return `<details class="peng-bought" data-peng-bought${search?' id="pengWishBought"':''}${S.open.pengBought?' open':''}><summary>自己標成已買${items.length?' · '+items.length+' 項':''}${search?'<span data-wish-find-count></span>':''}</summary>
   <p>這是清單上的記號，不是付款、訂單或到貨證明。</p>
   ${items.length?`<ul class="peng-queue">${items.map(w=>pengBoughtRow(w,search,notes.get(String(w.id)))).join('')}</ul>`:'<p>還沒有自己標成已買的項目。</p>'}
