@@ -394,7 +394,7 @@ function render(dir){const R=document.documentElement,previousSheet=shownSheet,s
  if(stockFocus&&document.activeElement===document.body&&S.tab==='life'&&S.sub.life==='sup'&&!S.sheet&&!S.page){
   document.querySelector('#pengStockScope [data-id="'+stockFocus+'"]')?.focus({preventScroll:true});
  }
- if(previousSheet){pengStockFindReturn(previousSheet);pengRoutineRepairReturn(previousSheet);pengRoutineSoonReturn(previousSheet);pengRoutineFindReturn(previousSheet);pengDoneFindReturn(previousSheet);pengTodayReplyReturn(previousSheet);pengCrossFindReturn(previousSheet);pengTodayExpandReturn(previousSheet);}
+ if(previousSheet){pengStockFindReturn(previousSheet);pengRoutineRepairReturn(previousSheet);pengRoutineSoonReturn(previousSheet);pengRoutineFindReturn(previousSheet);pengTodoOriginalReturn(previousSheet);pengDoneFindReturn(previousSheet);pengTodayReplyReturn(previousSheet);pengCrossFindReturn(previousSheet);pengTodayExpandReturn(previousSheet);}
  try{localStorage.setItem('zl3',JSON.stringify({layout:S.layout,skin:S.skin}))}catch(e){}}
 
 /* ---------- 導航：自己記堆疊，系統返回也走同一條 ---------- */
@@ -3119,6 +3119,24 @@ ACT.pengTodoScheduleScope=id=>{
 const pengTodoFindIme=new WeakSet();
 const pengTodoRowSelector='#pengTodoList .rows > .rowi[data-card]';
 const pengTodoOriginalButton=row=>row&&[...row.querySelectorAll('button[data-act="sheet"]')].find(b=>b.dataset.id==='ltodo:'+row.dataset.card);
+// Opening an unfinished item keeps the user's place in the actual filtered list.
+let pengTodoOriginalOrigin=null;
+{const before=ACT.sheet;ACT.sheet=function(id,source){
+ const row=source?.closest(pengTodoRowSelector);
+ if(ltCaptureHere()&&row&&!row.hidden&&pengTodoOriginalButton(row)===source&&id==='ltodo:'+row.dataset.card){
+  pengTodoOriginalOrigin=row.dataset.card
+ }else if(ltCaptureHere()&&!S.sheet)pengTodoOriginalOrigin=null;
+ return before.apply(this,arguments)
+}}
+function pengTodoOriginalReturn(previous){
+ const id=pengTodoOriginalOrigin;
+ if(id===null||S.sheet)return;
+ pengTodoOriginalOrigin=null;
+ if(previous!=='ltodo:'+id||!ltCaptureHere())return;
+ const row=[...document.querySelectorAll(pengTodoRowSelector)].find(el=>el.dataset.card===id&&!el.hidden);
+ const target=pengTodoOriginalButton(row)||$('#pengTodoFind:not([disabled])')||$('#peng-room-heading');
+ target?.focus({preventScroll:!!row})
+}
 function pengTodoRestoreScopedFocus(root,id){
  if(!root||!id||pengTodoScheduleScope==='all'||!ltCaptureHere())return;
  const rows=[...root.querySelectorAll(pengTodoRowSelector)];
