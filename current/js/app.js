@@ -726,10 +726,17 @@ function lifeShop(s){
   <p class="peng-shop-hint" role="status">${esc(status)}</p>
  </div>`+pengWishReview(pending)+`<section class="sec" id="pengWishWanted" aria-label="待買清單">${sh('','想買的',ws.length+' 項')}${ws.length?`<div class="stack stg">${ws.map((w,i)=>wishCard(w,i,ws.length)).join('')}</div>`:'<div id="pengWishEmpty">'+emptyBox('沒有待買項目','先用上面的欄位記下品名或網址。')+'</div>'}</section>`+review;
 }
+function pengBoughtRow(w,search){
+ const id=esc(w.id),name=esc(w.name);
+ const context=String(w.spec||'').split(/\r?\n/).map(line=>line.trim()).filter(line=>line&&!/^(?:圖片|連結|網址)\s*[:：]|^https?:\/\//i.test(line)).join('・').replace(/https?:\/\/[^\s・]+/gi,'').trim();
+ const note='peng-bought-note-'+(search?'wish-':'ord-')+id;
+ const details=context?` aria-describedby="${note}"`:'';
+ return `<li class="peng-action-row"${search?' data-wish-find="'+id+'"':''}><button type="button" data-act="sheet" data-id="ledit:${id}" aria-label="${name}"${details}><span><b>${name}</b>${context?`<small id="${note}" class="peng-bought-note">${esc(clip(context,84))}</small>`:''}</span></button><button type="button" class="peng-complete" data-act="wishmark" data-id="${id}" aria-label="改回想買：${name}"${details}>改回想買</button></li>`
+}
 function pengBoughtShelf(items,search){
  return `<details class="peng-bought" data-peng-bought${search?' id="pengWishBought"':''}${S.open.pengBought?' open':''}><summary>自己標成已買${items.length?' · '+items.length+' 項':''}${search?'<span data-wish-find-count></span>':''}</summary>
   <p>這是清單上的記號，不是付款、訂單或到貨證明。</p>
-  ${items.length?`<ul class="peng-queue">${items.map(w=>`<li class="peng-action-row"${search?' data-wish-find="'+esc(w.id)+'"':''}><button type="button" data-act="sheet" data-id="ledit:${esc(w.id)}"><b>${esc(w.name)}</b></button><button type="button" class="peng-complete" data-act="wishmark" data-id="${esc(w.id)}" aria-label="改回想買：${esc(w.name)}">改回想買</button></li>`).join('')}</ul>`:'<p>還沒有自己標成已買的項目。</p>'}
+  ${items.length?`<ul class="peng-queue">${items.map(w=>pengBoughtRow(w,search)).join('')}</ul>`:'<p>還沒有自己標成已買的項目。</p>'}
  </details>`
 }
 document.addEventListener('toggle',e=>{if(e.target?.matches?.('[data-peng-bought]')&&!(e.target.id==='pengWishBought'&&(pengWishScope!=='all'||pengWishNorm(pengWishQuery))))S.open.pengBought=e.target.open},true);
