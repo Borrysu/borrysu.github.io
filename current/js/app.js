@@ -8015,14 +8015,14 @@ function lifeOverview(){
  const moreRepliesHTML=moreReplies.length?`<section class="peng-more-slots" aria-label="其他已收到安排回覆"><h4>其他已收到安排回覆 <span>${moreReplies.length} 筆</span></h4><ul class="peng-queue">${moreReplies.map(t=>`<li><span><b>${esc(t.name)}</b>${t.note?`<small class="peng-task-note">${esc(clip(t.note,72))}</small>`:''}</span>${pengTodayReplyButton(t)}</li>`).join('')}</ul></section>`:'';
  const recent=doneIds.length||checkIds.length?`<div class="peng-recent"><h4>剛才的操作</h4><ul class="peng-queue">${doneIds.map(id=>rec(id)).join('')}${checkIds.map(id=>rec(id,true)).join('')}</ul></div>`:'';
  const section=(key,title,hint,list,open,verb,empty)=>{const full=pengTodayExpanded(key),listId='peng-today-list-'+key,more=Math.max(0,list.length-PENG_TODAY_FIRST);
- const row=(x,extra)=>{const when=key==='rout'?routWhen(x):null;return `<li${key==='todo'?' class="peng-action-row"':key==='sup'?' class="peng-action-row peng-stock-today-row" data-card="'+esc(x.id)+'"':''}><button type="button" data-act="${extra?'pengTodayExpandedOpen':'sheet'}" data-id="${esc(open+x.id)}"><span><b>${esc(x.name)}</b>${key==='todo'&&x.note?`<small class="peng-task-note">${esc(x.note)}</small>`:key==='sup'?`<small class="peng-task-note">${esc(pengStockCatLabel(pengStockCatKey(x)))}</small>`:routDateText(when)}</span>${key!=='todo'?(routDateTag(when)||`<span class="peng-row-verb">${verb}</span>`):''}</button>${key==='todo'?action(x)+pengTodayTiming(x):key==='sup'?pengStockBoughtButton(x,'peng-stock-today-mark'):''}</li>`};
+ const row=(x,extra)=>{const when=key==='rout'?routWhen(x):null;return `<li${key==='todo'?' class="peng-action-row"':key==='sup'?' class="peng-action-row peng-stock-today-row" data-card="'+esc(x.id)+'"':key==='rout'?' class="peng-action-row peng-routine-today-row" data-card="'+esc(x.id)+'"':''}><button type="button" data-act="${extra?'pengTodayExpandedOpen':'sheet'}" data-id="${esc(open+x.id)}"><span><b>${esc(x.name)}</b>${key==='todo'&&x.note?`<small class="peng-task-note">${esc(x.note)}</small>`:key==='sup'?`<small class="peng-task-note">${esc(pengStockCatLabel(pengStockCatKey(x)))}</small>`:routDateText(when)+(key==='rout'?'<small class="peng-task-note">'+esc(routCategory(x.id) || '未填分類')+'</small>':'')}</span>${key!=='todo'?(routDateTag(when)||`<span class="peng-row-verb">${verb}</span>`):''}</button>${key==='todo'?action(x)+pengTodayTiming(x):key==='sup'?pengStockBoughtButton(x,'peng-stock-today-mark'):key==='rout'?routControl(x,true):''}</li>`};
  return `<section id="peng-today-group-${key}" class="peng-work-card peng-work-${key}" aria-label="${title}">
   <div class="peng-work-head"><div><h3>${title}</h3><p>${hint}</p></div>${has?`<span class="peng-number" aria-label="${list.length} 項">${list.length}</span>`:''}</div>
   ${key==='todo'?moreSlotHTML+moreRepliesHTML:''}
     ${list.length?`<ul id="${listId}" class="peng-queue peng-today-list">${list.slice(0,PENG_TODAY_FIRST).map(x=>row(x,false)).join('')}</ul>`:`<p class="peng-empty">${has?empty:'尚未讀到清單'}</p>`}
   ${more?`<button type="button" class="peng-today-expand" data-act="pengTodayExpand" data-id="${key}" aria-controls="${listId}-extra" aria-expanded="${full}" aria-label="${full?'收起':'展開'}${title}">${full?'收起清單':'再看 '+more+' 項'} <span aria-hidden="true">${full?'⌃':'⌄'}</span></button>`:''}
   ${more?`<ul id="${listId}-extra" class="peng-queue peng-today-list"${full?'':' hidden'}>${full?list.slice(PENG_TODAY_FIRST).map(x=>row(x,true)).join(''):''}</ul>`:''}
-  ${key==='todo'?recent:key==='sup'?supNotes():''}
+  ${key==='todo'?recent:key==='sup'?supNotes():key==='rout'?routBox('',true):''}
   ${key==='rout'?`<div class="mrow"><button type="button" class="peng-text" data-act="pengCareQueue" data-id="due">看全部到期${has?`（${list.length}）`:''}</button>${has?`<button type="button" class="peng-text" data-act="pengCareQueue" data-id="soon">看接下來 7 天（${soonCount}）</button>`:''}</div>
   ${pendingCare?`<div class="peng-recent"><p class="note">另有 ${pendingCare} 項${careHasError?'日期或週期要核對':'缺日期或週期'}，不列入到期。</p><button type="button" class="peng-text" data-act="pengCareQueue" data-id="missing">看待補資料（${pendingCare}）</button></div>`:''}`:key==='sup'?`<button type="button" class="peng-text" data-act="pengStockQueue" data-id="need"${has?'':' disabled'}>${has?`看要補貨（${list.length}）`:'備品清單尚未讀到'}</button>`:`<button type="button" class="peng-text" data-act="pengTodayTodo">看全部待辦</button>`}
  </section>`};
@@ -8993,29 +8993,38 @@ ACT.routEditRead=id=>{const m=routEditing(id);if(m?.mode!=='check'||!careReady()
 function routExact(x,id){return x?.kind==='rout'&&!isLT(x)&&String(x.id)===id&&!['dropped','deleted','done','archived'].includes(x.status)}
 const routDate=x=>String(x?.last_date??'');
 function routGet(id){return LV.life?.items?.find(x=>routExact(x,id))}
-function routControl(r){
- const id=String(r.id),m=ROUT_OP.get(id),tag=routEditing(id)?'編輯確認中':m?.mode==='busy'?'等清單確認':m?.mode==='check'?'未確認':r.last===today()?'今天做過':'記為今天做完';
- return `<button class="btn ghost peng-stock-mark" type="button" data-act="done" data-id="${esc(id)}" aria-label="${tag}：${esc(r.name)}"${m||routEditing(id)||!careReady()||r.last===today()?' disabled':''}>${tag}</button>`
+const routCategory=id=>String(routGet(String(id))?.cat??'').trim();
+function routDisplay(name,id){return name+'，'+(routCategory(id)||'未填分類')}
+function routControl(r,inToday=false){
+ const id=String(r.id),m=ROUT_OP.get(id),edit=routEditing(id);
+ const tag=edit?'編輯確認中':m?.mode==='busy'?'等清單確認':m?.mode==='check'?'未確認':r.last===today()?'今天做過':inToday?'今天做完':'記為今天做完';
+ const disabled=!!m||!!edit||!careReady()||r.last===today(),cls=inToday?'peng-routine-today-done':'btn ghost peng-stock-mark';
+ return `<button class="${cls}" type="button" data-act="done" data-id="${esc(id)}" aria-label="${tag}：${esc(inToday?routDisplay(r.name,id):r.name)}"${disabled?' disabled':''}>${tag}</button>`
 }
-function routBox(only){
+function routBox(only,inToday=false){
  const rows=[];
  for(const [id,m] of ROUT_OP){
-  if(only&&only!==id)continue;
-  rows.push(`<li><span><b>${esc(m.name)}</b><small>${m.mode==='busy'?'等清單確認':'未確認這筆，沒有重送'}</small></span>${m.mode==='check'?`<button type="button" class="btn ghost" data-act="routRead" data-id="${esc(id)}" aria-label="查結果：${esc(m.name)}"${!careReady()?' disabled':''}>查結果</button>`:''}</li>`)
+  if((only&&only!==id)||m.api!==LV.api)continue;
+  const title=inToday?routDisplay(routGet(id)?.name||m.name,id):m.name;
+  rows.push(`<li tabindex="-1" data-routine-progress data-id="${esc(id)}"><span><b>${esc(title)}</b><small>${m.mode==='busy'?'等清單確認':'未確認這筆，沒有重送'}</small></span>${m.mode==='check'?`<button type="button" class="btn ghost" data-act="routRead" data-id="${esc(id)}" aria-label="查結果：${esc(title)}"${!careReady()?' disabled':''}>查結果</button>`:''}</li>`)
  }
  for(const [id,m] of [...ROUT_UNDO].reverse()){
-  if((only&&only!==id)||ROUT_OP.has(id)||routEditing(id)||!routGet(id)||routDate(routGet(id))!==m.to)continue;
-  rows.push(`<li><span><b>${esc(m.name)}</b><small>已記今天做完</small></span><button type="button" class="btn ghost" data-act="routUndo" data-id="${esc(id)}" aria-label="復原完成：${esc(m.name)}"${!careReady()?' disabled':''}>復原</button></li>`)
+  if((only&&only!==id)||m.api!==LV.api||ROUT_OP.has(id)||routEditing(id)||!routGet(id)||routDate(routGet(id))!==m.to)continue;
+  const title=inToday?routDisplay(routGet(id)?.name||m.name,id):m.name;
+  rows.push(`<li><span><b>${esc(title)}</b><small>已記今天做完</small></span><button type="button" class="btn ghost" data-act="routUndo" data-id="${esc(id)}" aria-label="復原完成：${esc(title)}"${!careReady()?' disabled':''}>復原</button></li>`)
  }
- return (rows.length?`<section class="peng-stock-notes" aria-label="例行完成紀錄"><h3>剛才記的完成日期</h3><ul>${rows.join('')}</ul></section>`:'')+routEditBox(only)
+ return (rows.length?`<section class="peng-stock-notes" aria-label="例行完成紀錄"><h3>剛才記的完成日期</h3><ul>${rows.join('')}</ul></section>`:'')+(inToday?'':routEditBox(only))
 }
 function routPaint(id){
- const el=document.activeElement,active=el?.dataset.id===id&&/^(done|routRead|routUndo)$/.test(el.dataset.act||'');
+ const el=document.activeElement,active=el?.dataset.id===id&&(/^(done|routRead|routUndo)$/.test(el.dataset.act||'')||el.hasAttribute('data-routine-progress'));
+ const fromToday=!!el?.closest('#peng-today-group-rout');
  LV.sig='';paint();
- if(active&&careHere('rout')){
-  const scope=S.sheet?'#sheet':'#view';
-  const target=[...document.querySelectorAll(scope+' [data-act][data-id]')].find(x=>x.dataset.id===id&&!x.disabled&&/^(routUndo|routRead|done)$/.test(x.dataset.act));
-  (target||$(S.sheet?'#sClose':'#peng-room-heading'))?.focus({preventScroll:true})
+ if(active&&(careHere('rout')||fromToday&&careHere('overview')&&!S.sheet)){
+  const scope=S.sheet?'#sheet':fromToday?'#peng-today-group-rout':'#view';
+  const candidates=[...document.querySelectorAll(scope+' [data-id]')].filter(x=>x.dataset.id===id&&!x.disabled&&!x.closest('[hidden]'));
+  const find=act=>candidates.find(x=>x.dataset.act===act);
+  const target=find('routRead')||find('routUndo')||find('done')||candidates.find(x=>x.hasAttribute('data-routine-progress'));
+  (target||$(S.sheet?'#sClose':fromToday?'#peng-today-group-rout [data-act=pengCareQueue][data-id=due]':'#peng-room-heading'))?.focus({preventScroll:true})
  }
 }
 function routAccept(m,row){
