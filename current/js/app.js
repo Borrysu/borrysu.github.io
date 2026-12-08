@@ -9112,7 +9112,7 @@ function pengStockFindPaint(root=$('#view')){
   status.textContent=(paused&&(words.length||pengStockCategory)?(pengStockCategory?'從「今天」先顯示全部要補貨；原本的搜尋和分類篩選還在。':'從「今天」先顯示全部要補貨；原關鍵字還在。'):'可選分類，也能依名稱、分類或備註搜尋。')+offline;
   return
  }
- const base=sups().filter(u=>(scope==='all'||(scope==='need'?u.buy:!u.buy))&&words.every(q=>[u.name,u.cat,u.raw2?.note].some(v=>pengWishNorm(v).includes(q))));
+ const base=sups().filter(u=>(scope==='all'||(scope==='need'?u.buy:!u.buy))&&words.every(q=>[u.name,pengStockCatLabel(pengStockCatKey(u)),u.raw2?.note].some(v=>pengWishNorm(v).includes(q))));
  const hits=category?base.filter(u=>pengStockCatKey(u)===category):base;
  if(all){const show=!!(category&&words.length&&!hits.length&&base.length);all.hidden=!show;const label='在所有分類找（'+base.length+'）';if(show&&all.textContent!==label)all.textContent=label}
  const scopeLabel=PENG_STOCK_LABELS[scope]+(category?'／'+pengStockCatLabel(category):'');
