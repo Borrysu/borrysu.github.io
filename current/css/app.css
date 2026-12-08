@@ -2466,3 +2466,6 @@ html[data-skin="1"] :is(.peng-nav,.peng-today,.peng-switch,.peng-page-title),htm
 
 .peng-queue .peng-routine-today-done{width:auto;white-space:nowrap;border:1px solid var(--line2);border-radius:10px;padding:4px 10px;min-height:44px;color:var(--peng-action);font-size:.88rem;font-weight:700;justify-content:center}
 .peng-queue .peng-routine-today-done:disabled{color:var(--ink2);cursor:default}
+
+.peng-wish-new-receipt{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin-top:12px;padding:11px;border:1px solid var(--line2);border-radius:12px}
+.peng-wish-new-receipt b{overflow-wrap:anywhere}.peng-wish-new-receipt p{margin:.2em 0 0;color:var(--ink2);font-size:.88rem}.peng-wish-new-receipt .btn{min-height:44px;color:var(--peng-action)}

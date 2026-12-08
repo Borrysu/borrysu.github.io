@@ -399,7 +399,7 @@ function render(dir){const fullBefore=document.activeElement?.closest('#view .pe
  if(stockFocus&&document.activeElement===document.body&&S.tab==='life'&&S.sub.life==='sup'&&!S.sheet&&!S.page){
   document.querySelector('#pengStockScope [data-id="'+stockFocus+'"]')?.focus({preventScroll:true});
  }
- if(previousSheet){pengStockFindReturn(previousSheet);pengRoutineRepairReturn(previousSheet);pengRoutineSoonReturn(previousSheet);pengRoutineFindReturn(previousSheet);pengTodoOriginalReturn(previousSheet);pengDoneFindReturn(previousSheet);pengTodayReplyReturn(previousSheet);pengCrossFindReturn(previousSheet);pengTodayExpandReturn(previousSheet);}
+ if(previousSheet){pengWishNewReturn(previousSheet);pengStockFindReturn(previousSheet);pengRoutineRepairReturn(previousSheet);pengRoutineSoonReturn(previousSheet);pengRoutineFindReturn(previousSheet);pengTodoOriginalReturn(previousSheet);pengDoneFindReturn(previousSheet);pengTodayReplyReturn(previousSheet);pengCrossFindReturn(previousSheet);pengTodayExpandReturn(previousSheet);}
  try{localStorage.setItem('zl3',JSON.stringify({layout:S.layout,skin:S.skin}))}catch(e){}}
 
 /* ---------- 導航：自己記堆疊，系統返回也走同一條 ---------- */
@@ -629,7 +629,7 @@ function wishCard(w,i,n){
  <div class="btns" style="margin-top:6px">${B(op?'收起流程與細節 ⌃':'流程與細節 ⌄','open','w:'+w.id,'ghost',` aria-expanded="${op}"`)}</div>${op?wishMore(w,i,n,f):''}</div>`}
 const lifeTabs=()=>[['wish','想買 '+(E()?0:DB.wish.filter(w=>w.st!=='bought').length)],['ord','訂單 '+(E()?0:DB.orders.length)]];
 /* Shopping: a note in this room is not a confirmed order. */
-let pengWishBusy=false,pengWishDraft='',pengWishError='',pengWishPending=null;
+let pengWishBusy=false,pengWishDraft='',pengWishError='',pengWishPending=null,pengWishNew=null,pengWishNewOrigin=null;
 let pengWishQuery='',pengWishComposing=false,pengWishScope='all';
 const PENG_WISH_SCOPE={all:'全部',want:'想買的',marked:'自己標成已買'};
 const pengWishNorm=x=>String(x??'').normalize('NFKC').trim().toLowerCase();
@@ -718,6 +718,32 @@ function pengWishReview(q){
  ${q.checked&&!(q.matches?.length)?`<button type="button" class="btn ghost" data-act="wishReviewNew"${q.reading||!pengWishReady()?' disabled':''}>我確認要另存一筆</button>`:''}
  </div></section>`
 }
+function pengWishNewCard(){
+ const op=pengWishNew;
+ if(!op||op.api!==LV.api||!pengWishReady()||!Array.isArray(LV.life?.items))return null;
+ const rows=LV.life.items.filter(x=>x.kind==='wish'&&String(x.id)===op.id&&!['dropped','deleted','archived'].includes(x.status));
+ const w=W(op.id);
+ return rows.length===1&&w?w:null
+}
+function pengWishNewReceipt(){
+ const w=pengWishNewCard();
+ return w?`<section class="peng-wish-new-receipt" aria-label="剛存進想買清單"><div><b>${esc(w.name)}</b><p>已存進想買清單，沒有詢價或下單。</p></div><button type="button" id="wishNewOpen" class="btn ghost" data-act="wishNewOpen" data-id="${esc(w.id)}">看這次新增的品項</button></section>`:''
+}
+ACT.wishNewOpen=id=>{
+ id=String(id||'');
+ const w=pengWishNewCard(),trigger=$('#wishNewOpen');
+ if(!pengWishHere()||!w||String(w.id)!==id||trigger?.dataset.id!==id)return;
+ const sheet=(w.st==='bought'?'ledit:':'wdet:')+id;
+ pengWishNewOrigin={id,sheet};ACT.sheet(sheet,trigger)
+};
+function pengWishNewReturn(previous){
+ const q=pengWishNewOrigin;
+ if(!q||S.sheet===q.sheet)return;
+ pengWishNewOrigin=null;
+ if(previous!==q.sheet||!pengWishHere())return;
+ const target=$('#wishNewOpen');
+ (target?.dataset.id===q.id?target:$('#wishIn'))?.focus({preventScroll:true})
+}
 function lifeShop(s){
  if(!LV.life||E())return `<section class="peng-shop-panel" aria-label="購物資料"><h3>目前讀不到購物清單</h3><p>不能確認清單或訂單，不會顯示成零筆。</p><button class="btn" type="button" data-act="retry">再讀一次</button></section>`;
  const ws=DB.wish.filter(w=>w.st!=='bought'),bought=DB.wish.filter(w=>w.st==='bought');
@@ -734,7 +760,7 @@ function lifeShop(s){
  </section><div class="peng-shop-panel"><h3>先記下想買的東西</h3>
   <div class="wadd"><label class="vh" for="wishIn">品名或商品網址</label><input id="wishIn" type="text" value="${esc(pengWishDraft)}" placeholder="輸入品名或貼上商品網址" maxlength="500" enterkeyhint="done" autocomplete="off"><button type="button" class="btn pri" data-act="wishadd"${pending||pengWishBusy||!pengWishReady()?' disabled':''}>只存清單</button></div>
   <p class="peng-shop-hint" role="status">${esc(status)}</p>
- </div>`+pengWishReview(pending)+`<section class="sec" id="pengWishWanted" aria-label="待買清單">${sh('','想買的',ws.length+' 項')}${ws.length?`<div class="stack stg">${ws.map((w,i)=>wishCard(w,i,ws.length)).join('')}</div>`:'<div id="pengWishEmpty">'+emptyBox('沒有待買項目','先用上面的欄位記下品名或網址。')+'</div>'}</section>`+review;
+ ${pengWishNewReceipt()}</div>`+pengWishReview(pending)+`<section class="sec" id="pengWishWanted" aria-label="待買清單">${sh('','想買的',ws.length+' 項')}${ws.length?`<div class="stack stg">${ws.map((w,i)=>wishCard(w,i,ws.length)).join('')}</div>`:'<div id="pengWishEmpty">'+emptyBox('沒有待買項目','先用上面的欄位記下品名或網址。')+'</div>'}</section>`+review;
 }
 function pengBoughtNotes(items){
  const notes=new Map(),groups=new Map();
@@ -2792,13 +2818,16 @@ async function pengWishSave(raw){
  const patch=/^https?:\/\/\S+$/i.test(v)?{name:v.replace(/^https?:\/\/(www\.)?/i,'').slice(0,40),url:v}:{name:v.slice(0,80)};
  const api=LV.api,previous=new Set((LV.life?.items||[]).map(x=>String(x.id)));
  const q={raw,patch,api,previous,reading:false,checked:false,matches:null,note:''};
- pengWishBusy=true;pengWishError='';render('keep');
+ pengWishBusy=true;pengWishError='';pengWishNew=null;render('keep');
  try{
   const r=await api.lifeSet(null,'wish',patch),row=Array.isArray(r)&&r.length===1?r[0]:r;
-  if(api!==LV.api||row?.ok===false||row?.success===false||!row?.id)throw new Error('wish receipt unknown');
+  const id=typeof row?.id==='string'||typeof row?.id==='number'?String(row.id).trim():'';
+  const mismatch=(row?.kind!=null&&row.kind!=='wish')||(!patch.url&&row?.name!=null&&row.name!==patch.name)||(patch.url&&row?.url!=null&&row.url!==patch.url);
+  if(api!==LV.api||row?.ok===false||row?.success===false||!id||previous.has(id)||mismatch||['dropped','deleted','archived'].includes(row?.status))throw new Error('wish receipt unknown');
+  pengWishNew={id,api};
   if(pengWishDraft===raw)pengWishDraft='';
-  if(LV.life?.items&&!LV.life.items.some(x=>x.id===row.id)){
-   LIFE_READ.epoch++;LV.life={...LV.life,items:[...LV.life.items,{...patch,...row,kind:'wish',status:row.status||'active'}]};
+  if(LV.life?.items&&!LV.life.items.some(x=>String(x.id)===id)){
+   LIFE_READ.epoch++;LV.life={...LV.life,items:[...LV.life.items,{...patch,...row,id,kind:'wish',status:row.status||'active'}]};
   }
   toast('只存進想買清單，沒有送出詢價或下單');reloadLife()
  }catch(e){
