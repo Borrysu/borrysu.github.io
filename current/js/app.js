@@ -400,17 +400,19 @@ function render(dir){const R=document.documentElement,previousSheet=shownSheet,s
 /* ---------- 導航：自己記堆疊，系統返回也走同一條 ---------- */
 const snap=()=>({tab:S.tab,sub:Object.assign({},S.sub),filt:S.filt,sheet:S.sheet,page:S.page,chat:S.chat,pengTodayTask:S.pengTodayTask??null,pengStockRoute:S.pengStockRoute??null,pengCareRoute:S.pengCareRoute??null});
 // A shortcut and its result stay in the room's browser history.
-const pengForward=new Map();let pengHistoryId=0,pengTodoOriginalOrigin=null;
-function go(patch,dir,localReturn){pengForward.clear();const insidePeng=S.tab==='life'&&(!patch.tab||patch.tab==='life')&&H.some(x=>x.pengReturn);H.push({...snap(),...(localReturn?{pengReturn:localReturn}:{})});if(patch.tab&&patch.tab!==S.tab)scrollY[S.tab]=window.scrollY;if(patch.tab||patch.sub){S.pengTodayTask=null;S.pengStockRoute=null;S.pengCareRoute=null;}Object.assign(S,patch);S.err='';
+const pengForward=new Map();let pengHistoryId=0,pengTodoOriginalOrigin=null,pengSkippedRepairDepth=null;
+function go(patch,dir,localReturn){pengSkippedRepairDepth=null;pengForward.clear();const insidePeng=S.tab==='life'&&(!patch.tab||patch.tab==='life')&&H.some(x=>x.pengReturn);H.push({...snap(),...(localReturn?{pengReturn:localReturn}:{})});if(patch.tab&&patch.tab!==S.tab)scrollY[S.tab]=window.scrollY;if(patch.tab||patch.sub){S.pengTodayTask=null;S.pengStockRoute=null;S.pengCareRoute=null;}Object.assign(S,patch);S.err='';
  // Only a card opened from an actual unfinished row carries its return location.
  const todoOrigin=pengTodoOriginalOrigin&&patch.sheet==='ltodo:'+pengTodoOriginalOrigin?pengTodoOriginalOrigin:null;
- const pengId=(localReturn||insidePeng||todoOrigin)?++pengHistoryId:null;
+ const repairOrigin=pengRoutineRepairOrigin&&patch.sheet==='rout:'+pengRoutineRepairOrigin.id?pengRoutineRepairOrigin:null;
+ const pengId=(localReturn||insidePeng||todoOrigin||repairOrigin)?++pengHistoryId:null;
  if(pengId)H.at(-1).pengId=pengId;
  if(todoOrigin)H.at(-1).pengTodoOrigin=todoOrigin;
+ if(repairOrigin)H.at(-1).pengRoutineRepairOrigin=repairOrigin;
  try{history.pushState({n:H.length,...(pengId?{pengId}:{})},'');usedH=true}catch(e){usedH=false}
  render(dir);if(patch.tab&&!patch.sheet&&!patch.page)window.scrollTo(0,scrollY[patch.tab]||0)}
-function pop(){const n=H.pop();if(!n)return;const {pengReturn,pengId,pengTodoOrigin,...last}=n,wasTab=S.tab;
- if(pengId&&S.tab==='life'){pengForward.set(pengId,{last:snap(),backMeta:pengReturn,todoOrigin:pengTodoOrigin,y:window.scrollY})}
+function pop(){const n=H.pop();if(!n)return;const {pengReturn,pengId,pengTodoOrigin,pengRoutineRepairOrigin:repairOrigin,...last}=n,wasTab=S.tab;
+ if(pengId&&S.tab==='life'){pengForward.set(pengId,{last:snap(),backMeta:pengReturn,todoOrigin:pengTodoOrigin,repairOrigin,y:window.scrollY})}
  Object.assign(S,last);S.err='';
  render(wasTab!==S.tab?(S.layout===2&&S.tab==='today'?'zout':'goR'):'keep');if(wasTab!==S.tab)window.scrollTo(0,scrollY[S.tab]||0);
  if(pengReturn&&S.tab==='life'&&S.sub.life==='overview'&&!S.sheet&&!S.page){
@@ -421,16 +423,21 @@ function pop(){const n=H.pop();if(!n)return;const {pengReturn,pengId,pengTodoOri
 function back(){if(!H.length)return;if(usedH){try{history.back();return}catch(e){}}pop()}
 addEventListener('popstate',e=>{
  const target=e.state,n=target?.n??0;
+ if(pengSkippedRepairDepth!==null){const skipped=pengSkippedRepairDepth;pengSkippedRepairDepth=null;if(n===skipped&&n===H.length)return}
  if(n>H.length&&target?.pengId){
   const next=pengForward.get(target.pengId);
   if(n!==H.length+1||!next||S.tab!=='life')return;
-  const {last,backMeta,todoOrigin,y}=next;
+  const {last,backMeta,todoOrigin,repairOrigin,y}=next;
   const reopeningTodo=!!todoOrigin&&ltCaptureHere()&&last.tab==='life'&&last.sub.life==='todo'&&last.sheet==='ltodo:'+todoOrigin;
   if(todoOrigin&&!reopeningTodo)return;
-  if(backMeta?S.sub.life!=='overview':!reopeningTodo&&!H.some(x=>x.pengReturn))return;
-  H.push({...snap(),pengId:target.pengId,...(backMeta?{pengReturn:{...backMeta,y:window.scrollY}}:{}),...(reopeningTodo?{pengTodoOrigin:todoOrigin}:{})});
+  const reopeningRepair=repairOrigin&&last.tab==='life'&&last.sub.life==='rout'&&last.sheet==='rout:'+repairOrigin.id&&pengRoutineCanRepair(repairOrigin.id)&&pengRoutineRepairButton(repairOrigin.id);
+  if(repairOrigin&&!reopeningRepair){pengSkippedRepairDepth=H.length;return}
+  if(backMeta?S.sub.life!=='overview':!reopeningTodo&&!reopeningRepair&&!H.some(x=>x.pengReturn))return;
+  H.push({...snap(),pengId:target.pengId,...(backMeta?{pengReturn:{...backMeta,y:window.scrollY}}:{}),...(reopeningTodo?{pengTodoOrigin:todoOrigin}:{}),...(reopeningRepair?{pengRoutineRepairOrigin:{...repairOrigin,y:window.scrollY}}:{})});
   if(reopeningTodo)pengTodoOriginalOrigin=todoOrigin;
+  if(reopeningRepair)pengRoutineRepairOrigin=H.at(-1).pengRoutineRepairOrigin;
   Object.assign(S,last);S.err='';render('keep');
+  if(reopeningRepair)pengRoutineFocusField(repairOrigin.id);
   if(!S.sheet&&!S.page){window.scrollTo(0,y);$('#peng-room-heading')?.focus({preventScroll:true})}return;
  }
  pop();
@@ -8395,19 +8402,41 @@ function pengRoutineSoonReturn(previous){
  (el||$('[data-act=careView][data-id=soon]'))?.focus({preventScroll:true})
 }
 let pengRoutineRepairOrigin=null;
-ACT.pengRoutineRepair=id=>{
+function pengRoutineCanRepair(id){
+ if(S.tab!=='life'||S.sub.life!=='rout'||pengCareScope()!=='missing'||S.sheet||S.page||S.chat||!careReady())return false;
+ const r=routs().find(t=>String(t.id)===String(id));return !!(r&&routNeeds(r))
+}
+function pengRoutineRepairButton(id){
+ return [...document.querySelectorAll('#pengRoutineMatches [data-act=pengRoutineRepair],#peng-care-list [data-act=pengRoutineRepair]')].find(el=>el.dataset.id===id&&!el.disabled&&!el.closest('[hidden]'))
+}
+function pengRoutineFocusField(id){
  const r=routs().find(t=>String(t.id)===String(id)),need=r&&routNeeds(r);
- if(S.tab!=='life'||S.sub.life!=='rout'||pengCareScope()!=='missing'||S.sheet||S.page||S.chat||!careReady()||!need)return;
- pengRoutineRepairOrigin=String(id);
+ if(need)requestAnimationFrame(()=>{if(S.sheet==='rout:'+id)$('#'+need.first)?.focus({preventScroll:false})})
+}
+ACT.pengRoutineRepair=id=>{
+ if(!pengRoutineCanRepair(id)||!pengRoutineRepairButton(String(id)))return;
+ pengRoutineRepairOrigin={id:String(id),y:window.scrollY};
  ACT.sheet('rout:'+id);
- requestAnimationFrame(()=>{if(S.sheet==='rout:'+id)$('#'+need.first)?.focus({preventScroll:false})})
+ pengRoutineFocusField(String(id))
 };
 function pengRoutineRepairReturn(previous){
- const id=pengRoutineRepairOrigin;if(id===null||S.sheet==='rout:'+id)return;
+ const origin=pengRoutineRepairOrigin;
+ if(!origin||S.sheet==='rout:'+origin.id)return;
  pengRoutineRepairOrigin=null;
- if(previous!=='rout:'+id||S.sheet||S.page||S.tab!=='life'||S.sub.life!=='rout')return;
- const target=[...document.querySelectorAll('#peng-care-list [data-act=pengRoutineRepair]')].find(el=>el.dataset.id===id);
- (target||$('.peng-care-queue [data-id="missing"]'))?.focus({preventScroll:true})
+ if(previous!=='rout:'+origin.id||S.sheet||S.page||S.chat||S.tab!=='life'||S.sub.life!=='rout')return;
+ const restore=()=>{
+  if(S.sheet||S.page||S.chat||S.tab!=='life'||S.sub.life!=='rout'||pengCareScope()!=='missing')return;
+  const target=pengRoutineRepairButton(origin.id);
+  if(target){window.scrollTo({top:origin.y,behavior:'instant'});target.focus({preventScroll:true});target.scrollIntoView({block:'nearest',behavior:'instant'});return}
+  const input=pengWishNorm(pengRoutineCurrentQuery())&&$('#pengRoutineFind');
+  (input||$('.peng-care-queue [data-id="missing"]'))?.focus({preventScroll:false})
+ };
+ restore();
+ const check=()=>{
+  const focused=document.activeElement,target=pengRoutineRepairButton(origin.id),box=target?.getBoundingClientRect();
+  if(focused===document.body||$('#sheet')?.contains(focused)||focused===target&&box&&(box.top<0||box.bottom>innerHeight))restore()
+ };
+ requestAnimationFrame(()=>{check();requestAnimationFrame(check)})
 }
 function routNeedsRow(r){
  const need=routNeeds(r),id=esc(r.id),details=[need.date,need.cycle].filter(Boolean).join('・');
@@ -8476,7 +8505,8 @@ function pengRoutineFindPaint(root=$('#view')){
  const row=r=>{
   const category=rcat(r),when=routWhen(r),need=routNeeds(r);
   const date=when?routDateText(when):esc([need?.date,need?.cycle].filter(Boolean).join('・')||'沒有可確認的到期日');
-  return `<li><button type="button" data-act="pengRoutineFindOpen" data-id="${esc(r.id)}" aria-label="例行資料：${esc(r.name)}，${esc(category)}"><span><b>${esc(r.name)}</b><small>${esc(category)}・${date}</small></span></button></li>`
+  const repair=scope==='missing'&&need&&careReady(),label=need?.date?'補日期':'補週期';
+  return `<li${repair?' class="peng-action-row"':''}><button type="button" data-act="pengRoutineFindOpen" data-id="${esc(r.id)}" aria-label="例行資料：${esc(r.name)}，${esc(category)}"><span><b>${esc(r.name)}</b><small>${esc(category)}・${date}</small></span></button>${repair?`<button type="button" class="btn" data-act="pengRoutineRepair" data-id="${esc(r.id)}" aria-label="${label}：${esc(r.name)}，${esc(category)}">${label}</button>`:''}</li>`
  };
  const next=hits.length?(scope==='soon'?pengWeekAgenda(hits,'search',row):'<ul class="peng-queue">'+hits.map(row).join('')+'</ul>'):'';
  if(out.innerHTML!==next)out.innerHTML=next

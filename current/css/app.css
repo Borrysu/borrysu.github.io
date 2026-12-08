@@ -2402,6 +2402,7 @@ html[data-skin="1"] :is(.peng-nav,.peng-today,.peng-switch,.peng-page-title),htm
 #pengDoneRows .tx small{display:block;overflow-wrap:anywhere}
 
 #pengRoutineMatches button{min-height:44px}
+#pengRoutineMatches [data-act=pengRoutineRepair]{width:auto;min-width:62px;min-height:46px;justify-content:center;padding:6px 9px;border:1px solid var(--line2);border-radius:9px;white-space:nowrap;color:var(--ink)}
 #pengRoutineMatches button small{display:block;color:var(--ink2);overflow-wrap:anywhere}
 
 .peng-care-categories{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:4px 0 9px}
