@@ -8400,10 +8400,10 @@ ACT.careView=k=>{
 
 // Routine search is a local view of the selected queue; collapsed groups and Today links stay intact.
 let pengRoutineQuery='',pengRoutineFindOrigin=null;
-const pengRoutineShortcutQueries={due:'',soon:'',missing:''},pengRoutineIme=new WeakSet();
+const pengRoutineShortcutQueries={due:'',soon:'',missing:'',all:''},pengRoutineIme=new WeakSet();
 const pengRoutineCurrentQuery=()=>S.pengCareRoute?pengRoutineShortcutQueries[S.pengCareRoute]||'':pengRoutineQuery;
-function pengRoutineFindRows(query){
- const scope=pengCareScope(), view=CARE_VIEWS[scope];
+function pengRoutineFindRows(query,scope=pengCareScope()){
+ const view=CARE_VIEWS[scope];
  const words=pengWishNorm(query).split(/\s+/).filter(Boolean);
  if(!words.length)return [];
  const rows=routs().filter(r=>(!view.match||view.match(r))&&words.every(q=>[r.name,rcat(r),r.raw2?.note].some(x=>pengWishNorm(x).includes(q))));
@@ -8420,6 +8420,8 @@ function pengRoutineFindPaint(root=$('#view')){
  const scope=pengCareScope();
  out.hidden=!active;list.hidden=active;
  const hits=active?pengRoutineFindRows(query):[];
+ const expand=root.querySelector('#pengRoutineBroader');
+ if(expand)expand.hidden=!(active&&scope!=='all'&&!hits.length&&pengRoutineFindRows(query,'all').length);
  const message=active?(hits.length?`「${CARE_VIEWS[scope].title}」找到 ${hits.length} 項。`:`「${CARE_VIEWS[scope].title}」沒有符合的例行。`):'依名稱、分類或備註搜尋目前的篩選。';
  if(status.textContent!==message+stale)status.textContent=message+stale;
  const row=r=>{
@@ -8439,6 +8441,14 @@ ACT.pengRoutineFindClear=()=>{
  const input=$('#pengRoutineFind');if(!input)return;
  input.value='';pengRoutineFindInput(input);input.focus({preventScroll:true})
 };
+ACT.pengRoutineFindAll=()=>{
+ if(S.tab!=='life'||S.sub.life!=='rout'||S.sheet||S.page||S.chat||!LV.life||E())return;
+ const query=pengRoutineCurrentQuery(),scope=pengCareScope();
+ if(scope==='all'||!pengWishNorm(query)||pengRoutineFindRows(query).length||!pengRoutineFindRows(query,'all').length)return;
+ if(S.pengCareRoute){S.pengCareRoute='all';pengRoutineShortcutQueries.all=query}
+ else careView='all';
+ render('keep');$('#pengRoutineFind')?.focus({preventScroll:true})
+};
 ACT.pengRoutineFindOpen=id=>{
  if(S.sheet||S.page||S.chat||S.tab!=='life'||S.sub.life!=='rout'||!pengRoutineFindRows(pengRoutineCurrentQuery()).some(r=>String(r.id)===String(id)))return;
  pengRoutineFindOrigin=String(id);ACT.sheet('rout:'+id)
@@ -8457,7 +8467,7 @@ document.addEventListener('input',e=>{if(e.target?.id==='pengRoutineFind'&&!e.is
  const h=before();if(S.sub.life!=='rout'||E()||!LV.life)return h;
  const t=document.createElement('template');t.innerHTML=h;
  const list=t.content.querySelector('#peng-care-list');if(!list)return h;
- list.insertAdjacentHTML('beforebegin',`<section class="peng-shop-panel" aria-label="搜尋例行清單"><h3><label for="pengRoutineFind">找例行</label></h3><div class="wadd"><input id="pengRoutineFind" type="search" value="${esc(pengRoutineCurrentQuery())}" placeholder="輸入名稱、分類或備註" maxlength="100" autocomplete="off" enterkeyhint="search" aria-controls="pengRoutineMatches"><button type="button" class="btn" data-act="pengRoutineFindClear">清除搜尋</button></div><p id="pengRoutineFindStatus" role="status"></p></section><section id="pengRoutineMatches" class="sec" aria-label="符合的例行" hidden></section>`);
+ list.insertAdjacentHTML('beforebegin',`<section class="peng-shop-panel" aria-label="搜尋例行清單"><h3><label for="pengRoutineFind">找例行</label></h3><div class="wadd"><input id="pengRoutineFind" type="search" value="${esc(pengRoutineCurrentQuery())}" placeholder="輸入名稱、分類或備註" maxlength="100" autocomplete="off" enterkeyhint="search" aria-controls="pengRoutineMatches"><button type="button" class="btn" data-act="pengRoutineFindClear">清除搜尋</button></div><p id="pengRoutineFindStatus" role="status"></p><p id="pengRoutineBroader" hidden><button type="button" class="btn" data-act="pengRoutineFindAll" aria-controls="pengRoutineMatches">在所有例行找</button></p></section><section id="pengRoutineMatches" class="sec" aria-label="符合的例行" hidden></section>`);
  return t.innerHTML
 }}
 
@@ -9067,7 +9077,13 @@ function pengCheckCareDay(){
  const inSearch=region?.id==='pengRoutineMatches';
  const action=region&&active.dataset.act,id=region&&active.dataset.id;
  const heading=region&&active.matches('.peng-week-day h3[id]')?active.id:'';
+ const broader=active?.matches('#pengRoutineBroader [data-act="pengRoutineFindAll"]');
  LV.sig='';paint('keep');
+ if(broader&&pengCareCalendarVisible()&&S.sub.life==='rout'){
+  const next=$('#pengRoutineBroader:not([hidden]) [data-act="pengRoutineFindAll"]')||$('#pengRoutineFind');
+  if(next&&next!==document.activeElement)next.focus({preventScroll:true});
+  return
+ }
  if(!(heading||action&&id)||!pengCareCalendarVisible()||
     (document.activeElement===active&&!active.closest('[hidden]')))return;
  const section=S.sub.life==='rout'?(inSearch?'#pengRoutineMatches':'#peng-care-list'):'.peng-work-rout';
