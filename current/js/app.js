@@ -3112,12 +3112,12 @@ function ltCaptureBox(){
  ${current&&q.checked&&!q.matches?.length?`<button type="button" class="btn ghost" data-act="ltCaptureNew"${q.reading||!pengOnline()?' disabled':''}>我確認要另存一筆</button>`:''}</div></section>`
 }
 let pengTodoQuery='',pengTodoScheduleScope='all';
-const PENG_TODO_SCHEDULE_SCOPE={all:'全部',slots:'有可選時段',wait:'等朋朋提案'};
+const PENG_TODO_SCHEDULE_SCOPE={all:'全部',slots:'有可選時段',wait:'等朋朋提案',sent:'已交時段'};
 const pengTodoScheduleFresh=()=>!!LV.life&&pengOnline()&&lpOwner===LV.api&&lpReadState==='fresh'&&Array.isArray(lpMsgs);
 function pengTodoScheduleGroup(t){
  if(!t||t.done||ltSlotSending.has(t.id))return null;
  const st=ltSt2(t);
- return pengCanChooseTodaySlot(st)?'slots':st?.k==='wait'&&!st.unverified?'wait':null
+ return pengCanChooseTodaySlot(st)?'slots':st?.k==='wait'&&!st.unverified?'wait':st?.k==='picked'&&st.recorded===true?'sent':null
 }
 ACT.pengTodoScheduleScope=id=>{
  if(!Object.hasOwn(PENG_TODO_SCHEDULE_SCOPE,id)||!ltCaptureHere()||!LV.life)return;
@@ -3182,10 +3182,11 @@ function pengTodoFindPaint(root=$('#view')){
  const cached=offline?' 這是上次讀到的清單。':'';
  const msg=!LV.life?'還沒讀到清單，不能搜尋。':filtered
   ?!fresh?'目前無法核對安排狀態，沒有用上次的時段做篩選。可切回「全部」看待辦。'
-   :found?'找到 '+found+' 項「'+PENG_TODO_SCHEDULE_SCOPE[scope]+'」的待辦。':'沒有符合「'+PENG_TODO_SCHEDULE_SCOPE[scope]+'」的待辦。'
+   :found?'這次讀到的安排紀錄有 '+found+' 項「'+PENG_TODO_SCHEDULE_SCOPE[scope]+'」的待辦。':'這次讀到的安排紀錄沒有符合「'+PENG_TODO_SCHEDULE_SCOPE[scope]+'」的待辦。'
   :has?(found?'找到 '+found+' 項未完成的待辦。':'沒有符合的未完成待辦。')+cached
   :'搜尋名稱或備註。已完成的待辦不列入搜尋。'+cached;
- if(status&&status.textContent!==msg)status.textContent=msg;
+ const scopeHint=filtered&&fresh?' 較早或未讀到的紀錄尚未核對。'+(scope==='sent'&&found?' 已交時段不代表預約成功。':''):'';
+ if(status&&status.textContent!==msg+scopeHint)status.textContent=msg+scopeHint;
  if(empty)empty.hidden=has||filtered;
  const clear=root.querySelector('[data-act=pengTodoFindClear]');if(clear)clear.disabled=!input.value;
  if(last?.hidden)pengTodoRestoreScopedFocus(root,last.dataset.card);
@@ -5334,7 +5335,7 @@ function ltSt2(t,messages=lpOwner===LV.api?lpMsgs:null){
  if(local)return {k:'wait',at:la.at};
  if(q){
   const ref=ltRef(q),r=ms.filter(m=>m.id>q.id&&m.at>=q.at&&m.kind==='bot'&&ltReplyRef(m)===ref).at(-1);
-  if(ltKind(q)==='確認')return {k:'picked',slot:ltClean(q.body.split('\n').at(-1)).replace(/^就這個時段[：:]\s*/,''),r};
+  if(ltKind(q)==='確認')return {k:'picked',recorded:true,slot:ltClean(q.body.split('\n').at(-1)).replace(/^就這個時段[：:]\s*/,''),r};
   if(r)return {k:'slots',slots:ltSlots(r.body,q.at),r,ref};
   return {k:'wait',at:q.at,unverified:ms.some(m=>m.id>q.id&&m.at>=q.at&&m.kind==='bot'&&!ltReplyRef(m))}
  }
