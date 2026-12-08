@@ -8629,14 +8629,17 @@ document.addEventListener('input',e=>{if(e.target?.id==='pengRoutineFind'&&!e.is
 
 // Stock marks and request drafts are separate actions; neither view nor mark sends a message.
 const SUP_OP=new Map(),SUP_UNDO=new Map(),SUP_GUARDS=new Map(),SUP_EDITS=new Map(),SUP_RETRY=new Map();
+// Use the original category, not the shelf's display fallback, to keep missing categories distinct.
+const pengStockCatKey=u=>{const c=CLN(u.raw2?.cat);return c?'group:'+c:'missing'};
+const pengStockCatLabel=k=>k==='missing'?'未填分類':k.slice(6)+(k==='group:未填分類'?'（已填）':'');
 const supSnap=row=>({need:row.need===true,last_date:row.last_date||''});
 const supEq=(a,b)=>a.need===b.need&&a.last_date===b.last_date;
 function supExact(row,id){return row?.kind==='sup'&&String(row.id)===id&&typeof row.need==='boolean'}
 function supEntry(id){
  const rows=LV.life?.items?.filter(x=>supExact(x,id)&&x.status!=='dropped');if(rows?.length!==1)return null;const [row]=rows;
- return {id,name:row.name,cat:CLN(row.cat)||'其他',state:supSnap(row)}
+ return {id,name:row.name,cat:CLN(row.cat)||'其他',categoryLabel:pengStockCatLabel(pengStockCatKey({raw2:row})),state:supSnap(row)}
 }
-const supName=u=>u.name+'，'+u.cat;
+const supName=u=>{const row=supEntry(u.id)||u;return row.name+'，'+row.categoryLabel};
 function supRetryOf(id){
  const m=SUP_RETRY.get(String(id)),u=supEntry(String(id));
  if(!m||m.api!==LV.api||!u||!supEq(u.state,m.from))return null;
@@ -9090,9 +9093,6 @@ WRITE.push('routRead','routUndo');
 // Today reaches the exact restock queue. The shelf and shopping remain separate.
 const PENG_STOCK_LABELS={all:'全部',need:'要補貨',ready:'家裡還有'};
 let pengStockScope='all',pengStockQuery='',pengStockCategory='',pengStockFindOrigin=null;
-// Use the original category, not the shelf's display fallback, to keep missing categories distinct.
-const pengStockCatKey=u=>{const c=CLN(u.raw2?.cat);return c?'group:'+c:'missing'};
-const pengStockCatLabel=k=>k==='missing'?'未填分類':k.slice(6)+(k==='group:未填分類'?'（已填）':'');
 function pengStockCatOptions(selected){
  const keys=[...new Set(sups().map(pengStockCatKey))];
  return '<option value="">所有分類</option>'+[...new Set([...keys,...(selected?[selected]:[])])].sort((a,b)=>a==='missing'?1:b==='missing'?-1:pengStockCatLabel(a).localeCompare(pengStockCatLabel(b),'zh-Hant')).map(k=>'<option value="'+esc(k)+'"'+(k===selected?' selected':'')+'>'+esc(pengStockCatLabel(k))+'</option>').join('')
