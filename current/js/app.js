@@ -3117,7 +3117,8 @@ const pengTodoScheduleFresh=()=>!!LV.life&&pengOnline()&&lpOwner===LV.api&&lpRea
 function pengTodoScheduleGroup(t){
  if(!t||t.done||ltSlotSending.has(t.id))return null;
  const st=ltSt2(t);
- return pengCanChooseTodaySlot(st)?'slots':st?.k==='wait'&&!st.unverified?'wait':st?.k==='picked'&&st.recorded===true?'sent':null
+ if(pengCanChooseTodaySlot(st))return 'slots';
+ return st?.k==='wait'&&!st.unverified?'wait':st?.k==='picked'&&st.recorded===true?'sent':null
 }
 ACT.pengTodoScheduleScope=id=>{
  if(!Object.hasOwn(PENG_TODO_SCHEDULE_SCOPE,id)||!ltCaptureHere()||!LV.life)return;
@@ -3157,7 +3158,11 @@ function pengTodoFindPaint(root=$('#view')){
  const input=root?.querySelector('#pengTodoFind');if(!input)return;
  const words=pengWishNorm(pengTodoQuery).split(/\s+/).filter(Boolean),has=words.length>0;
  const scope=pengTodoScheduleScope,filtered=scope!=='all',fresh=pengTodoScheduleFresh();
- const ids=has||filtered?new Set(ltodos().filter(t=>!t.done&&(!filtered||fresh&&pengTodoScheduleGroup(t)===scope)&&words.every(q=>[t.name,t.note].some(v=>pengWishNorm(v).includes(q)))).map(t=>String(t.id))):null;
+ const ids=has||filtered?new Set(ltodos().filter(t=>{
+  if(t.done||!words.every(q=>[t.name,t.note].some(v=>pengWishNorm(v).includes(q))))return false;
+  if(!filtered)return true;
+  return fresh&&pengTodoScheduleGroup(t)===scope
+ }).map(t=>String(t.id))):null;
  for(const option of root.querySelectorAll('[data-act=pengTodoScheduleScope]')){
   const selected=option.dataset.id===scope;
   option.setAttribute('aria-pressed',String(selected))
@@ -3168,6 +3173,7 @@ function pengTodoFindPaint(root=$('#view')){
   const match=!ids||ids.has(row.dataset.card),pin=!match&&row.dataset.card===S.pengTodayTask;
   row.hidden=!match&&!pin;
   row.toggleAttribute('data-peng-todo-pin',pin);
+  row.toggleAttribute('data-peng-slot-compare',scope==='slots'&&fresh&&match);
   if(match)found++;
   else if(pin)pinned=LT(row.dataset.card);
  }
@@ -3177,6 +3183,7 @@ function pengTodoFindPaint(root=$('#view')){
   const label=pinned?'另外顯示從「今天」開啟的待辦：'+pinned.name+(filtered?'。原搜尋和篩選不變。':'。原搜尋不變。'):'';
   if(notice.textContent!==label)notice.textContent=label;
  }
+ root.querySelector('#pengTodoList')?.toggleAttribute('data-peng-slot-compare',scope==='slots'&&fresh&&found>0);
  const status=root.querySelector('#pengTodoFindStatus'),empty=root.querySelector('#pengTodoEmpty');
  const offline=LV.life&&!pengOnline();
  const cached=offline?' 這是上次讀到的清單。':'';
@@ -3185,7 +3192,7 @@ function pengTodoFindPaint(root=$('#view')){
    :found?'這次讀到的安排紀錄有 '+found+' 項「'+PENG_TODO_SCHEDULE_SCOPE[scope]+'」的待辦。':'這次讀到的安排紀錄沒有符合「'+PENG_TODO_SCHEDULE_SCOPE[scope]+'」的待辦。'
   :has?(found?'找到 '+found+' 項未完成的待辦。':'沒有符合的未完成待辦。')+cached
   :'搜尋名稱或備註。已完成的待辦不列入搜尋。'+cached;
- const scopeHint=filtered&&fresh?' 較早或未讀到的紀錄尚未核對。'+(scope==='sent'&&found?' 已交時段不代表預約成功。':''):'';
+ const scopeHint=filtered&&fresh?' 較早或未讀到的紀錄尚未核對。'+(scope==='sent'&&found?' 已交時段不代表預約成功。':scope==='slots'&&found?' 點時間可先核對，不會送出。':''):'';
  if(status&&status.textContent!==msg+scopeHint)status.textContent=msg+scopeHint;
  if(empty)empty.hidden=has||filtered;
  const clear=root.querySelector('[data-act=pengTodoFindClear]');if(clear)clear.disabled=!input.value;
