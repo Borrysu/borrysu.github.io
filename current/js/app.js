@@ -8629,26 +8629,34 @@ document.addEventListener('input',e=>{if(e.target?.id==='pengRoutineFind'&&!e.is
 
 // Stock marks and request drafts are separate actions; neither view nor mark sends a message.
 const SUP_OP=new Map(),SUP_UNDO=new Map(),SUP_GUARDS=new Map(),SUP_EDITS=new Map(),SUP_RETRY=new Map();
+// Use the original category, not the shelf's display fallback, to keep missing categories distinct.
+const pengStockCatKey=u=>{const c=CLN(u.raw2?.cat);return c?'group:'+c:'missing'};
+const pengStockCatLabel=k=>k==='missing'?'未填分類':k.slice(6)+(k==='group:未填分類'?'（已填）':'');
 const supSnap=row=>({need:row.need===true,last_date:row.last_date||''});
 const supEq=(a,b)=>a.need===b.need&&a.last_date===b.last_date;
 function supExact(row,id){return row?.kind==='sup'&&String(row.id)===id&&typeof row.need==='boolean'}
 function supEntry(id){
  const rows=LV.life?.items?.filter(x=>supExact(x,id)&&x.status!=='dropped');if(rows?.length!==1)return null;const [row]=rows;
- return {id,name:row.name,cat:CLN(row.cat)||'其他',state:supSnap(row)}
+ return {id,name:row.name,cat:CLN(row.cat)||'其他',categoryLabel:pengStockCatLabel(pengStockCatKey({raw2:row})),state:supSnap(row)}
 }
-const supName=u=>u.name+'，'+u.cat;
+const supName=u=>{const row=supEntry(u.id)||u;return row.name+'，'+row.categoryLabel};
 function supRetryOf(id){
  const m=SUP_RETRY.get(String(id)),u=supEntry(String(id));
  if(!m||m.api!==LV.api||!u||!supEq(u.state,m.from))return null;
  return {m,u,label:m.undo?'再試復原':m.to.need?'再標快用完':'再試標為買好'}
 }
 function supPaint(id){
- const el=document.activeElement,active=el?.dataset.id===id&&/^(buy|bought|supRead|supUndo|supTry)$/.test(el.dataset.act||'');
+ const el=document.activeElement,active=el?.dataset.id===id&&(/^(buy|bought|supRead|supUndo|supTry)$/.test(el.dataset.act||'')||el.hasAttribute('data-stock-progress'));
+ const fromFind=!!el?.closest('#pengStockMatches'),searchOn=!$('#pengStockMatches')?.hidden,fromUndo=searchOn&&(el?.dataset.act==='supUndo'||el?.hasAttribute('data-stock-progress'));
  LV.sig='';paint();
  if(active&&careHere('sup')&&!S.sheet){
-  const options=[...document.querySelectorAll('#view [data-act][data-id]')].filter(x=>x.dataset.id===id&&!x.disabled);
-  const target=options.find(x=>x.dataset.act==='supTry')||options.find(x=>x.dataset.act==='supRead')||options.find(x=>/^(supUndo|buy|bought)$/.test(x.dataset.act));
-  (target||$('#peng-room-heading'))?.focus({preventScroll:true})
+  const options=[...document.querySelectorAll('#view [data-act][data-id]')].filter(x=>x.dataset.id===id&&!x.disabled&&!x.closest('[hidden]'));
+  const mark=options.find(x=>x.dataset.act==='bought'&&x.closest('#pengStockMatches'));
+  const undo=options.find(x=>x.dataset.act==='supUndo');
+  const target=options.find(x=>x.dataset.act==='supTry')||options.find(x=>x.dataset.act==='supRead')||(fromFind||fromUndo?undo||mark:null)||options.find(x=>/^(supUndo|buy|bought)$/.test(x.dataset.act));
+  const progress=(fromFind||fromUndo)&&[...document.querySelectorAll('#view [data-stock-progress]')].find(x=>x.dataset.id===id);
+  if(target||progress)(target||progress).focus();
+  else ((fromFind||fromUndo)&&searchOn?$('#pengStockFind'):$('#peng-room-heading'))?.focus({preventScroll:true})
  }
 }
 function supFinish(m){
@@ -8813,7 +8821,7 @@ function supNotes(){
  for(const [id,m] of [...SUP_OP].reverse())if(m.api===LV.api){
   const checking=m.mode==='reading',show=checking||m.mode==='check';
   const label=checking?'查詢中…':'查結果';
-  rows.push(`<li><span><b>${esc(supName(m.u))}</b><small>${show?'未確認寫入，沒有重送':'等清單確認'}</small></span>${show?`<button type="button" class="btn ghost" data-act="supRead" data-id="${esc(id)}" aria-label="${esc(label+'：'+supName(m.u))}"${checking?' aria-disabled="true"':''}${!careReady()?' disabled':''}>${label}</button>`:''}</li>`)
+  rows.push(`<li tabindex="-1" data-stock-progress data-id="${esc(id)}"><span><b>${esc(supName(m.u))}</b><small>${show?'未確認寫入，沒有重送':'等清單確認'}</small></span>${show?`<button type="button" class="btn ghost" data-act="supRead" data-id="${esc(id)}" aria-label="${esc(label+'：'+supName(m.u))}"${checking?' aria-disabled="true"':''}${!careReady()?' disabled':''}>${label}</button>`:''}</li>`)
  }
  for(const [id] of [...SUP_RETRY].reverse()){
   const r=supRetryOf(id);if(!r||supEditing(id)||SUP_OP.get(id)?.api===LV.api)continue;
@@ -9085,9 +9093,6 @@ WRITE.push('routRead','routUndo');
 // Today reaches the exact restock queue. The shelf and shopping remain separate.
 const PENG_STOCK_LABELS={all:'全部',need:'要補貨',ready:'家裡還有'};
 let pengStockScope='all',pengStockQuery='',pengStockCategory='',pengStockFindOrigin=null;
-// Use the original category, not the shelf's display fallback, to keep missing categories distinct.
-const pengStockCatKey=u=>{const c=CLN(u.raw2?.cat);return c?'group:'+c:'missing'};
-const pengStockCatLabel=k=>k==='missing'?'未填分類':k.slice(6)+(k==='group:未填分類'?'（已填）':'');
 function pengStockCatOptions(selected){
  const keys=[...new Set(sups().map(pengStockCatKey))];
  return '<option value="">所有分類</option>'+[...new Set([...keys,...(selected?[selected]:[])])].sort((a,b)=>a==='missing'?1:b==='missing'?-1:pengStockCatLabel(a).localeCompare(pengStockCatLabel(b),'zh-Hant')).map(k=>'<option value="'+esc(k)+'"'+(k===selected?' selected':'')+'>'+esc(pengStockCatLabel(k))+'</option>').join('')
@@ -9120,9 +9125,12 @@ function pengStockFindPaint(root=$('#view')){
  const next=hits.length?'<ul class="peng-queue">'+hits.map(u=>{
   const categoryName=pengStockCatLabel(pengStockCatKey(u));
   const note=String(u.raw2?.note??'').replace(/\s+/g,' ').trim(),short=[...note];
-  return `<li><button type="button" data-act="pengStockFindOpen" data-id="${esc(u.id)}" aria-label="備品資料：${esc(u.name)}，${esc(categoryName)}"${note?' aria-describedby="stock-find-note-'+esc(u.id)+'"':''}><span><b>${esc(u.name)}</b><small>${esc(categoryName)}・${u.buy?'要補貨':'家裡還有'}</small>${note?`<small id="stock-find-note-${esc(u.id)}">${esc(short.slice(0,90).join('')+(short.length>90?'…':''))}</small>`:''}</span></button></li>`
+  const entry=u.buy?supEntry(String(u.id)):null,op=SUP_OP.get(String(u.id)),pending=op?.api===LV.api?op:null,edit=supEditing(u.id);
+  const markLabel=edit?'等編輯確認':pending?.mode==='check'?'未確認':pending?'等清單確認':'買好了';
+  const action=entry?`<button type="button" class="peng-stock-find-mark" data-act="bought" data-id="${esc(u.id)}" aria-label="${esc(markLabel+'：'+u.name+'，'+categoryName)}"${pending||edit?' aria-disabled="true"':''}${!careReady()?' disabled':''}>${markLabel}</button>`:'';
+  return `<li class="peng-stock-find-row" data-card="${esc(u.id)}"><button type="button" data-act="pengStockFindOpen" data-id="${esc(u.id)}" aria-label="備品資料：${esc(u.name)}，${esc(categoryName)}"${note?' aria-describedby="stock-find-note-'+esc(u.id)+'"':''}><span><b>${esc(u.name)}</b><small>${esc(categoryName)}・${u.buy?'要補貨':'家裡還有'}</small>${note?`<small id="stock-find-note-${esc(u.id)}">${esc(short.slice(0,90).join('')+(short.length>90?'…':''))}</small>`:''}</span></button>${action}</li>`
  }).join('')+'</ul>':'';
- if(out.innerHTML!==next)out.innerHTML=next;
+ if(out.__stockHTML!==next||(!out.firstChild&&next)){const t=document.createElement('template');t.innerHTML=next;morphKids(out,t.content);out.__stockHTML=next}
 }
 ACT.pengStockFindOpen=id=>{
  if(S.sheet||S.page||S.tab!=='life'||S.sub.life!=='sup'||!sups().some(u=>String(u.id)===String(id)))return;
