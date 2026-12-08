@@ -9024,13 +9024,21 @@ function pengCheckCareDay(){
  const active=document.activeElement;
  // Do not repaint under an open editor or active form input.
  if(active?.closest('#view')&&active.matches('input,textarea,select,[contenteditable="true"]'))return;
- const region=active?.closest('#peng-care-list,.peng-work-rout');
+ const region=active?.closest('#pengRoutineMatches,#peng-care-list,.peng-work-rout');
+ const inSearch=region?.id==='pengRoutineMatches';
  const action=region&&active.dataset.act,id=region&&active.dataset.id;
+ const heading=region&&active.matches('.peng-week-day h3[id]')?active.id:'';
  LV.sig='';paint('keep');
- if(!action||!id||!pengCareCalendarVisible()||document.activeElement===active)return;
- const section=S.sub.life==='rout'?'#peng-care-list':'.peng-work-rout';
- const target=[...document.querySelectorAll(section+' button[data-act][data-id]')].find(el=>el.dataset.act===action&&el.dataset.id===id);
- const fallback=S.sub.life==='rout'?$('[data-act="careView"][aria-pressed="true"]'):$('.peng-work-rout [data-id="due"]');
+ if(!(heading||action&&id)||!pengCareCalendarVisible()||
+    (document.activeElement===active&&!active.closest('[hidden]')))return;
+ const section=S.sub.life==='rout'?(inSearch?'#pengRoutineMatches':'#peng-care-list'):'.peng-work-rout';
+ const next=$(section),visible=el=>el&&!el.closest('[hidden]');
+ const target=next&&(heading
+  ?[...next.querySelectorAll('.peng-week-day h3[id]')].find(el=>el.id===heading&&visible(el))
+  :[...next.querySelectorAll('button[data-act][data-id]')].find(el=>el.dataset.act===action&&el.dataset.id===id&&visible(el)));
+ const fallback=S.sub.life==='rout'
+  ?(inSearch&&$('#pengRoutineFind'))||$('[data-act="careView"][aria-pressed="true"]')
+  :$('.peng-work-rout [data-id="due"]');
  (target||fallback||$('#peng-room-heading'))?.focus({preventScroll:true})
 }
 {const previous=render;render=function(){const result=previous.apply(this,arguments);pengPlanSlotRefresh();pengPlanCareDay();return result}}
