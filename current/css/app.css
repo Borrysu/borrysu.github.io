@@ -2438,9 +2438,10 @@ html[data-skin="1"] :is(.peng-nav,.peng-today,.peng-switch,.peng-page-title),htm
 .peng-week-day h3{display:flex;align-items:baseline;gap:10px;margin:16px 0 6px;scroll-margin-top:calc(var(--toph,0px) + 110px);}
 .peng-week-day h3:focus,.peng-week-days button:focus-visible{outline:2px solid var(--peng-action);outline-offset:3px;}
 
-/* Read-only suggestions stay attached to their original task. */
-#pengTodoList .peng-todo-slot-preview{padding:0 12px 12px 14px}
-#pengTodoList .peng-todo-slot-preview p{margin:0 0 4px;font-size:.82rem;font-weight:650;color:var(--ink)}
-#pengTodoList .peng-todo-slot-preview p span{color:var(--ink2);font-weight:400}
-#pengTodoList .peng-todo-slot-preview ul{display:flex;flex-wrap:wrap;gap:6px;list-style:none;padding:0;margin:0}
-#pengTodoList .peng-todo-slot-preview li{min-width:0;max-width:100%;overflow-wrap:anywhere;border:1px solid var(--line);border-radius:8px;padding:3px 7px;font-size:.85rem;color:var(--ink);font-variant-numeric:tabular-nums}
+/* Keep one set of reviewable options on its original task. */
+#pengTodoList[data-peng-slot-compare]>.rows{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;background:none;border:0;box-shadow:none;overflow:visible}
+#pengTodoList .rowi[data-peng-slot-compare]{min-width:0;border:1px solid var(--line);border-radius:14px;background:var(--solid)}
+#pengTodoList .rowi[data-peng-slot-compare] .lt2-sl{width:100%;align-items:start;gap:6px}
+#pengTodoList .rowi[data-peng-slot-compare] .lt2-c.slot{min-height:44px;border-radius:9px;font-variant-numeric:tabular-nums;padding-inline:8px}
+#pengTodoList .rowi[data-peng-slot-compare] .lt2-c.dim{min-height:44px;padding-inline:8px;border-color:transparent;text-decoration:underline;text-underline-offset:3px}
+@media(min-width:920px){#pengTodoList[data-peng-slot-compare]>.rows{grid-template-columns:repeat(2,minmax(0,1fr))}#pengTodoList[data-peng-slot-compare]>.rows>[data-peng-todo-pin]{grid-column:1/-1}}
