@@ -400,13 +400,17 @@ function render(dir){const R=document.documentElement,previousSheet=shownSheet,s
 /* ---------- 導航：自己記堆疊，系統返回也走同一條 ---------- */
 const snap=()=>({tab:S.tab,sub:Object.assign({},S.sub),filt:S.filt,sheet:S.sheet,page:S.page,chat:S.chat,pengTodayTask:S.pengTodayTask??null,pengStockRoute:S.pengStockRoute??null,pengCareRoute:S.pengCareRoute??null});
 // A shortcut and its result stay in the room's browser history.
-const pengForward=new Map();let pengHistoryId=0;
+const pengForward=new Map();let pengHistoryId=0,pengTodoOriginalOrigin=null;
 function go(patch,dir,localReturn){pengForward.clear();const insidePeng=S.tab==='life'&&(!patch.tab||patch.tab==='life')&&H.some(x=>x.pengReturn);H.push({...snap(),...(localReturn?{pengReturn:localReturn}:{})});if(patch.tab&&patch.tab!==S.tab)scrollY[S.tab]=window.scrollY;if(patch.tab||patch.sub){S.pengTodayTask=null;S.pengStockRoute=null;S.pengCareRoute=null;}Object.assign(S,patch);S.err='';
- const pengId=(localReturn||insidePeng)?++pengHistoryId:null;if(pengId)H.at(-1).pengId=pengId;
+ // Only a card opened from an actual unfinished row carries its return location.
+ const todoOrigin=pengTodoOriginalOrigin&&patch.sheet==='ltodo:'+pengTodoOriginalOrigin?pengTodoOriginalOrigin:null;
+ const pengId=(localReturn||insidePeng||todoOrigin)?++pengHistoryId:null;
+ if(pengId)H.at(-1).pengId=pengId;
+ if(todoOrigin)H.at(-1).pengTodoOrigin=todoOrigin;
  try{history.pushState({n:H.length,...(pengId?{pengId}:{})},'');usedH=true}catch(e){usedH=false}
  render(dir);if(patch.tab&&!patch.sheet&&!patch.page)window.scrollTo(0,scrollY[patch.tab]||0)}
-function pop(){const n=H.pop();if(!n)return;const {pengReturn,pengId,...last}=n,wasTab=S.tab;
- if(pengId&&S.tab==='life'){pengForward.set(pengId,{last:snap(),backMeta:pengReturn,y:window.scrollY})}
+function pop(){const n=H.pop();if(!n)return;const {pengReturn,pengId,pengTodoOrigin,...last}=n,wasTab=S.tab;
+ if(pengId&&S.tab==='life'){pengForward.set(pengId,{last:snap(),backMeta:pengReturn,todoOrigin:pengTodoOrigin,y:window.scrollY})}
  Object.assign(S,last);S.err='';
  render(wasTab!==S.tab?(S.layout===2&&S.tab==='today'?'zout':'goR'):'keep');if(wasTab!==S.tab)window.scrollTo(0,scrollY[S.tab]||0);
  if(pengReturn&&S.tab==='life'&&S.sub.life==='overview'&&!S.sheet&&!S.page){
@@ -420,9 +424,12 @@ addEventListener('popstate',e=>{
  if(n>H.length&&target?.pengId){
   const next=pengForward.get(target.pengId);
   if(n!==H.length+1||!next||S.tab!=='life')return;
-  const {last,backMeta,y}=next;
-  if(backMeta?S.sub.life!=='overview':!H.some(x=>x.pengReturn))return;
-  H.push({...snap(),pengId:target.pengId,...(backMeta?{pengReturn:{...backMeta,y:window.scrollY}}:{})});
+  const {last,backMeta,todoOrigin,y}=next;
+  const reopeningTodo=!!todoOrigin&&ltCaptureHere()&&last.tab==='life'&&last.sub.life==='todo'&&last.sheet==='ltodo:'+todoOrigin;
+  if(todoOrigin&&!reopeningTodo)return;
+  if(backMeta?S.sub.life!=='overview':!reopeningTodo&&!H.some(x=>x.pengReturn))return;
+  H.push({...snap(),pengId:target.pengId,...(backMeta?{pengReturn:{...backMeta,y:window.scrollY}}:{}),...(reopeningTodo?{pengTodoOrigin:todoOrigin}:{})});
+  if(reopeningTodo)pengTodoOriginalOrigin=todoOrigin;
   Object.assign(S,last);S.err='';render('keep');
   if(!S.sheet&&!S.page){window.scrollTo(0,y);$('#peng-room-heading')?.focus({preventScroll:true})}return;
  }
@@ -3120,7 +3127,6 @@ const pengTodoFindIme=new WeakSet();
 const pengTodoRowSelector='#pengTodoList .rows > .rowi[data-card]';
 const pengTodoOriginalButton=row=>row&&[...row.querySelectorAll('button[data-act="sheet"]')].find(b=>b.dataset.id==='ltodo:'+row.dataset.card);
 // Opening an unfinished item keeps the user's place in the actual filtered list.
-let pengTodoOriginalOrigin=null;
 {const before=ACT.sheet;ACT.sheet=function(id,source){
  const row=source?.closest(pengTodoRowSelector);
  if(ltCaptureHere()&&row&&!row.hidden&&pengTodoOriginalButton(row)===source&&id==='ltodo:'+row.dataset.card){
