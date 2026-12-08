@@ -8411,8 +8411,9 @@ function pengRoutineRepairReturn(previous){
  const id=pengRoutineRepairOrigin;if(id===null||S.sheet==='rout:'+id)return;
  pengRoutineRepairOrigin=null;
  if(previous!=='rout:'+id||S.sheet||S.page||S.tab!=='life'||S.sub.life!=='rout')return;
- const target=[...document.querySelectorAll('#peng-care-list [data-act=pengRoutineRepair]')].find(el=>el.dataset.id===id);
- (target||$('.peng-care-queue [data-id="missing"]'))?.focus({preventScroll:true})
+ const target=[...document.querySelectorAll('#pengRoutineMatches [data-act=pengRoutineRepair],#peng-care-list [data-act=pengRoutineRepair]')].find(el=>el.dataset.id===id&&!el.closest('[hidden]'));
+ const input=pengWishNorm(pengRoutineCurrentQuery())&&$('#pengRoutineFind');
+ (target||input||$('.peng-care-queue [data-id="missing"]'))?.focus({preventScroll:true})
 }
 function routNeedsRow(r){
  const need=routNeeds(r),id=esc(r.id),details=[need.date,need.cycle].filter(Boolean).join('・');
@@ -8481,7 +8482,8 @@ function pengRoutineFindPaint(root=$('#view')){
  const row=r=>{
   const category=rcat(r),when=routWhen(r),need=routNeeds(r);
   const date=when?routDateText(when):esc([need?.date,need?.cycle].filter(Boolean).join('・')||'沒有可確認的到期日');
-  return `<li><button type="button" data-act="pengRoutineFindOpen" data-id="${esc(r.id)}" aria-label="例行資料：${esc(r.name)}，${esc(category)}"><span><b>${esc(r.name)}</b><small>${esc(category)}・${date}</small></span></button></li>`
+  const repair=scope==='missing'&&need&&careReady(),label=need?.date?'補日期':'補週期';
+  return `<li${repair?' class="peng-action-row"':''}><button type="button" data-act="pengRoutineFindOpen" data-id="${esc(r.id)}" aria-label="例行資料：${esc(r.name)}，${esc(category)}"><span><b>${esc(r.name)}</b><small>${esc(category)}・${date}</small></span></button>${repair?`<button type="button" class="btn" data-act="pengRoutineRepair" data-id="${esc(r.id)}" aria-label="${label}：${esc(r.name)}，${esc(category)}">${label}</button>`:''}</li>`
  };
  const next=hits.length?(scope==='soon'?pengWeekAgenda(hits,'search',row):'<ul class="peng-queue">'+hits.map(row).join('')+'</ul>'):'';
  if(out.innerHTML!==next)out.innerHTML=next
