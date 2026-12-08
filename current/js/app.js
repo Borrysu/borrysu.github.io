@@ -632,12 +632,17 @@ function pengWishSearchPaint(root=$('#view')){
  const input=root?.querySelector('#pengWishSearch');if(!input)return;
  const words=pengWishNorm(pengWishQuery).split(/\s+/).filter(Boolean),has=words.length>0,scope=pengWishScope,scoped=scope!=='all';
  const matches=new Set(DB.wish.filter(w=>words.every(q=>[w.name,w.raw,w.spec].some(x=>pengWishNorm(x).includes(q)))).map(w=>String(w.id)));
+ const notes=pengBoughtNotes(DB.wish.filter(w=>w.st==='bought'));
  const shelves=[...root.querySelectorAll('#pengWishWanted .stack > [data-sw],#pengWishWanted .stack > [data-card],#pengWishBought [data-wish-find]')];
  let pending=0,marked=0;
  for(const node of shelves){
   const isBought=node.hasAttribute('data-wish-find');
   const match=!has||matches.has(node.dataset.wishFind||node.dataset.sw||node.dataset.card);
   node.hidden=!match||(scoped&&scope!==(isBought?'marked':'want'));
+  if(isBought&&match){
+   const text=node.querySelector('.peng-bought-note'),entry=notes.get(node.dataset.wishFind);
+   if(text&&entry){const snippet=pengBoughtExcerpt(entry,words);if(text.textContent!==snippet)text.textContent=snippet}
+  }
   if(match){if(isBought)marked++;else pending++}
  }
  for(const control of root.querySelectorAll('#pengWishScope [data-act=pengWishScope]')){
@@ -726,17 +731,49 @@ function lifeShop(s){
   <p class="peng-shop-hint" role="status">${esc(status)}</p>
  </div>`+pengWishReview(pending)+`<section class="sec" id="pengWishWanted" aria-label="待買清單">${sh('','想買的',ws.length+' 項')}${ws.length?`<div class="stack stg">${ws.map((w,i)=>wishCard(w,i,ws.length)).join('')}</div>`:'<div id="pengWishEmpty">'+emptyBox('沒有待買項目','先用上面的欄位記下品名或網址。')+'</div>'}</section>`+review;
 }
-function pengBoughtRow(w,search){
- const id=esc(w.id),name=esc(w.name);
- const context=String(w.spec||'').split(/\r?\n/).map(line=>line.trim()).filter(line=>line&&!/^(?:圖片|連結|網址)\s*[:：]|^https?:\/\//i.test(line)).join('・').replace(/https?:\/\/[^\s・]+/gi,'').trim();
+function pengBoughtNotes(items){
+ const notes=new Map(),groups=new Map();
+ for(const w of items){
+  const text=String(w.spec||'').split(/\r?\n/).map(line=>line.replace(/https?:\/\/[^\s<>"'，、。；（）「」]+/gi,'').replace(/^\s*(?:圖片|連結|網址)\s*[:：]\s*/,'').trim()).filter(Boolean).join('・');
+  const entry={text,chars:Array.from(text),start:0};
+  notes.set(String(w.id),entry);
+  const name=pengWishNorm(w.name),group=groups.get(name)||[];group.push(entry);groups.set(name,group)
+ }
+ for(const group of groups.values())for(const entry of group){
+  if(entry.chars.length<=84)continue;
+  // Pick the first different part of the most similar note, not the shared introduction.
+  const nearby=group.find(other=>other!==entry&&other.text!==entry.text&&other.chars.length>=64&&other.chars.slice(0,64).join('')===entry.chars.slice(0,64).join(''));
+  if(!nearby)continue;
+  let i=64;while(i<entry.chars.length&&i<nearby.chars.length&&entry.chars[i]===nearby.chars[i])i++;
+  entry.start=Math.max(0,Math.min(i-14,entry.chars.length-54))
+ }
+ return notes
+}
+function pengBoughtExcerpt(entry,words=[]){
+ if(!entry?.text)return '';
+ const {chars,text}=entry,max=84;let start=entry.start;
+ const shown=()=>pengWishNorm(chars.slice(start,start+max).join(''));
+ // The snippet follows a readable match instead of exposing a link or blanking its adjacent text.
+ const match=words.find(word=>pengWishNorm(text).includes(word)&&!shown().includes(word));
+ if(match){
+  const n=pengWishNorm(text).indexOf(match);
+  let prefix='',i=0;
+  while(i<chars.length&&prefix.length<n){prefix+=chars[i++].normalize('NFKC').toLowerCase()}
+  start=Math.max(0,Math.min(i-16,chars.length-max))
+ }
+ return (start?'…':'')+chars.slice(start,start+max).join('')+(start+max<chars.length?'…':'')
+}
+function pengBoughtRow(w,search,entry){
+ const id=esc(w.id),name=esc(w.name),context=pengBoughtExcerpt(entry);
  const note='peng-bought-note-'+(search?'wish-':'ord-')+id;
  const details=context?` aria-describedby="${note}"`:'';
- return `<li class="peng-action-row"${search?' data-wish-find="'+id+'"':''}><button type="button" data-act="sheet" data-id="ledit:${id}" aria-label="${name}"${details}><span><b>${name}</b>${context?`<small id="${note}" class="peng-bought-note">${esc(clip(context,84))}</small>`:''}</span></button><button type="button" class="peng-complete" data-act="wishmark" data-id="${id}" aria-label="改回想買：${name}"${details}>改回想買</button></li>`
+ return `<li class="peng-action-row"${search?' data-wish-find="'+id+'"':''}><button type="button" data-act="sheet" data-id="ledit:${id}" aria-label="${name}"${details}><span><b>${name}</b>${context?`<small id="${note}" class="peng-bought-note">${esc(context)}</small>`:''}</span></button><button type="button" class="peng-complete" data-act="wishmark" data-id="${id}" aria-label="改回想買：${name}"${details}>改回想買</button></li>`
 }
 function pengBoughtShelf(items,search){
+ const notes=pengBoughtNotes(items);
  return `<details class="peng-bought" data-peng-bought${search?' id="pengWishBought"':''}${S.open.pengBought?' open':''}><summary>自己標成已買${items.length?' · '+items.length+' 項':''}${search?'<span data-wish-find-count></span>':''}</summary>
   <p>這是清單上的記號，不是付款、訂單或到貨證明。</p>
-  ${items.length?`<ul class="peng-queue">${items.map(w=>pengBoughtRow(w,search)).join('')}</ul>`:'<p>還沒有自己標成已買的項目。</p>'}
+  ${items.length?`<ul class="peng-queue">${items.map(w=>pengBoughtRow(w,search,notes.get(String(w.id)))).join('')}</ul>`:'<p>還沒有自己標成已買的項目。</p>'}
  </details>`
 }
 document.addEventListener('toggle',e=>{if(e.target?.matches?.('[data-peng-bought]')&&!(e.target.id==='pengWishBought'&&(pengWishScope!=='all'||pengWishNorm(pengWishQuery))))S.open.pengBought=e.target.open},true);
