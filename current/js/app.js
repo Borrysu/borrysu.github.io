@@ -7998,8 +7998,8 @@ function lifeOverview(){
  const has=!!LV.life&&!E(),fresh=has&&S.st!=='offline'&&LV.net!=='offline';
  const todo=has?ltodos().filter(t=>!t.done):[],allRoutine=has?routs():[],routine=routByDate(allRoutine.filter(routDue)),stock=has?tobuy():[];
  const soonCount=allRoutine.filter(routSoon).length;
- const pendingCareRows=allRoutine.map(routNeeds).filter(Boolean),pendingCare=pendingCareRows.length;
- const careHasError=pendingCareRows.some(x=>/有誤/.test(x.date)||/正整數|太長/.test(x.cycle));
+ const pendingCareRows=allRoutine.map(r=>({r,need:routNeeds(r)})).filter(row=>row.need),pendingCare=pendingCareRows.length;
+ const careHasError=pendingCareRows.some(({need})=>/有誤/.test(need.date)||/正整數|太長/.test(need.cycle));
  if(fresh&&todo.length&&S.tab==='life'&&S.sub.life==='overview')lpLoad();
  const doneIds=has?[...PENG_RECENT.keys()].reverse().filter(id=>LT(id)?.done):[];
  const checkIds=has?pengTodoOps().filter(([id,m])=>m.mode==='check'&&!todo.some(t=>t.id===id)&&!doneIds.includes(id)).map(([id])=>id):[];
@@ -8024,7 +8024,7 @@ function lifeOverview(){
   ${more?`<ul id="${listId}-extra" class="peng-queue peng-today-list"${full?'':' hidden'}>${full?list.slice(PENG_TODAY_FIRST).map(x=>row(x,true)).join(''):''}</ul>`:''}
   ${key==='todo'?recent:key==='sup'?supNotes():key==='rout'?routBox('',true):''}
   ${key==='rout'?`<div class="mrow"><button type="button" class="peng-text" data-act="pengCareQueue" data-id="due">看全部到期${has?`（${list.length}）`:''}</button>${has?`<button type="button" class="peng-text" data-act="pengCareQueue" data-id="soon">看接下來 7 天（${soonCount}）</button>`:''}</div>
-  ${pendingCare?`<div class="peng-recent"><p class="note">另有 ${pendingCare} 項${careHasError?'日期或週期要核對':'缺日期或週期'}，不列入到期。</p><button type="button" class="peng-text" data-act="pengCareQueue" data-id="missing">看待補資料（${pendingCare}）</button></div>`:''}`:key==='sup'?`<button type="button" class="peng-text" data-act="pengStockQueue" data-id="need"${has?'':' disabled'}>${has?`看要補貨（${list.length}）`:'備品清單尚未讀到'}</button>`:`<button type="button" class="peng-text" data-act="pengTodayTodo">看全部待辦</button>`}
+  ${has&&(pendingCare||S.open.pengTodayRepair)?pengTodayRepair(pendingCareRows,careHasError,fresh):''}`:key==='sup'?`<button type="button" class="peng-text" data-act="pengStockQueue" data-id="need"${has?'':' disabled'}>${has?`看要補貨（${list.length}）`:'備品清單尚未讀到'}</button>`:`<button type="button" class="peng-text" data-act="pengTodayTodo">看全部待辦</button>`}
  </section>`};
  return `<div class="peng-today" aria-label="今天的生活安排">
    <div class="peng-today-head"><p>先做眼前的事；想買和到貨到購物看。</p><button type="button" class="peng-primary" data-act="lifeCapture"${fresh?'':' disabled'}><span aria-hidden="true">＋</span> 新增待辦</button></div>
@@ -8478,13 +8478,32 @@ function pengRoutineSoonReturn(previous){
  const el=[...document.querySelectorAll('#peng-care-list [data-act=pengRoutineSoonOpen]')].find(x=>x.dataset.id===id);
  (el||$('[data-act=careView][data-id=soon]'))?.focus({preventScroll:true})
 }
+const pengTodayRepairToggleSelector='#view [data-act=pengTodayRepairToggle]';
+function pengTodayRepair(rows,invalid,fresh){
+ const n=rows.length,open=!!S.open.pengTodayRepair;
+ const summary=n?(fresh?'另有 ':'上次清單有 ')+n+' 項'+(invalid?'日期或週期要核對':'缺日期或週期')+'，不列入到期。':fresh?'目前沒有待補資料。':'離線，無法確認是否有待補資料。';
+ const list=rows.slice(0,PENG_TODAY_FIRST).map(({r,need})=>{
+  const category=routCategory(r.id)||'未填分類',label=need.date?'補日期':'補週期',id=esc(r.id);
+  return `<li class="peng-action-row"><span class="peng-recent-name"><b>${esc(r.name)}</b><small>${esc(category)}</small><small>${esc([need.date,need.cycle].filter(Boolean).join('・'))}</small></span><button type="button" class="peng-routine-today-done" data-act="pengRoutineRepair" data-id="${id}" aria-label="${esc(label+'：'+r.name+'，'+category)}"${careReady()?'':' disabled'}>${label}</button></li>`
+ }).join('');
+ return `<section class="peng-recent" aria-label="今天的例行待補資料"><h4>待補資料</h4><p class="note">${summary}</p>
+ <button type="button" class="peng-text" data-act="pengTodayRepairToggle" aria-expanded="${open}" aria-controls="pengTodayRepairList">${open?'收起待補資料':'在這裡看待補資料（'+n+'）'}</button>
+ <div id="pengTodayRepairList"${open?'':' hidden'}>${n&&open?`<ul class="peng-queue">${list}</ul><button type="button" class="peng-text" data-act="pengCareQueue" data-id="missing">看完整待補清單（${n}）</button>`:''}</div>
+ </section>`
+}
+ACT.pengTodayRepairToggle=()=>{
+ if(!careHere('overview')||!LV.life||S.sheet||S.page||S.chat||!$(pengTodayRepairToggleSelector))return;
+ S.open.pengTodayRepair=!S.open.pengTodayRepair;
+ render('keep');
+ ($(pengTodayRepairToggleSelector)||$('#peng-today-group-rout [data-id=due]'))?.focus({preventScroll:true})
+};
 let pengRoutineRepairOrigin=null;
 function pengRoutineCanRepair(id){
- if(S.tab!=='life'||S.sub.life!=='rout'||pengCareScope()!=='missing'||S.sheet||S.page||S.chat||!careReady())return false;
+ if(S.sheet||S.page||S.chat||!careReady()||!(careHere('rout')&&pengCareScope()==='missing'||careHere('overview')&&S.open.pengTodayRepair))return false;
  const r=routs().find(t=>String(t.id)===String(id));return !!(r&&routNeeds(r))
 }
 function pengRoutineRepairButton(id){
- return [...document.querySelectorAll('#pengRoutineMatches [data-act=pengRoutineRepair],#peng-care-list [data-act=pengRoutineRepair]')].find(el=>el.dataset.id===id&&!el.disabled&&!el.closest('[hidden]'))
+ return [...document.querySelectorAll('#pengRoutineMatches [data-act=pengRoutineRepair],#peng-care-list [data-act=pengRoutineRepair],#pengTodayRepairList [data-act=pengRoutineRepair]')].find(el=>el.dataset.id===id&&!el.disabled&&!el.closest('[hidden]'))
 }
 function pengRoutineFocusField(id){
  const r=routs().find(t=>String(t.id)===String(id)),need=r&&routNeeds(r);
@@ -8492,7 +8511,7 @@ function pengRoutineFocusField(id){
 }
 ACT.pengRoutineRepair=id=>{
  if(!pengRoutineCanRepair(id)||!pengRoutineRepairButton(String(id)))return;
- pengRoutineRepairOrigin={id:String(id),y:window.scrollY};
+ pengRoutineRepairOrigin={id:String(id),y:window.scrollY,place:S.sub.life};
  ACT.sheet('rout:'+id);
  pengRoutineFocusField(String(id))
 };
@@ -8500,11 +8519,12 @@ function pengRoutineRepairReturn(previous){
  const origin=pengRoutineRepairOrigin;
  if(!origin||S.sheet==='rout:'+origin.id)return;
  pengRoutineRepairOrigin=null;
- if(previous!=='rout:'+origin.id||S.sheet||S.page||S.chat||S.tab!=='life'||S.sub.life!=='rout')return;
+ if(previous!=='rout:'+origin.id||S.sheet||S.page||S.chat||!careHere(origin.place))return;
  const restore=()=>{
-  if(S.sheet||S.page||S.chat||S.tab!=='life'||S.sub.life!=='rout'||pengCareScope()!=='missing')return;
+  if(S.sheet||S.page||S.chat||!careHere(origin.place)||(origin.place==='rout'?pengCareScope()!=='missing':!S.open.pengTodayRepair))return;
   const target=pengRoutineRepairButton(origin.id);
   if(target){window.scrollTo({top:origin.y,behavior:'instant'});target.focus({preventScroll:true});target.scrollIntoView({block:'nearest',behavior:'instant'});return}
+  if(origin.place==='overview'){($(pengTodayRepairToggleSelector)||$('#peng-today-group-rout [data-id=due]'))?.focus({preventScroll:false});return}
   const input=pengWishNorm(pengRoutineCurrentQuery())&&$('#pengRoutineFind');
   (input||$('.peng-care-queue [data-id="missing"]'))?.focus({preventScroll:false})
  };
