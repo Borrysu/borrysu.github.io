@@ -8643,12 +8643,17 @@ function supRetryOf(id){
  return {m,u,label:m.undo?'再試復原':m.to.need?'再標快用完':'再試標為買好'}
 }
 function supPaint(id){
- const el=document.activeElement,active=el?.dataset.id===id&&/^(buy|bought|supRead|supUndo|supTry)$/.test(el.dataset.act||'');
+ const el=document.activeElement,active=el?.dataset.id===id&&(/^(buy|bought|supRead|supUndo|supTry)$/.test(el.dataset.act||'')||el.hasAttribute('data-stock-progress'));
+ const fromFind=!!el?.closest('#pengStockMatches'),searchOn=!$('#pengStockMatches')?.hidden,fromUndo=searchOn&&(el?.dataset.act==='supUndo'||el?.hasAttribute('data-stock-progress'));
  LV.sig='';paint();
  if(active&&careHere('sup')&&!S.sheet){
-  const options=[...document.querySelectorAll('#view [data-act][data-id]')].filter(x=>x.dataset.id===id&&!x.disabled);
-  const target=options.find(x=>x.dataset.act==='supTry')||options.find(x=>x.dataset.act==='supRead')||options.find(x=>/^(supUndo|buy|bought)$/.test(x.dataset.act));
-  (target||$('#peng-room-heading'))?.focus({preventScroll:true})
+  const options=[...document.querySelectorAll('#view [data-act][data-id]')].filter(x=>x.dataset.id===id&&!x.disabled&&!x.closest('[hidden]'));
+  const mark=options.find(x=>x.dataset.act==='bought'&&x.closest('#pengStockMatches'));
+  const undo=options.find(x=>x.dataset.act==='supUndo');
+  const target=options.find(x=>x.dataset.act==='supTry')||options.find(x=>x.dataset.act==='supRead')||(fromFind||fromUndo?undo||mark:null)||options.find(x=>/^(supUndo|buy|bought)$/.test(x.dataset.act));
+  const progress=(fromFind||fromUndo)&&[...document.querySelectorAll('#view [data-stock-progress]')].find(x=>x.dataset.id===id);
+  if(target||progress)(target||progress).focus();
+  else ((fromFind||fromUndo)&&searchOn?$('#pengStockFind'):$('#peng-room-heading'))?.focus({preventScroll:true})
  }
 }
 function supFinish(m){
@@ -8813,7 +8818,7 @@ function supNotes(){
  for(const [id,m] of [...SUP_OP].reverse())if(m.api===LV.api){
   const checking=m.mode==='reading',show=checking||m.mode==='check';
   const label=checking?'查詢中…':'查結果';
-  rows.push(`<li><span><b>${esc(supName(m.u))}</b><small>${show?'未確認寫入，沒有重送':'等清單確認'}</small></span>${show?`<button type="button" class="btn ghost" data-act="supRead" data-id="${esc(id)}" aria-label="${esc(label+'：'+supName(m.u))}"${checking?' aria-disabled="true"':''}${!careReady()?' disabled':''}>${label}</button>`:''}</li>`)
+  rows.push(`<li tabindex="-1" data-stock-progress data-id="${esc(id)}"><span><b>${esc(supName(m.u))}</b><small>${show?'未確認寫入，沒有重送':'等清單確認'}</small></span>${show?`<button type="button" class="btn ghost" data-act="supRead" data-id="${esc(id)}" aria-label="${esc(label+'：'+supName(m.u))}"${checking?' aria-disabled="true"':''}${!careReady()?' disabled':''}>${label}</button>`:''}</li>`)
  }
  for(const [id] of [...SUP_RETRY].reverse()){
   const r=supRetryOf(id);if(!r||supEditing(id)||SUP_OP.get(id)?.api===LV.api)continue;
@@ -9120,9 +9125,12 @@ function pengStockFindPaint(root=$('#view')){
  const next=hits.length?'<ul class="peng-queue">'+hits.map(u=>{
   const categoryName=pengStockCatLabel(pengStockCatKey(u));
   const note=String(u.raw2?.note??'').replace(/\s+/g,' ').trim(),short=[...note];
-  return `<li><button type="button" data-act="pengStockFindOpen" data-id="${esc(u.id)}" aria-label="備品資料：${esc(u.name)}，${esc(categoryName)}"${note?' aria-describedby="stock-find-note-'+esc(u.id)+'"':''}><span><b>${esc(u.name)}</b><small>${esc(categoryName)}・${u.buy?'要補貨':'家裡還有'}</small>${note?`<small id="stock-find-note-${esc(u.id)}">${esc(short.slice(0,90).join('')+(short.length>90?'…':''))}</small>`:''}</span></button></li>`
+  const entry=u.buy?supEntry(String(u.id)):null,op=SUP_OP.get(String(u.id)),pending=op?.api===LV.api?op:null,edit=supEditing(u.id);
+  const markLabel=edit?'等編輯確認':pending?.mode==='check'?'未確認':pending?'等清單確認':'買好了';
+  const action=entry?`<button type="button" class="peng-stock-find-mark" data-act="bought" data-id="${esc(u.id)}" aria-label="${esc(markLabel+'：'+u.name+'，'+categoryName)}"${pending||edit?' aria-disabled="true"':''}${!careReady()?' disabled':''}>${markLabel}</button>`:'';
+  return `<li class="peng-stock-find-row" data-card="${esc(u.id)}"><button type="button" data-act="pengStockFindOpen" data-id="${esc(u.id)}" aria-label="備品資料：${esc(u.name)}，${esc(categoryName)}"${note?' aria-describedby="stock-find-note-'+esc(u.id)+'"':''}><span><b>${esc(u.name)}</b><small>${esc(categoryName)}・${u.buy?'要補貨':'家裡還有'}</small>${note?`<small id="stock-find-note-${esc(u.id)}">${esc(short.slice(0,90).join('')+(short.length>90?'…':''))}</small>`:''}</span></button>${action}</li>`
  }).join('')+'</ul>':'';
- if(out.innerHTML!==next)out.innerHTML=next;
+ if(out.__stockHTML!==next||(!out.firstChild&&next)){const t=document.createElement('template');t.innerHTML=next;morphKids(out,t.content);out.__stockHTML=next}
 }
 ACT.pengStockFindOpen=id=>{
  if(S.sheet||S.page||S.tab!=='life'||S.sub.life!=='sup'||!sups().some(u=>String(u.id)===String(id)))return;
