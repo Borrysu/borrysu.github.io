@@ -3414,13 +3414,15 @@ function pengTodoAction(t,undo=false){
 }
 function pengTodoPaint(){
  const a=document.activeElement,action=a?.matches('.peng-complete'),key=action?a.dataset.id:null;
- const archiveFocus=a?.id==='pengDoneFind'||a?.closest('#pengDoneRows')&&a.matches('.peng-complete,[data-act=pengDoneFindOpen]');
- // Reconcile the archive even when its search owns focus; keep the focused input node.
+ const archiveFocus=!!a?.closest('#pengDoneSection');
+ // Reconcile the archive without moving a user who has already left it.
  LV.sig='';paint(archiveFocus?'keep':undefined);
- if(archiveFocus&&S.tab==='life'&&S.sub.life==='todo'&&!S.sheet&&!S.page){
-  // Only replace lost focus. A delayed write must not pull the user back into the archive.
-  if(document.activeElement===document.body||document.activeElement===a&&a.disabled)
+ if(archiveFocus&&ltCaptureHere()){
+  if(!$('#pengDoneSection')&&(document.activeElement===document.body||document.activeElement===a)){
+   pengTodoJumpTo('#pengTodoFindHeading');
+  }else if(document.activeElement===document.body||document.activeElement===a&&a.disabled){
    ($('#pengDoneFind')||$('#view [data-id=ltdone]')||$('#peng-room-heading'))?.focus({preventScroll:true});
+  }
   return
  }
  if(action&&key&&S.tab==='life'&&['overview','todo'].includes(S.sub.life)&&!S.sheet){
