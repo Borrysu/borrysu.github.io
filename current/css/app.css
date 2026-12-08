@@ -2251,6 +2251,11 @@ html[data-skin="1"] :is(.peng-nav,.peng-today,.peng-switch,.peng-page-title),htm
 .peng-queue button span:first-child{font-weight:670;overflow-wrap:anywhere;min-width:0}
 .peng-bought .peng-bought-note{display:block;margin-top:2px;font-weight:400;color:var(--ink2);overflow-wrap:anywhere}
 .peng-bought .peng-queue [data-act=sheet],.peng-bought .peng-queue [data-act=wishmark]{min-height:44px}
+.peng-bought-full{grid-column:1/-1;min-width:0;margin:0 0 5px}
+.peng-bought-full summary{display:list-item;min-height:44px;padding:10px 8px;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.peng-bought-full p{white-space:pre-wrap;overflow-wrap:anywhere;margin:0 8px 8px;padding:8px;border-inline-start:2px solid var(--c-peng);color:var(--ink)}
+.peng-bought-full:not([open]) .when-open,.peng-bought-full[open] .when-closed,.peng-action-row:has(>.peng-bought-full[open]) .peng-bought-note{display:none}
+
 .peng-row-verb{color:var(--ink2);font-size:13px;flex:none}
 .peng-text{padding:0 3px;background:none;border:0;font-weight:750}
 .peng-read-note{margin:8px 0 12px}

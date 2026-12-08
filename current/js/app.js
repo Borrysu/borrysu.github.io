@@ -734,8 +734,8 @@ function lifeShop(s){
 function pengBoughtNotes(items){
  const notes=new Map(),groups=new Map();
  for(const w of items){
-  const text=String(w.spec||'').split(/\r?\n/).map(line=>line.replace(/https?:\/\/[^\s<>"'，、。；（）「」]+/gi,'').replace(/^\s*(?:圖片|連結|網址)\s*[:：]\s*/,'').trim()).filter(Boolean).join('・');
-  const entry={text,chars:Array.from(text),start:0};
+  const lines=String(w.spec||'').split(/\r?\n/).map(line=>line.replace(/https?:\/\/[^\s<>"'，、。；（）「」]+/gi,'').replace(/^\s*(?:圖片|連結|網址)\s*[:：]\s*/,'').trim()).filter(Boolean);
+  const text=lines.join('・'),entry={text,lines,chars:Array.from(text),start:0};
   notes.set(String(w.id),entry);
   const name=pengWishNorm(w.name),group=groups.get(name)||[];group.push(entry);groups.set(name,group)
  }
@@ -767,7 +767,8 @@ function pengBoughtRow(w,search,entry){
  const id=esc(w.id),name=esc(w.name),context=pengBoughtExcerpt(entry);
  const note='peng-bought-note-'+(search?'wish-':'ord-')+id;
  const details=context?` aria-describedby="${note}"`:'';
- return `<li class="peng-action-row"${search?' data-wish-find="'+id+'"':''}><button type="button" data-act="sheet" data-id="ledit:${id}" aria-label="${name}"${details}><span><b>${name}</b>${context?`<small id="${note}" class="peng-bought-note">${esc(context)}</small>`:''}</span></button><button type="button" class="peng-complete" data-act="wishmark" data-id="${id}" aria-label="改回想買：${name}"${details}>改回想買</button></li>`
+ const full=entry&&entry.chars.length>84?`<details class="peng-bought-full"><summary><span class="when-closed">看完整備註</span><span class="when-open">收起完整備註</span></summary><p>${esc(entry.lines.join('\n'))}</p></details>`:'';
+ return `<li class="peng-action-row"${search?' data-wish-find="'+id+'"':''}><button type="button" data-act="sheet" data-id="ledit:${id}" aria-label="${name}"${details}><span><b>${name}</b>${context?`<small id="${note}" class="peng-bought-note">${esc(context)}</small>`:''}</span></button><button type="button" class="peng-complete" data-act="wishmark" data-id="${id}" aria-label="改回想買：${name}"${details}>改回想買</button>${full}</li>`
 }
 function pengBoughtShelf(items,search){
  const notes=pengBoughtNotes(items);
