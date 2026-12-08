@@ -8024,7 +8024,7 @@ function lifeOverview(){
   ${more?`<ul id="${listId}-extra" class="peng-queue peng-today-list"${full?'':' hidden'}>${full?list.slice(PENG_TODAY_FIRST).map(x=>row(x,true)).join(''):''}</ul>`:''}
   ${key==='todo'?recent:key==='sup'?supNotes():key==='rout'?routBox('',true):''}
   ${key==='rout'?`<div class="mrow"><button type="button" class="peng-text" data-act="pengCareQueue" data-id="due">看全部到期${has?`（${list.length}）`:''}</button>${has?`<button type="button" class="peng-text" data-act="pengCareQueue" data-id="soon">看接下來 7 天（${soonCount}）</button>`:''}</div>
-  ${pendingCare||S.open.pengTodayRepair?pengTodayRepair(pendingCareRows,careHasError):''}`:key==='sup'?`<button type="button" class="peng-text" data-act="pengStockQueue" data-id="need"${has?'':' disabled'}>${has?`看要補貨（${list.length}）`:'備品清單尚未讀到'}</button>`:`<button type="button" class="peng-text" data-act="pengTodayTodo">看全部待辦</button>`}
+  ${has&&(pendingCare||S.open.pengTodayRepair)?pengTodayRepair(pendingCareRows,careHasError,fresh):''}`:key==='sup'?`<button type="button" class="peng-text" data-act="pengStockQueue" data-id="need"${has?'':' disabled'}>${has?`看要補貨（${list.length}）`:'備品清單尚未讀到'}</button>`:`<button type="button" class="peng-text" data-act="pengTodayTodo">看全部待辦</button>`}
  </section>`};
  return `<div class="peng-today" aria-label="今天的生活安排">
    <div class="peng-today-head"><p>先做眼前的事；想買和到貨到購物看。</p><button type="button" class="peng-primary" data-act="lifeCapture"${fresh?'':' disabled'}><span aria-hidden="true">＋</span> 新增待辦</button></div>
@@ -8479,13 +8479,14 @@ function pengRoutineSoonReturn(previous){
  (el||$('[data-act=careView][data-id=soon]'))?.focus({preventScroll:true})
 }
 const pengTodayRepairToggleSelector='#view [data-act=pengTodayRepairToggle]';
-function pengTodayRepair(rows,invalid){
+function pengTodayRepair(rows,invalid,fresh){
  const n=rows.length,open=!!S.open.pengTodayRepair;
+ const summary=n?(fresh?'另有 ':'上次清單有 ')+n+' 項'+(invalid?'日期或週期要核對':'缺日期或週期')+'，不列入到期。':fresh?'目前沒有待補資料。':'離線，無法確認是否有待補資料。';
  const list=rows.slice(0,PENG_TODAY_FIRST).map(({r,need})=>{
   const category=routCategory(r.id)||'未填分類',label=need.date?'補日期':'補週期',id=esc(r.id);
   return `<li class="peng-action-row"><span class="peng-recent-name"><b>${esc(r.name)}</b><small>${esc(category)}</small><small>${esc([need.date,need.cycle].filter(Boolean).join('・'))}</small></span><button type="button" class="peng-routine-today-done" data-act="pengRoutineRepair" data-id="${id}" aria-label="${esc(label+'：'+r.name+'，'+category)}"${careReady()?'':' disabled'}>${label}</button></li>`
  }).join('');
- return `<section class="peng-recent" aria-label="今天的例行待補資料"><h4>待補資料</h4><p class="note">${n?('另有 '+n+' 項'+(invalid?'日期或週期要核對':'缺日期或週期')+'，不列入到期。'):'待補資料已補齊。'}</p>
+ return `<section class="peng-recent" aria-label="今天的例行待補資料"><h4>待補資料</h4><p class="note">${summary}</p>
  <button type="button" class="peng-text" data-act="pengTodayRepairToggle" aria-expanded="${open}" aria-controls="pengTodayRepairList">${open?'收起待補資料':'在這裡看待補資料（'+n+'）'}</button>
  <div id="pengTodayRepairList"${open?'':' hidden'}>${n&&open?`<ul class="peng-queue">${list}</ul><button type="button" class="peng-text" data-act="pengCareQueue" data-id="missing">看完整待補清單（${n}）</button>`:''}</div>
  </section>`
