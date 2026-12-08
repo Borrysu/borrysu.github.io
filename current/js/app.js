@@ -8815,6 +8815,10 @@ async function supEditWrite(id,patch,cfg){
  await supEditRead(m,false,receipt)
 }
 ACT.supEditRead=id=>{const m=supEditing(id);if(m?.mode!=='check'||!careReady())return;m.mode='busy';supPaint(m.id);void supEditRead(m,true)};
+function supBoughtReceipt(id){
+ const m=SUP_UNDO.get(id),u=supEntry(id);
+ return m&&m.api===LV.api&&m.to.need===false&&!SUP_OP.has(id)&&!supEditing(id)&&!supRetryOf(id)?.m.undo&&u&&supEq(u.state,m.to)?u:null
+}
 function supNotes(){
  if(!SUP_OP.size&&!SUP_UNDO.size&&!SUP_RETRY.size)return '';
  const rows=[];
@@ -8829,7 +8833,8 @@ function supNotes(){
  }
  for(const [id,m] of [...SUP_UNDO].reverse()){
   if(m.api!==LV.api||SUP_OP.get(id)?.api===LV.api||supRetryOf(id)?.m.undo||!supEntry(id)||!supEq(supEntry(id).state,m.to))continue;
-  rows.push(`<li><span><b>${esc(supName(m.u))}</b><small>${m.to.need?'列入補貨':'已記為買好'}</small></span><button type="button" class="btn ghost" data-act="supUndo" data-id="${esc(id)}" aria-label="${esc('復原：'+supName(m.u))}"${!careReady()?' disabled':''}>復原</button></li>`)
+  const name=supName(m.u),view=supBoughtReceipt(id)?`<button type="button" class="btn ghost" data-act="supBoughtOpen" data-id="${esc(id)}" aria-label="${esc('看這筆已買備品：'+name)}">看這筆已買備品</button>`:'';
+  rows.push(`<li data-card="stock-op-${esc(id)}"><span><b>${esc(name)}</b><small>${m.to.need?'列入補貨':'已記為買好'}</small></span><span class="peng-stock-receipt-actions">${view}<button type="button" class="btn ghost" data-act="supUndo" data-id="${esc(id)}" aria-label="${esc('復原：'+name)}"${!careReady()?' disabled':''}>復原</button></span></li>`)
  }
  return rows.length?`<section class="peng-stock-notes" aria-label="備品操作紀錄"><h3>剛才的備品調整</h3><ul>${rows.join('')}</ul></section>`:''
 }
@@ -8850,6 +8855,12 @@ document.addEventListener('input',e=>{if(isChatInput(e.target)&&stockChat())stoc
 }}
 const stockReview=()=>tobuy().map(u=>({id:u.id,name:u.name,cat:u.cat,note:u.raw2?.note||''}));
 {const f=sheetHTML;sheetHTML=function(){
+ if(S.sheet?.startsWith('sup-bought:')){
+  const id=S.sheet.slice('sup-bought:'.length),u=supBoughtReceipt(id),row=u&&supRow(id);
+  if(!row)return shHead('剛標記的備品')+'<p class="note">這筆備品的狀態已更新，請回清單查看。</p>';
+  const date=careDay(u.state.last_date)===null?'未記購買日期':u.state.last_date,note=String(row.note??'').trim();
+  return shHead('剛標記的備品')+`<div class="peng-stock-review" aria-label="已買備品資料"><h3>${esc(u.name)}</h3><p>${esc(u.categoryLabel)}・已記為買好</p><p>購買日期：${esc(date)}</p>${note?`<p class="peng-stock-receipt-note">${esc(note)}</p>`:''}</div>`
+ }
  if(S.sheet!=='stock-review')return f.apply(this,arguments);
  const list=stockReview();stockReviewKey=JSON.stringify(list);
  return shHead('這次要補貨的備品')+`<div class="peng-stock-review"><p>這是面板上的補貨清單。開對話不會傳送，不會下單。</p>${list.length?`<ul>${list.map(u=>`<li><b>${esc(u.name)}</b><small>${esc(u.cat+(u.note?'・'+u.note:''))}</small></li>`).join('')}</ul>
@@ -9092,7 +9103,7 @@ WRITE.push('routRead','routUndo');
 
 // Today reaches the exact restock queue. The shelf and shopping remain separate.
 const PENG_STOCK_LABELS={all:'全部',need:'要補貨',ready:'家裡還有'};
-let pengStockScope='all',pengStockQuery='',pengStockCategory='',pengStockFindOrigin=null;
+let pengStockScope='all',pengStockQuery='',pengStockCategory='',pengStockFindOrigin=null,pengStockBoughtOrigin=null;
 function pengStockCatOptions(selected){
  const keys=[...new Set(sups().map(pengStockCatKey))];
  return '<option value="">所有分類</option>'+[...new Set([...keys,...(selected?[selected]:[])])].sort((a,b)=>a==='missing'?1:b==='missing'?-1:pengStockCatLabel(a).localeCompare(pengStockCatLabel(b),'zh-Hant')).map(k=>'<option value="'+esc(k)+'"'+(k===selected?' selected':'')+'>'+esc(pengStockCatLabel(k))+'</option>').join('')
@@ -9144,7 +9155,20 @@ ACT.pengStockFindOpen=id=>{
  if(S.sheet||S.page||S.tab!=='life'||S.sub.life!=='sup'||!sups().some(u=>String(u.id)===String(id)))return;
  pengStockFindOrigin=String(id);ACT.sheet('ledit:'+id)
 };
+ACT.supBoughtOpen=id=>{
+ id=String(id||'');
+ if(S.sheet||S.page||S.chat||S.tab!=='life'||S.sub.life!=='sup'||!supBoughtReceipt(id))return;
+ pengStockBoughtOrigin=id;ACT.sheet('sup-bought:'+id)
+};
 function pengStockFindReturn(previous){
+ const bought=pengStockBoughtOrigin;
+ if(bought!==null&&S.sheet!=='sup-bought:'+bought){
+  pengStockBoughtOrigin=null;
+  if(previous==='sup-bought:'+bought&&!S.sheet&&!S.page&&S.tab==='life'&&S.sub.life==='sup'){
+   const origin=[...document.querySelectorAll('#view [data-act=supBoughtOpen]')].find(el=>el.dataset.id===bought);
+   (origin||$('#pengStockFind'))?.focus({preventScroll:true});
+  }
+ }
  const id=pengStockFindOrigin;if(id===null||S.sheet==='ledit:'+id)return;
  pengStockFindOrigin=null;
  if(previous!=='ledit:'+id||S.sheet||S.page||S.tab!=='life'||S.sub.life!=='sup')return;
