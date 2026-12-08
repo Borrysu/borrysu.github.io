@@ -3092,7 +3092,7 @@ function goneAdd(x){const a=goneLocal().filter(g=>g.id!==x.id);a.unshift({id:x.i
 function goneDel(id){goneSave(goneLocal().filter(g=>g.id!==id))}
 function ltGone(){const m=new Map();(LV.lifeGone||[]).filter(g=>g.kind==='todo'||g.cat==='_todo').forEach(g=>m.set(g.id,{id:g.id,name:g.name}));
  goneLocal().forEach(g=>{if(!m.has(g.id))m.set(g.id,g)});const live=new Set(((LV.life&&LV.life.items)||[]).map(x=>x.id));return [...m.values()].filter(g=>!live.has(g.id))}
-function todoRow(t){return `<div class="rowi" data-card="${esc(t.id)}"><div class="rowb" style="align-items:flex-start"><button class="tx" data-act="sheet" data-id="ltodo:${esc(t.id)}" style="min-height:44px"><b>${esc(t.name)}</b><small>${t.note?esc(clip(t.note,40))+'・':''}${t.by&&t.by!=='Borry'?esc(nickOf(t.by))+' 加的・':''}${t.at?LMD(Date.parse(t.at))+' 加入':''}</small></button><span class="rt">${pengTodoAction(t)}</span></div></div>`}
+function todoRow(t){return `<div class="rowi" data-card="${esc(t.id)}"><div class="rowb" style="align-items:flex-start"><button class="tx" data-act="sheet" data-id="ltodo:${esc(t.id)}" style="min-height:44px"><b>${esc(t.name)}</b><small>${t.note?esc(clip(t.note,40))+'・':''}${t.by&&t.by!=='Borry'?esc(nickOf(t.by))+' 加的・':''}${t.at?LMD(Date.parse(t.at))+' 加入':''}</small></button><span class="rt">${pengTodoAction(t)}</span></div><div class="peng-todo-slot-preview" data-peng-todo-slot-preview hidden></div></div>`}
 const nickOf=n=>({'AI協作':'大器','Borry':'你'}[n]||n);
 const LTDRAFT={text:'',rev:0,saving:false,ime:null,pending:null,last:null};
 const ltCaptureHere=()=>S.tab==='life'&&S.sub.life==='todo'&&!S.page&&!S.sheet&&!S.chat;
@@ -3114,10 +3114,11 @@ function ltCaptureBox(){
 let pengTodoQuery='',pengTodoScheduleScope='all';
 const PENG_TODO_SCHEDULE_SCOPE={all:'全部',slots:'有可選時段',wait:'等朋朋提案',sent:'已交時段'};
 const pengTodoScheduleFresh=()=>!!LV.life&&pengOnline()&&lpOwner===LV.api&&lpReadState==='fresh'&&Array.isArray(lpMsgs);
-function pengTodoScheduleGroup(t){
+function pengTodoScheduleGroup(t,previews){
  if(!t||t.done||ltSlotSending.has(t.id))return null;
  const st=ltSt2(t);
- return pengCanChooseTodaySlot(st)?'slots':st?.k==='wait'&&!st.unverified?'wait':st?.k==='picked'&&st.recorded===true?'sent':null
+ if(pengCanChooseTodaySlot(st)){previews?.set(String(t.id),st.slots);return 'slots'}
+ return st?.k==='wait'&&!st.unverified?'wait':st?.k==='picked'&&st.recorded===true?'sent':null
 }
 ACT.pengTodoScheduleScope=id=>{
  if(!Object.hasOwn(PENG_TODO_SCHEDULE_SCOPE,id)||!ltCaptureHere()||!LV.life)return;
@@ -3157,7 +3158,12 @@ function pengTodoFindPaint(root=$('#view')){
  const input=root?.querySelector('#pengTodoFind');if(!input)return;
  const words=pengWishNorm(pengTodoQuery).split(/\s+/).filter(Boolean),has=words.length>0;
  const scope=pengTodoScheduleScope,filtered=scope!=='all',fresh=pengTodoScheduleFresh();
- const ids=has||filtered?new Set(ltodos().filter(t=>!t.done&&(!filtered||fresh&&pengTodoScheduleGroup(t)===scope)&&words.every(q=>[t.name,t.note].some(v=>pengWishNorm(v).includes(q)))).map(t=>String(t.id))):null;
+ const previews=new Map();
+ const ids=has||filtered?new Set(ltodos().filter(t=>{
+  if(t.done||!words.every(q=>[t.name,t.note].some(v=>pengWishNorm(v).includes(q))))return false;
+  if(!filtered)return true;
+  return fresh&&pengTodoScheduleGroup(t,scope==='slots'?previews:null)===scope
+ }).map(t=>String(t.id))):null;
  for(const option of root.querySelectorAll('[data-act=pengTodoScheduleScope]')){
   const selected=option.dataset.id===scope;
   option.setAttribute('aria-pressed',String(selected))
@@ -3168,6 +3174,12 @@ function pengTodoFindPaint(root=$('#view')){
   const match=!ids||ids.has(row.dataset.card),pin=!match&&row.dataset.card===S.pengTodayTask;
   row.hidden=!match&&!pin;
   row.toggleAttribute('data-peng-todo-pin',pin);
+  const preview=row.querySelector('[data-peng-todo-slot-preview]'),slots=match&&previews.get(row.dataset.card)||[];
+  if(preview){
+   preview.hidden=!slots.length;
+   const summary=slots.length?`<p>可選時段 <span>（台灣時間）</span></p><ul>${slots.map(slot=>`<li>${esc(slot)}</li>`).join('')}</ul>`:'';
+   if(preview.innerHTML!==summary)preview.innerHTML=summary;
+  }
   if(match)found++;
   else if(pin)pinned=LT(row.dataset.card);
  }
