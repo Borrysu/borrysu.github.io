@@ -9077,7 +9077,13 @@ function pengCheckCareDay(){
  const inSearch=region?.id==='pengRoutineMatches';
  const action=region&&active.dataset.act,id=region&&active.dataset.id;
  const heading=region&&active.matches('.peng-week-day h3[id]')?active.id:'';
+ const broader=active?.matches('#pengRoutineBroader [data-act="pengRoutineFindAll"]');
  LV.sig='';paint('keep');
+ if(broader&&pengCareCalendarVisible()&&S.sub.life==='rout'){
+  const next=$('#pengRoutineBroader:not([hidden]) [data-act="pengRoutineFindAll"]')||$('#pengRoutineFind');
+  if(next&&next!==document.activeElement)next.focus({preventScroll:true});
+  return
+ }
  if(!(heading||action&&id)||!pengCareCalendarVisible()||
     (document.activeElement===active&&!active.closest('[hidden]')))return;
  const section=S.sub.life==='rout'?(inSearch?'#pengRoutineMatches':'#peng-care-list'):'.peng-work-rout';
