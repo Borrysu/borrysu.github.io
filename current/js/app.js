@@ -3182,10 +3182,10 @@ function pengTodoFindPaint(root=$('#view')){
  const cached=offline?' 這是上次讀到的清單。':'';
  const msg=!LV.life?'還沒讀到清單，不能搜尋。':filtered
   ?!fresh?'目前無法核對安排狀態，沒有用上次的時段做篩選。可切回「全部」看待辦。'
-   :found?'找到 '+found+' 項「'+PENG_TODO_SCHEDULE_SCOPE[scope]+'」的待辦。':'沒有符合「'+PENG_TODO_SCHEDULE_SCOPE[scope]+'」的待辦。'
+   :found?'這次讀到的安排紀錄有 '+found+' 項「'+PENG_TODO_SCHEDULE_SCOPE[scope]+'」的待辦。':'這次讀到的安排紀錄沒有符合「'+PENG_TODO_SCHEDULE_SCOPE[scope]+'」的待辦。'
   :has?(found?'找到 '+found+' 項未完成的待辦。':'沒有符合的未完成待辦。')+cached
   :'搜尋名稱或備註。已完成的待辦不列入搜尋。'+cached;
- const scopeHint=scope==='sent'&&fresh?' 只代表已把時段交給朋朋，不代表預約成功。':'';
+ const scopeHint=filtered&&fresh?' 較早或未讀到的紀錄尚未核對。'+(scope==='sent'&&found?' 已交時段不代表預約成功。':''):'';
  if(status&&status.textContent!==msg+scopeHint)status.textContent=msg+scopeHint;
  if(empty)empty.hidden=has||filtered;
  const clear=root.querySelector('[data-act=pengTodoFindClear]');if(clear)clear.disabled=!input.value;
