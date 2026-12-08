@@ -646,6 +646,14 @@ function pengWishSearchPaint(root=$('#view')){
   if(label&&label.textContent!==String(n))label.textContent=String(n)
  }
  const status=root.querySelector('#pengWishFindStatus'),n=scope==='marked'?marked:pending;
+ const other=scope==='marked'?'want':'marked',others=scope==='marked'?pending:marked;
+ const hop=root.querySelector('[data-act=pengWishFindOther]');
+ if(hop){
+  const show=has&&scoped&&!n&&others>0;
+  hop.hidden=!show;
+  if(show){hop.dataset.id=other;hop.textContent='到「'+PENG_WISH_SCOPE[other]+'」找（'+others+'）'}
+  else{delete hop.dataset.id}
+ }
  const offline=pengWishReady()?'':' 離線，顯示上次讀到的購物清單。';
  const message=(scoped?(n?'「'+PENG_WISH_SCOPE[scope]+'」'+n+' 項。':'「'+PENG_WISH_SCOPE[scope]+'」沒有符合的品項。')+(scope==='marked'?' 這是清單記號，不是付款或到貨證明。':''):has?(pending+marked?'想買 '+pending+' 項；自己標成已買 '+marked+' 項。':'沒有符合的品項。可以換個關鍵字，或清除搜尋。'):'只查現有清單，不會新增或詢價。')+offline;
  if(status&&status.textContent!==message)status.textContent=message;
@@ -667,6 +675,13 @@ function pengWishSearchPaint(root=$('#view')){
 ACT.pengWishScope=id=>{
  if(!pengWishHere()||!LV.life||!Object.hasOwn(PENG_WISH_SCOPE,id))return;
  pengWishScope=id;pengWishSearchPaint()
+};
+ACT.pengWishFindOther=id=>{
+ if(!pengWishHere()||!LV.life)return;
+ const btn=$('#view [data-act=pengWishFindOther]');
+ if(!btn||btn.hidden||btn.dataset.id!==id||!['want','marked'].includes(id))return;
+ ACT.pengWishScope(id);
+ $(`#pengWishScope [data-id="${id}"]`)?.focus({preventScroll:true})
 };
 ACT.pengWishClear=()=>{
  const input=$('#pengWishSearch');
@@ -705,6 +720,7 @@ function lifeShop(s){
   <div class="wadd"><input id="pengWishSearch" type="search" value="${esc(pengWishQuery)}" placeholder="輸入品名或規格" maxlength="100" enterkeyhint="search" autocomplete="off" aria-controls="pengWishWanted pengWishBought"><button type="button" class="btn" data-act="pengWishClear">清除搜尋</button></div>
   <div id="pengWishScope" class="peng-care-filters peng-wish-scopes" role="group" aria-label="依購物清單狀態篩選">${Object.entries(PENG_WISH_SCOPE).map(([id,label])=>`<button type="button" data-act="pengWishScope" data-id="${id}" aria-pressed="${pengWishScope===id}" aria-controls="pengWishWanted pengWishBought"><span>${label}</span><b></b></button>`).join('')}</div>
   <p id="pengWishFindStatus" role="status">只查現有清單，不會新增或詢價。</p>
+  <button type="button" data-act="pengWishFindOther" class="btn" aria-controls="pengWishWanted pengWishBought" hidden></button>
  </section><div class="peng-shop-panel"><h3>先記下想買的東西</h3>
   <div class="wadd"><label class="vh" for="wishIn">品名或商品網址</label><input id="wishIn" type="text" value="${esc(pengWishDraft)}" placeholder="輸入品名或貼上商品網址" maxlength="500" enterkeyhint="done" autocomplete="off"><button type="button" class="btn pri" data-act="wishadd"${pending||pengWishBusy||!pengWishReady()?' disabled':''}>只存清單</button></div>
   <p class="peng-shop-hint" role="status">${esc(status)}</p>
