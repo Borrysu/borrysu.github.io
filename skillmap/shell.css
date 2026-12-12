@@ -77,3 +77,5 @@ select.tbtn{appearance:none;-webkit-appearance:none;padding-right:14px;max-width
 #gate .act{width:100%}
 @media (max-width:899px){#top h1{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}
 [hidden]{display:none!important}
+/* 1213：情境還沒載入（例如金鑰畫面）時選單是空的，會變成一顆空白鈕；空的就連播放鈕一起藏 */
+#scn:empty,#scn:empty+#play{display:none}
