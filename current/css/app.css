@@ -2249,3 +2249,7 @@ body.fselmode .ckbox .ck.want:not(.done):not(.fpick) .ckbx{border-radius:7px!imp
 .wlc .wl-ps{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .wlc .wl-ps .btn{min-height:44px;text-decoration:none}
 .wlc .wl-src{display:inline-flex;align-items:center;min-height:44px;color:var(--ink2);text-decoration:underline;text-underline-offset:4px}
+/* v264（2026-12-12）：首頁「見微」入口，沿用 .progress-door 按鈕外觀，只補連結用的 a 標籤 */
+.progress-door a{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:52px;text-align:left;color:var(--ink);background:var(--card,var(--bg));border:1px solid var(--line);border-radius:12px;padding:7px 12px;text-decoration:none}
+.progress-door a b{display:block}
+.progress-door a:focus-visible{outline:2px solid currentColor;outline-offset:2px}

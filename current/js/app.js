@@ -2741,7 +2741,7 @@ const calUpd=()=>{const a=calAgo();return a?`<div class="mrow calupd"><small>行
 
 /* ---------- 開機 ---------- */
 (async()=>{try{
- const A=await import('./adapter.js?v263');LV.A=A;const q=new URLSearchParams(location.search),mf=q.get('mock');
+ const A=await import('./adapter.js?v264');LV.A=A;const q=new URLSearchParams(location.search),mf=q.get('mock');
  LV.forced=mf!==null&&mf!=='0';LV.nokey=!A.hasKey()&&!A.hasSession()&&!LV.forced;
  if(LV.nokey){loginShow();return}   // v60：沒金鑰也沒登入＝登入頁（示範資料改用 ?mock=1 或登入頁的「先看示範」）
  LV.api=await A.createAdapter();LV.mode=LV.api.mode;
@@ -6912,9 +6912,12 @@ function progressDoor(){
  const hint=S.st==='offline'?'離線，只能看上次讀到的進度':j||t?'追蹤中 '+j+' 件 · 任務 '+t+' 件':'看工作、任務與最近做完';
  return `<div class="progress-door"><button type="button" data-act="sheet" data-id="progress-home"><span><b>現在到哪</b><small>${esc(hint)}</small></span><span aria-hidden="true">›</span></button></div>`;
 }
-{const h=homeL1;homeL1=function(){return progressDoor()+h.apply(this,arguments)}}
-{const h=homeL2;homeL2=function(){return progressDoor()+h.apply(this,arguments)}}
-{const h=homeL3;homeL3=function(){return progressDoor()+h.apply(this,arguments)}}
+
+/* v264（2026-12-12）：首頁加「見微」入口，緊接在「現在到哪」下面，沿用 progress-door 樣式，新分頁開啟 */
+function jianweiDoor(){return `<div class="progress-door jianwei-door"><a href="https://borrys-macbook-pro-16.tail1f7ef7.ts.net:8450/index.html" target="_blank" rel="noopener"><span><b>見微</b></span><span aria-hidden="true">›</span></a></div>`}
+{const h=homeL1;homeL1=function(){return progressDoor()+jianweiDoor()+h.apply(this,arguments)}}
+{const h=homeL2;homeL2=function(){return progressDoor()+jianweiDoor()+h.apply(this,arguments)}}
+{const h=homeL3;homeL3=function(){return progressDoor()+jianweiDoor()+h.apply(this,arguments)}}
 {const a=ACT.sheet;ACT.sheet=function(id){
  if(S.sheet==='progress-home'&&/^(hjob:|cview:todo:|hevt:)/.test(id))return go({sheet:id},'keep');
  return a.apply(this,arguments);
