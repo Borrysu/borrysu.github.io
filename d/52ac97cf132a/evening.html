@@ -249,6 +249,26 @@ document.addEventListener('toggle',e=>{const d=e.target;if(d.classList&&d.classL
  else if(AU.m==='t'){try{const r=await rpc('hub_report_read',{p_ticket:TK});(r.decisions||[]).forEach(d=>{if(d.status==='answered')showAns(d.id,d.answer_key,d.answer_label,d.answer_note)});t='按了就存（這一期的存檔票），我們從逐流讀回。'}catch(e){t='存檔票不能用：'+e.message;AU=null}}
  else t='按了就存（用你在這個瀏覽器登入的逐流），我們從逐流讀回。';
  if(conn){conn.textContent=t;conn.className='saved'+(AU?'':' err');conn.hidden=false}})();
+// 寫了就存（12/16 大器）：12/16 晚報老大打了字沒按「存」，字沒有送出、重新整理後也不見。
+// 1. 打字即時存草稿到這支瀏覽器（rpt_d_期別_題），重開頁面自動帶回。
+// 2. 停手 40 秒、切走 App、關頁，還沒送出的字自動送進逐流（同一張存檔票），送過的不重送。
+(function(){const DK=q=>'rpt_d_'+PER+'_'+q,SK=q=>'rpt_s_'+PER+'_'+q,ls=window.localStorage;const tmr=new Map();
+ const qOf=t=>{const g=t.closest('[data-q]');return g?g.dataset.q:''};
+ const ok=t=>{const g=t.closest('[data-q]');return g&&t.tagName==='TEXTAREA'};
+ const get=k=>{try{return ls.getItem(k)||''}catch(e){return ''}},set=(k,v)=>{try{v?ls.setItem(k,v):ls.removeItem(k)}catch(e){}};
+ function pending(t){const q=qOf(t),v=t.value.trim();return v&&v!==get(SK(q))?v:''}
+ function flush(t,beacon){const v=pending(t);if(!v||!AU)return;const g=t.closest('[data-q]'),q=qOf(t),page=q.replace(/^page-/,'')||'p';set(SK(q),v);
+  const body=AU.m==='t'?{p_ticket:TK,p_page:page,p_body:v}:{p_key:AU.m==='k'?AU.k:null,p_item_id:null,p_body:v,p_bot:'daqi',p_ctx:'report:'+PER+'#'+page};
+  const h={'content-type':'application/json',apikey:PK};if(AU.m==='s')h.authorization='Bearer '+AU.a;
+  fetch(SB+(AU.m==='t'?'hub_report_note':'opp_msg_say'),{method:'POST',headers:h,body:JSON.stringify(body),keepalive:true,cache:'no-store',credentials:'omit'})
+   .then(r=>r.ok?r.json():r.text().then(x=>{throw Error(x.slice(0,120))})).then(r=>{const m=Array.isArray(r)?r[0]:r;set(DK(q),'');if(!beacon){mark(g,'自動存好並讀回（第 '+(m&&m.id)+' 則）：'+v);if(t.value.trim()===v)t.value=''}})
+   .catch(e=>{if(beacon)return;set(SK(q),'');mark(g,'自動存檔沒成功：'+e.message+'。字還在框裡，可以按「存」再試。',true)})}
+ document.querySelectorAll('[data-q] textarea').forEach(t=>{const d=get(DK(qOf(t)));if(d&&!t.value&&d.trim()!==get(SK(qOf(t)))){t.value=d;const g=t.closest('[data-q]');let p=g;while(p){if(p.tagName==='DETAILS')p.open=true;p=p.parentElement}mark(g,'帶回你上次寫到一半的字，停手 40 秒會自動存');tmr.set(t,setTimeout(()=>flush(t,false),40000))}});
+ document.addEventListener('input',e=>{const t=e.target;if(!ok(t))return;const q=qOf(t);set(DK(q),t.value);clearTimeout(tmr.get(t));if(t.value.trim()){mark(t.closest('[data-q]'),'草稿已留在這支手機；停手 40 秒、切走或關頁會自動送出，也可以直接按「存」');tmr.set(t,setTimeout(()=>flush(t,false),40000))}});
+ document.addEventListener('click',e=>{const b=e.target.closest('[data-send],[data-opt]');if(!b)return;const g=b.closest('[data-q]'),t=g&&g.querySelector('textarea');if(!t)return;clearTimeout(tmr.get(t));const v=t.value.trim();if(v){set(SK(qOf(t)),v);set(DK(qOf(t)),'')}},true);
+ const all=()=>document.querySelectorAll('[data-q] textarea').forEach(t=>{clearTimeout(tmr.get(t));flush(t,true)});
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')all()});addEventListener('pagehide',all);
+})();
 // 圖片雙指縮放，沿原全螢幕與加減鍵。
 const vp=document.getElementById('lbv');let pinch=0,startZ=1,pan=null;
 vp.addEventListener('touchstart',e=>{if(e.touches.length===2){pan=null;pinch=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);startZ=z}else if(e.touches.length===1){pan={x:e.touches[0].clientX,y:e.touches[0].clientY,left:vp.scrollLeft,top:vp.scrollTop}}},{passive:true});
