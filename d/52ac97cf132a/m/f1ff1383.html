@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>肉咖優化設計</title>
+<meta name="claude:search" content="肉咖為什麼一直修不好的查證結果，以及五個改動的設計、15 類抱怨的對應、一條被更正的規則與尚未驗證的部分。給老大用手機閱讀的單頁。">
+<style>
+/* 版面：單欄卡片，結果在上，細節收折疊 */
+:root {
+  --bg: #f4f5f2;
+  --surface: #ffffff;
+  --ink: #1d2421;
+  --muted: #5a6560;
+  --line: #d9ddd6;
+  --accent: #1f6b57;
+  --accent-soft: #e0efe9;
+  --warn: #8a5a00;
+  --warn-soft: #f8ecd3;
+  --font-body: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #131815;
+    --surface: #1c2320;
+    --ink: #e6ebe7;
+    --muted: #a3aea8;
+    --line: #333d38;
+    --accent: #6fcfb0;
+    --accent-soft: #1f3a31;
+    --warn: #f0c36a;
+    --warn-soft: #3a2f16;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #131815;
+  --surface: #1c2320;
+  --ink: #e6ebe7;
+  --muted: #a3aea8;
+  --line: #333d38;
+  --accent: #6fcfb0;
+  --accent-soft: #1f3a31;
+  --warn: #f0c36a;
+  --warn-soft: #3a2f16;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.7;
+}
+main { max-width: 640px; margin: 0 auto; padding: 20px 16px 40px; display: flex; flex-direction: column; gap: 20px; }
+h1 { font-size: 26px; line-height: 1.3; margin: 0; text-wrap: balance; }
+h2 { font-size: 19px; line-height: 1.4; margin: 0 0 10px; text-wrap: balance; }
+h3 { font-size: 17px; line-height: 1.4; margin: 0 0 6px; text-wrap: balance; }
+p { margin: 0; }
+.result { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.result li { background: var(--accent-soft); border-left: 4px solid var(--accent); padding: 10px 14px; border-radius: 6px; }
+.result b { color: var(--accent); }
+section { display: flex; flex-direction: column; gap: 10px; }
+ul.plain { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+.card.small { border-style: dashed; }
+details { margin-top: 8px; }
+summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 600;
+}
+summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+details > div { padding: 2px 0 6px; display: flex; flex-direction: column; gap: 6px; }
+.k { color: var(--muted); font-weight: 600; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 4px 14px 10px; }
+.note { background: var(--warn-soft); border-left: 4px solid var(--warn); padding: 12px 14px; border-radius: 6px; }
+footer { color: var(--muted); font-size: 14px; }
+@media (prefers-reduced-motion: no-preference) { summary { transition: color .15s; } }
+</style>
+</head>
+<body>
+<main>
+<header style="display:flex;flex-direction:column;gap:14px">
+<h1>肉咖優化設計</h1>
+<ol class="result">
+<li><b>查完了：</b>肉咖難用，主因是設定檔和系統安全檢查在擋它，規則寫再多也沒用。</li>
+<li><b>現在：</b>設計好五個改動。你 17:02 說可以過去修，已經派人從這台過去改，不吃公司額度。</li>
+<li><b>你要做的：</b>不用你動手。</li>
+</ol>
+</header>
+
+<section>
+<h2>為什麼一直修不好</h2>
+<ul class="plain">
+<li>規則檔被罵一次加一節，一個月從 9.5KB 長到 62.8KB，裡面互相打架。</li>
+<li>真正擋它的是設定：禁刪草稿、禁搬檔、你的同意傳不到別的視窗。文字規則管不到這層。</li>
+<li>派出去的事沒有帳。20 個視窗卡了兩到三天沒人回頭看。</li>
+</ul>
+</section>
+
+<section>
+<h2>五個改動</h2>
+
+<article class="card">
+<h3>1　設定對齊你講過的線</h3>
+<p>除了刪除，誰叫都直接做；你本人叫刪就刪。</p>
+<details><summary>解決什麼、怎麼驗、怎麼退</summary>
+<div>
+<p><span class="k">解決：</span>限制太多、叫人去做事、授權卡住。</p>
+<p><span class="k">怎麼驗：</span>重演五個卡過的點，都不用叫人；同事叫刪要被擋。</p>
+<p><span class="k">怎麼退：</span>還原備份的設定檔，重開櫃檯。</p>
+</div></details>
+</article>
+
+<article class="card">
+<h3>2　交辦帳當唯一狀態，加一支巡帳</h3>
+<p>派出去的事有帳，卡住會自己發現。</p>
+<details><summary>解決什麼、怎麼驗、怎麼退</summary>
+<div>
+<p><span class="k">解決：</span>乾等、時間報錯、半成品、轉述走樣。</p>
+<p><span class="k">怎麼驗：</span>派一張會卡的單，一個週期內自己發現並換做法。</p>
+<p><span class="k">怎麼退：</span>巡帳是看門狗裡一個開關，關掉即停。</p>
+</div></details>
+</article>
+
+<article class="card">
+<h3>3　回話路由一張表</h3>
+<p>問在哪答在哪，沒人問的過程不進群組，推播由程式數。</p>
+<details><summary>解決什麼、怎麼驗、怎麼退</summary>
+<div>
+<p><span class="k">解決：</span>回錯地方、群組洗版、推播次數浪費。</p>
+<p><span class="k">怎麼驗：</span>群組問一題要十分鐘的事，結果回在群組，推播數沒動。</p>
+<p><span class="k">怎麼退：</span>待發單程式還原備份。</p>
+</div></details>
+</article>
+
+<article class="card">
+<h3>4　規則檔重建成一頁核心</h3>
+<p>62.8KB 降到 10KB 內，跟你 Mac 上同一份正本同步。</p>
+<details><summary>解決什麼、怎麼驗、怎麼退</summary>
+<div>
+<p><span class="k">解決：</span>規則互相打架、要你重講、命名不一致。</p>
+<p><span class="k">怎麼驗：</span>搜「請 Borry 自己」為零；15 類抱怨各出一題情境考它。</p>
+<p><span class="k">怎麼退：</span>放回「重建前」那一份。</p>
+</div></details>
+</article>
+
+<article class="card">
+<h3>5　技能流程先查再修</h3>
+<p>先讀雪霸（做得好）和傳藝（有空白）的監工對話找差別，再修技能本體。</p>
+<details><summary>解決什麼、怎麼驗、怎麼退</summary>
+<div>
+<p><span class="k">解決：</span>奪標、亮相沒照流程，產出有空白格。</p>
+<p><span class="k">怎麼驗：</span>下一個標案探路，照順序跑完且沒有空白格。</p>
+<p><span class="k">怎麼退：</span>技能在 git 裡，退版即可。</p>
+</div></details>
+</article>
+
+<article class="card small">
+<h3>一次清場</h3>
+<p>20 個卡住的視窗逐個收成果後關掉，兩個掛著 Fable 的先關。</p>
+</article>
+</section>
+
+<section>
+<h2>你的 15 類抱怨各對到哪</h2>
+<div class="panel">
+<details><summary>展開 15 條對應</summary>
+<div>
+<ul class="plain">
+<li>不回、回很慢、回錯地方：設計 2、3，巡帳與路由表</li>
+<li>叫人做事、授權卡住：設計 1，設定對齊</li>
+<li>半成品、沒驗就交：設計 2，交件定義</li>
+<li>說謊、捏造、推責：設計 2，回話從帳產生</li>
+<li>聽不懂、要重講：設計 2、4，原話逐字進帳</li>
+<li>限制太多、對同事不順：設計 1、4，權限一張表</li>
+<li>額度與推播浪費：設計 2、3，加清場</li>
+<li>奪標、亮相沒照流程：設計 5，原因待查</li>
+<li>不穩、斷線、失憶：設計 4、2，唯一正本</li>
+<li>群組講術語、洗版：設計 3，路由表</li>
+<li>交給別人做、不自己學：設計 1，卡的是設定</li>
+<li>乾等、派工不盯：設計 2，巡帳</li>
+<li>行事曆查不全：設計 4，差異頁一行</li>
+<li>剪接品質：設計 4，連綴加耳目驗過</li>
+<li>視窗命名、開窗：設計 4，命名只留一套</li>
+</ul>
+</div></details>
+</div>
+</section>
+
+<section>
+<h2>我改掉的一條</h2>
+<p class="note">「派工設時限」不是你說的，是大器 12/15 自己加的，跟你 11/29 說的「請他們工作的時候不需要限定時間」相反。改成：派單寫交件定義，肉咖自己幾分鐘後回頭看，時間不寫給做事的人當期限。</p>
+</section>
+
+<section>
+<h2>還沒驗到的</h2>
+<div class="panel">
+<details><summary>展開 7 項</summary>
+<div>
+<ul class="plain">
+<li>這份是設計，沒有一項實測過。</li>
+<li>約 120 條禁止清單只看到 22 條，其餘動手時逐條分類。</li>
+<li>自動模式的官方設定欄位沒查文件，可能不支援，退路是寄出交霸霸按。</li>
+<li>各案監工對話沒讀，設計 5 的原因還是空的。</li>
+<li>掉訊的根因不知道。</li>
+<li>Dots、推推酷、霸霸那邊對肉咖的對話讀不到。</li>
+<li>抱怨是關鍵字篩的，還有 1368 句沒中，可能漏類別。</li>
+</ul>
+</div></details>
+</div>
+</section>
+
+<footer>2026-12-15 大器（Fable）設計。完整設計稿在大器那邊，要看哪一段跟大器說。</footer>
+</main>
+</body>
+</html>
