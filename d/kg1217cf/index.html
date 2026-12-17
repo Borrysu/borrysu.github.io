@@ -71,6 +71,32 @@ textarea{width:100%;min-height:96px;font:inherit;border:1px solid var(--line);bo
 a{color:#2f5fd0}@media(prefers-color-scheme:dark){a{color:#8fb0ff}}
 @media(min-width:700px){.duo,.halves{grid-template-columns:1fr 1fr}.tiles{grid-template-columns:1fr 1fr}.minis{grid-template-columns:1fr 1fr 1fr}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}button:active{transform:none}}
+</style><meta name="kg-page" content="kg1217cf"><style id="cm-css">
+/* 逐句留言（開工單固定版型必備，1217 老大 09:36） */
+.cmt{cursor:text;border-radius:6px;transition:background-color .15s}
+@media(hover:hover) and (pointer:fine){.cmt:hover{background:rgba(255,199,56,.16)}}
+.has-cm{background:rgba(255,199,56,.28);box-shadow:inset 0 -2px 0 #e0a800}
+.tile{flex-wrap:wrap}
+.duo>.cmx,.halves>.cmx,.minis>.cmx,.tiles>.cmx{grid-column:1/-1}
+.cmx{flex-basis:100%;width:100%;margin:8px 0 6px;padding:12px;border-radius:14px;background:var(--card);border:2px solid #e0a800;color:var(--fg);font-size:16px;font-weight:400;cursor:auto;text-align:left}
+.cmx .cma{font-size:15px;color:var(--mut);margin:0}
+.cmx .cmq{margin:6px 0 0;padding:6px 10px;border-left:4px solid #e0a800;background:rgba(255,199,56,.14);border-radius:6px;font-size:15px;max-height:7.5em;overflow:auto;white-space:pre-wrap}
+.cmx textarea{min-height:88px;margin-top:8px}
+.cmx .cmb{display:flex;gap:10px;margin-top:8px}
+.cmx .cmb button{flex:1;font-weight:700}
+.cmx .cms{background:#FFC738;color:var(--ink)}
+.cmx .cmc{background:transparent;color:var(--fg);border:1px solid var(--line)}
+.cmx .cmm{margin:8px 0 0;font-size:15px}
+.cmx .cml{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:6px}
+.cmx .cml li{background:rgba(255,199,56,.14);border-radius:8px;padding:6px 10px;margin:0;font-size:15px}
+.cmx .cml time{display:block;color:var(--mut);font-size:15px}
+.cmk{display:flex;align-items:center;gap:6px;min-height:44px;margin:4px 0 2px;padding:0 12px;border-radius:999px;background:#FFC738;color:var(--ink);font-size:15px;font-weight:700;width:max-content;max-width:100%;flex-basis:auto}
+.tile .cmk{margin-left:38px}
+#cmfab{position:fixed;z-index:50;min-height:48px;padding:0 18px;border-radius:999px;background:#FFC738;color:#1d1c22;font-weight:700;box-shadow:0 4px 16px rgba(0,0,0,.25)}
+#cmfab[hidden]{display:none}
+.cmhint{font-size:15px;color:var(--mut);margin:-6px 2px 12px}
+@media(prefers-color-scheme:dark){.has-cm{background:rgba(255,199,56,.22)}}
+@media(prefers-reduced-motion:reduce){.cmt{transition:none}}
 </style></head><body><main>
 <h1>開工單｜采風關卡與教育部重跑</h1>
 <section class="big c-purple"><div class="bhd"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/></svg><b>要交什麼</b></div><p class="bline">采風關卡、原話比對、派工單樣板、速寫格式、教育部重跑，再推 repo＋給巴西三樣，共六件。</p><details><summary>看六件全文</summary><ul><li>(a) 采風技能改版：原文清單關卡＋檢查程式，寫速寫、校讎、探路前自動擋</li><li>(b) 引用老大原話的比對程式（對不到紀錄就退回）</li><li>(c) 派工單樣板改成「要交什麼、怎樣算交齊」，加開工單（就是這張）</li><li>(d) 研究速寫固定格式（綜合雪霸、小米、科博館，視覺照小米，每個來源雙指向：原始網址＋本地檔或點開看全文）</li><li>(e) 教育部重跑：兩波 50 題＋顧問，每題、每位顧問都有落地、讀完全文的研究；顧問頁做成履歷；顧問的論文研究也落地寫進速寫</li><li>(f) 推 repo＋給巴西三樣：技能包、給巴西的人話解釋、讓巴西貼給他 AI 的話；你看過按「對」才發</li></ul></details></section>
@@ -111,4 +137,102 @@ $('yes').onclick=()=>{$('fix').hidden=true;save('o1')};
 $('no').onclick=()=>{$('fix').hidden=false;$('note').focus();msg('寫完按送出。')};
 $('send').onclick=()=>{const n=$('note').value.trim();if(!n){msg('先寫哪裡錯再送出。','err');return}save('o2',n)};
 init();
+</script><script id="cm-js">
+// 逐句留言（開工單固定版型必備）。老大 2026-12-17 09:36：「點選位置或圈選反白可以出現留言框我就可以針對字句 提出說法」。
+// 存法照 1216 晚報留言：有票走 hub_report_note（同一張存檔票），逐流登入走 opp_msg_say；都進 opp_msgs，大器用 讀留言.py 讀回。
+// 依賴同頁第一段程式的 AU、init()、rpc()、SB、PK。
+(function(){
+const PG=(document.querySelector('meta[name="kg-page"]')||{}).content||location.pathname.split('/').filter(Boolean).pop()||'kg';
+const HEAD='【逐句留言｜'+PG+'】',LK='kg_cm_'+PG,DK='kg_cmd_'+PG+'_';
+const SELQ='.bline,.pane,.q,.std,.stt,.tile,.sub,main details>ul>li:not(.q),main details>ol>li,.mini details>p';
+const ls=window.localStorage,esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const norm=s=>String(s||'').replace(/\s+/g,' ').trim();
+const lget=(k,d)=>{try{const v=ls.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},lset=(k,v)=>{try{v==null?ls.removeItem(k):ls.setItem(k,JSON.stringify(v))}catch(e){}};
+const fmt=d=>new Date(d).toLocaleString('zh-TW',{hour12:false,month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
+let list=lget(LK,[]);
+// 1. 可留言的段落編號（照頁面順序，內容不變就穩定）
+const els=[...document.querySelectorAll(SELQ)].filter(e=>!e.closest('.box'));
+els.forEach((e,i)=>{e.dataset.cid='c'+i;e.classList.add('cmt')});
+document.querySelectorAll('main>section').forEach((s,i)=>{if(!s.dataset.cid)s.dataset.cid='s'+i});
+const h1=document.querySelector('h1');if(h1){const p=document.createElement('p');p.className='cmhint';p.textContent='點任一段字或反白一段字，就能針對那句留言，送出即存。';h1.after(p)}
+// 2. 位置：區塊／第幾步／原話時間／小卡名
+function where(el){const sec=el.closest('section'),h=sec&&sec.querySelector('h2,.bhd b'),o=[h?norm(h.textContent):'頁面'];
+ const st=el.closest('.st');if(st)o.push('第 '+norm(st.querySelector('.dot').textContent)+' 步');
+ const q=el.closest('.q');if(q)o.push('原話 '+norm(q.querySelector('.qt').textContent));
+ const d=el.closest('.half details,.mini details');if(d&&!st)o.push(norm(d.querySelector('summary').textContent));
+ return o.join('｜')}
+function quoteOf(el){const b=el.matches('.q')?el.querySelector('blockquote'):el;const c=b.cloneNode(true);c.querySelectorAll('.cmx,.cmk').forEach(x=>x.remove());return norm(c.innerText||c.textContent)}
+const byCid=c=>document.querySelector('[data-cid="'+c+'"]');
+// 3. 標記：留過的那句加底色，旁邊一顆「我的留言」可再點開看
+function mark(cid){const el=byCid(cid);if(!el)return;const n=list.filter(x=>x.cid===cid).length;let k=document.querySelector('.cmk[data-for="'+cid+'"]');
+ if(!n){el.classList.remove('has-cm');if(k)k.remove();return}
+ el.classList.add('has-cm');if(!k){k=document.createElement('button');k.type='button';k.className='cmk';k.dataset.for=cid;k.onclick=ev=>{ev.stopPropagation();open(el,null)};place(el,k)}
+ k.textContent='我的留言 '+n+' 則';k.setAttribute('aria-label','看我在這段的 '+n+' 則留言')}
+function place(el,node){if(el.matches('.stt')){const s=el.closest('details').querySelector('.std');s?s.prepend(node):el.closest('details').append(node)}
+ else if(el.tagName==='LI'||el.tagName==='SECTION')el.append(node);else el.after(node)}
+// 4. 留言框
+let cur=null;
+function close(){if(cur){cur.remove();cur=null}}
+function open(el,quote){close();const cid=el.dataset.cid,wh=where(el);const q=quote==null?quoteOf(el):quote;const mine=list.filter(x=>x.cid===cid);
+ const dr=lget(DK+cid,null);
+ const box=document.createElement('div');box.className='cmx';box.setAttribute('role','group');box.setAttribute('aria-label','對這段留言');
+ box.innerHTML='<p class="cma">留言位置：'+esc(wh)+'</p><div class="cmq">'+esc(q)+'</div>'+
+  (mine.length?'<ul class="cml">'+mine.map(x=>'<li><time>'+esc(fmt(x.at))+(x.quote!==q?'｜'+esc(x.quote.slice(0,30))+(x.quote.length>30?'…':''):'')+'</time>'+esc(x.note)+'</li>').join('')+'</ul>':'')+
+  '<textarea aria-label="你對這句的說法" placeholder="你對這句的說法，直接打字"></textarea><div class="cmb"><button type="button" class="cms">送出</button><button type="button" class="cmc">收起</button></div><p class="cmm mut" aria-live="polite">送出即存進逐流，大器讀得回。</p>';
+ const ta=box.querySelector('textarea'),m=box.querySelector('.cmm');if(dr&&dr.text&&norm(dr.quote)===norm(q))ta.value=dr.text;
+ box.dataset.cid=cid;box.dataset.q=q;box.dataset.w=wh;
+ box.addEventListener('click',e=>e.stopPropagation());
+ let t=null;ta.addEventListener('input',()=>{const v=ta.value;lset(DK+cid,v.trim()?{cid,quote:q,where:wh,text:v}:null);clearTimeout(t);if(v.trim()){m.className='cmm mut';m.textContent='草稿已留在這支手機；停手 40 秒會自動送出，也可以直接按送出。';t=setTimeout(()=>send(cid,false,box),40000)}});
+ box.querySelector('.cms').onclick=()=>{clearTimeout(t);send(cid,false,box)};
+ box.querySelector('.cmc').onclick=()=>{clearTimeout(t);if(!ta.value.trim())lset(DK+cid,null);close()};
+ place(el,box);cur=box;const d=el.closest('details');if(d)d.open=true;
+ box.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});ta.focus({preventScroll:true})}
+// 5. 送出：有票 hub_report_note；逐流登入 opp_msg_say。讀回對上才算存好
+let sending={};
+async function send(cid,beacon,box){const d=lget(DK+cid,null);const v=d&&norm(d.text);const m=box&&box.querySelector('.cmm');
+ if(!v){if(m&&!beacon){m.className='cmm err';m.textContent='先寫你的說法再送出。'}return}
+ if(sending[cid])return;
+ if(typeof AU==='undefined'||!AU){if(beacon)return;try{await init()}catch(e){}}
+ if(!AU){if(m){m.className='cmm err';m.innerHTML='這個瀏覽器拿不到存檔權限，字留在這支手機沒送出。請從 LINE 卡的連結打開這頁再按送出，或回 LINE「開工單 留言＋那句＋你的說法」。'}return}
+ const at=new Date().toISOString(),body=HEAD+'\n區塊：'+d.where+'\n原句：'+d.quote+'\n留言：'+v+'\n時間：'+fmt(at);
+ const fn=AU.m==='t'?'hub_report_note':'opp_msg_say',arg=AU.m==='t'?{p_ticket:AU.t,p_page:PG,p_body:body}:{p_key:AU.m==='k'?AU.k:null,p_item_id:null,p_body:body,p_bot:'daqi',p_ctx:'kaigong:'+PG};
+ if(beacon){const h={'content-type':'application/json',apikey:PK};if(AU.m==='s')h.authorization='Bearer '+AU.a;lset(DK+cid,null);
+  try{fetch(SB+fn,{method:'POST',headers:h,body:JSON.stringify(arg),keepalive:true,cache:'no-store',credentials:'omit'})}catch(e){}
+  list.push({id:null,cid,quote:d.quote,where:d.where,note:v,at});lset(LK,list);return}
+ sending[cid]=1;if(m){m.className='cmm mut';m.textContent='正在存…'}box&&box.querySelectorAll('button').forEach(b=>b.disabled=true);
+ try{const r=await rpc(fn,arg,AU);const x=Array.isArray(r)?r[0]:r;if(!x||!x.id||(x.body!=null&&norm(x.body)!==norm(body)))throw Error('讀回對不上');
+  lset(DK+cid,null);list.push({id:x.id,cid,quote:d.quote,where:d.where,note:v,at:x.created_at||at});lset(LK,list);mark(cid);
+  const el=byCid(cid);if(el&&box&&box===cur){open(el,d.quote);const mm=cur.querySelector('.cmm');mm.className='cmm okm';mm.textContent='存好並讀回（第 '+x.id+' 則）。'}}
+ catch(e){if(m){m.className='cmm err';m.textContent='沒有存成功：'+String(e.message).slice(0,80)+'。字還在框裡，可以再按送出。'}}
+ finally{delete sending[cid];box&&box.querySelectorAll('button').forEach(b=>b.disabled=false)}}
+// 6. 點段落開框（點標題或折疊鈕照舊開合；步驟已展開時點標題才留言）
+document.addEventListener('click',e=>{if(e.target.closest('button,a,textarea,input,.cmx,.cmk,#cmfab,.box'))return;
+ const s=getSelection();if(s&&!s.isCollapsed&&norm(s))return;
+ const el=e.target.closest('[data-cid].cmt');if(!el)return;
+ if(el.matches('.stt')){const d=el.closest('details');if(!d.open)return;e.preventDefault()}else if(e.target.closest('summary'))return;
+ open(el,null)});
+// 7. 反白一段字 → 浮出「留言這段」
+const fab=document.createElement('button');fab.type='button';fab.id='cmfab';fab.hidden=true;fab.textContent='留言這段';document.body.append(fab);
+let sq='',se=null,ht=null;
+function showFab(){const s=getSelection();const t=s&&!s.isCollapsed?norm(s):'';
+ const n=t&&s.anchorNode,host=n&&(n.nodeType===1?n:n.parentElement);
+ if(!t||!host||!host.closest('main')||host.closest('.cmx,.box,#cmfab')){clearTimeout(ht);ht=setTimeout(()=>fab.hidden=true,400);return}
+ clearTimeout(ht);sq=t.slice(0,1000);se=host.closest('[data-cid].cmt')||host.closest('[data-cid]');
+ const r=s.getRangeAt(0).getBoundingClientRect();fab.hidden=false;const w=fab.offsetWidth||120;
+ fab.style.top=Math.max(8,Math.min(r.bottom+12,innerHeight-64))+'px';fab.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px'}
+document.addEventListener('selectionchange',showFab);addEventListener('scroll',()=>{if(!fab.hidden)showFab()},{passive:true});
+fab.addEventListener('pointerdown',e=>e.preventDefault());
+fab.onclick=()=>{fab.hidden=true;if(!se)return;const el=se,q=sq;try{getSelection().removeAllRanges()}catch(e){}open(el,q)};
+// 8. 重開頁面：本機記的、資料庫有的、沒送出的草稿
+list.forEach(x=>x.cid);[...new Set(list.map(x=>x.cid))].forEach(mark);
+function findCid(q){q=norm(q);const k=q.slice(0,24);const hit=[...document.querySelectorAll('[data-cid].cmt')].find(e=>norm(quoteOf(e)).includes(k));return hit?hit.dataset.cid:null}
+let tries=0;const iv=setInterval(async()=>{tries++;if(typeof AU==='undefined'||(!AU&&tries<20))return;clearInterval(iv);if(!AU)return;
+ if(AU.m==='t'){try{const r=await rpc('hub_report_read',{p_ticket:AU.t});(r.notes||[]).filter(n=>String(n.body).startsWith(HEAD)).forEach(n=>{if(list.some(x=>x.id===n.id))return;
+  const g=k=>{const mm=String(n.body).match(new RegExp('\\n'+k+'：([\\s\\S]*?)(?=\\n(?:區塊|原句|留言|時間)：|$)'));return mm?mm[1].trim():''};
+  const q=g('原句'),cid=findCid(q);if(!cid)return;const old=list.find(x=>!x.id&&x.cid===cid&&x.note===g('留言'));if(old){old.id=n.id;return}
+  list.push({id:n.id,cid,quote:q,where:g('區塊'),note:g('留言'),at:n.created_at})});lset(LK,list);[...new Set(list.map(x=>x.cid))].forEach(mark)}catch(e){}}
+ Object.keys(ls).filter(k=>k.startsWith(DK)).forEach(k=>{const d=lget(k,null);if(d&&d.cid&&byCid(d.cid))send(d.cid,false,null)})},500);
+const all=()=>{if(!AU)return;Object.keys(ls).filter(k=>k.startsWith(DK)).forEach(k=>{const d=lget(k,null);if(d&&d.cid)send(d.cid,true,null)})};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')all()});addEventListener('pagehide',all);
+})();
 </script></body></html>
