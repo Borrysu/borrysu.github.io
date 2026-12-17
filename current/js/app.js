@@ -1952,15 +1952,15 @@ function mapOpp(c){const d=oppDue(c);
   why:c.why||c.fit||'',facts:c.facts.length?c.facts:c.quick,warn:c.warn,url:LWEB(c.sourceUrl),st:c.status==='snoozed'?'snoozed':'',
   snz:c.snoozeUntil?`${LMD(c.snoozeUntil)} ${LHM(c.snoozeUntil)} 回到清單`:'暫存中',took:c.folderStatus==='done'?1:0,raw:c}}
 const nt0=n=>n==null?'':nt(n);
-function mapProj(c){const st=c.status,dl=c.deadline||(c.deliveryDate?Date.parse(c.deliveryDate):null),dd=LDAYS(dl);
+function mapProj(c){const st=c.status,d=projectDateInfo(c);
  let steps=c.progressSteps.map(s=>s.name),cur;
  if(steps.length){const i=c.progressSteps.findIndex(s=>s.status==='current'||s.status==='blocked'||s.status==='pending');cur=i<0?steps.length:i}
  else{steps=['製作','交件','收款'];cur=st==='doing'?0:st==='delivered'?2:3}
- const urg=dd!=null&&dd<=3&&st==='doing'&&!cardWaitLab(c);
- const g=st==='delivered'?'delivered':st==='paid'?'paid':(c.progressBlocker||c.runStatus==='failed'||urg)?'need':'doing';
- const due=st==='paid'?(c.paidAt?LMD(c.paidAt)+' 入帳':'已收款'):st==='delivered'?(c.expectedPayDate?`約定 ${fmtMD(c.expectedPayDate)} 前付`:'等收款'):dd!=null?(cardWaitLab(c)&&dd<=0?cardWaitLab(c):dd<0?'已過期限':dd===0?'今天要交':`剩 ${dd} 天`):'沒有期限';
+ const urg=d.urgent;
+ const g=st==='delivered'?'delivered':st==='paid'?'paid':((c.progressBlocker&&!d.wait)||c.runStatus==='failed'||urg)?'need':'doing';
+ const due=st==='paid'?(c.paidAt?LMD(c.paidAt)+' 入帳':'已收款'):st==='delivered'?(c.expectedPayDate?`約定 ${fmtMD(c.expectedPayDate)} 前付`:'等收款'):d.sent?'已交・等下一步':d.wait||workDateLabel(d)||'沒有交件期限';
  const money=st==='paid'&&c.receivedAmount!=null?'實收 '+nt(c.receivedAmount):st==='delivered'&&c.finalAmount!=null?'待收 '+nt(c.finalAmount):c.quoteAmount!=null?'報價 '+nt(c.quoteAmount):(c.amountDisplay||'');   // v150 msg 946：沒金額就不顯示
- return {id:c.id,g,short:c.shortTitle||c.title,title:c.title,next:c.progressNote||c.firstStep||c.why||'還沒寫下一步',steps,cur,due,urg,who:c.progressUpdatedBy||'大器',money,hist:LV.hist[c.id]||[],raw:c}}
+ return {id:c.id,g,short:c.shortTitle||c.title,title:c.title,next:c.progressNote||c.firstStep||c.why||'還沒寫下一步',steps,cur,due,urg,who:c.progressUpdatedBy||'大器',money,hist:LV.hist[c.id]||[],pdate:d,raw:c}}
 const RUNST={queued:'排隊中',running:'進行中',done:'做完了',failed:'失敗'};
 function mapTodo(c){return {id:c.id,title:c.title,next:c.progressNote||c.why||'',st:RUNST[c.runStatus]||'還沒開始',run:c.runStatus,raw:c}}
 const CLOSE={won:'成交',lost:'沒上',submitted:'已送件',void:'作廢'};
@@ -2020,7 +2020,7 @@ async function loadAll(first){if(LBUSY){LV.again=1;return}LBUSY=true;const api=L
   else if(snapLoad()){LV.net='offline';S.st='offline';paint(first?'stgroot':'')}
   else{LV.net='error';S.st='error';LV.err=LERR(e);paint()}
  }finally{LBUSY=false;if(LV.again){LV.again=0;setTimeout(()=>{if(!LBUSY)loadAll()},300)}}}   // v179：讀取進行中又被叫讀，排隊補讀，不丟掉
-function sigOf(){return JSON.stringify([LV.items.map(c=>[c.id,c.title,c.shortTitle,c.why,c.ask,c.status,c.progressNote,c.progressBlocker,c.progressSteps,c.runStatus,c.folderStatus]),LV.hub,LV.money,LV.scan,LV.arch.length,S.st,LV.goals,LV.cal,LV.life,LV.mo])}
+function sigOf(){return JSON.stringify([LV.items.map(c=>[c.id,c.title,c.shortTitle,c.why,c.ask,c.status,c.progressNote,c.progressBlocker,c.progressSteps,c.runStatus,c.folderStatus,c.deliveryDate,c.deadline,c.deliveredAt,c.expectedPayDate,c.finalDue,c.paidAt,c.progressStage,c.status_text]),projDay(Date.now()),LV.hub,LV.money,LV.scan,LV.arch.length,S.st,LV.goals,LV.cal,LV.life,LV.mo])}
 function paint(dir){applyData();const s=sigOf();if(!dir&&s===LV.sig&&!LV.dirty)return;
  const a=document.activeElement;if(!dir&&a&&/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName)&&(a.closest('#view')||a.closest('#sheet')||a.closest('#page'))){LV.dirty=true;return}
  LV.sig=s;LV.dirty=false;keybar();render(dir||'keep')}
@@ -4099,9 +4099,6 @@ new MutationObserver(ms=>{ms.forEach(m=>m.addedNodes.forEach(x=>{if(x.nodeType==
 const SENT_RE=/送件|交件|送印|交付|交出|提交|上傳|寄出/;
 {const _m=mapProj;mapProj=function(c){const x=_m(c),ps=c.progressSteps||[];if(!ps.length)return x;
  const ci=ps.findIndex(s=>s.status==='current'||s.status==='blocked'||s.status==='pending'),cs=ci>-1?ps[ci]:null;
- const met=ps.some((s,i)=>s.status==='done'&&SENT_RE.test(s.name)&&(ci<0||i<ci));
- const dl=c.deadline||(c.deliveryDate?Date.parse(c.deliveryDate):null),dd=LDAYS(dl);
- if(met&&dd!=null&&dd<=0&&c.status==='doing'){x.urg=false;x.due='已交・等下一步';if(x.g==='need'&&!c.progressBlocker&&c.runStatus!=='failed')x.g='doing'}
  if(cs&&c.progressUpdatedBy==='Borry'){x.ask='現在：'+cs.name;x.next=c.progressNote||x.next}
  return x}}
 /* ---------- v90（2026-11-23）：任務可以自己按「做完了」（msg 290） ----------
@@ -4255,7 +4252,7 @@ const PDI={step:'🧭',date:'📅',money:'💰',team:'👥',file:'📁',hist:'�
   `${a}<span class="pdic" aria-hidden="true">${PDI[k]||'•'}</span><span class="tx"><small class="pdt">${t}</small><b class="pdv">${sm.replace(/(NT\$ ?[\d,]+|剩 \d+ 天|\d+ 步做到第 \d+ 步)/g,'<em>$1</em>')}</b></span>`)}}
 // 5 「要你看」：定義、怎麼進來、怎麼離開；每張卡寫為什麼在這裡
 function needWhy(p){const c=p.raw||{},a=[];if(c.progressBlocker)a.push('卡在：'+c.progressBlocker);if(c.runStatus==='failed')a.push('AI 跑到一半失敗');
- const dl=c.deadline||(c.deliveryDate?Date.parse(c.deliveryDate):null),dd=c.id?LDAYS(dl):null;if(dd!=null&&dd<=3&&!cardWaitLab(c))a.push(dd<0?'已過期限':dd===0?'今天到期':dd+' 天內到期');else if(!c.id&&p.urg)a.push('3 天內到期');
+ const d=p.pdate||(c.id?projectDateInfo(c):null);if(d&&d.urgent)a.push(workDateLabel(d));else if(!c.id&&p.urg)a.push('3 天內到期');
  return a.join('・')||'有事要你看'}
 {const _pc=projCard;projCard=function(p){const h=_pc(p);if(p.g!=='need')return h;return h.replace(/(<\/h3>)/,`$1<p class="ndwhy">▲ 在這裡因為：${esc(needWhy(p))}</p>`)}}
 {const _zp=zoneProj;zoneProj=function(){const h=_zp();const i=h.indexOf('<h2>要你看<');if(i<0)return h;const e=h.indexOf('</h2>',i)+5,op=!!S.open.needhelp;
@@ -6355,27 +6352,62 @@ WRITE.push('pwait');
 {const _p=pageHTML;pageHTML=function(){const h=_p();const x=(S.page||'').split(':');if(x[0]!=='proj'||!x[1]||!DB.proj.find(q=>q.id===x[1]))return h;
  const sec=pmHTML(x[1]),i=h.indexOf('<section class="sec pstep">');return i>-1?h.slice(0,i)+sec+h.slice(i):h+sec}}
 
-/* ---------- v213（2026-11-26，msg 1261、1427）：案子清單依時間流程排序，列右側顯示日期 ----------
-   依據：交件日（delivery_date）→ 公告截止（deadline）→ 尾款期限／預計付款日；沒有就用名稱開頭的 MMDD（如 1130_台江評選簡報，已過 200 天以上算明年）。
-   逾期（早於今天）排最前、紅色，越久越前；之後期限由近到遠；同一天「總表」排在各張前；沒日期的放最後，再依最近有動。 */
-/* v222（2026-11-26，msg 1441／1473②）：「在等」的共用判斷。卡點、階段、現況第一行、why 前兩行寫了等待開標／等結果／等回覆…就是在等，不算逾期、不進「要你看」的急件。 */
-function cardWaitLab(c){c=c||{};const src=[c.progressBlocker,c.progressStage,c.status_text,String(c.why||'').split('\n').slice(0,3).join(' '),c.progressNote].map(x=>String(x||'')).join(' ｜ ');
- const m=/等待(開標|評選|結果|通知|回覆|審查|簽約|付款|收款|決標|公告|中)|等(開標|評選|結果|通知|回覆|對方|客戶|主辦|審查|簽約|決標|公告|收款|付款)/.exec(src);if(!m)return '';
- if(/^等你/.test(String(c.progressBlocker||'').trim()))return '';return '等'+(m[1]||m[2]||'')}
-function projMeta(p){if(p.__m)return p;p.__m=1;const raw=p.raw||{},T=new Date(Date.now()+8*3600e3),today=Date.UTC(T.getUTCFullYear(),T.getUTCMonth(),T.getUTCDate()),DAY=864e5;
- const ymd=v=>{if(!v)return null;const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(v));if(m)return Date.UTC(+m[1],+m[2]-1,+m[3]);return null};
- const fromTs=v=>{if(!v)return null;const t=typeof v==='number'?v:Date.parse(v);if(!t||isNaN(t))return null;const x=new Date(t+8*3600e3);return Date.UTC(x.getUTCFullYear(),x.getUTCMonth(),x.getUTCDate())};
- let dt=p.g==='delivered'||p.g==='paid'?(ymd(raw.expectedPayDate)||ymd(raw.finalDue)||ymd(raw.deliveryDate)):(ymd(raw.deliveryDate)||fromTs(raw.deadline)||ymd(raw.finalDue)||ymd(raw.expectedPayDate)),src=dt?'欄位':'';
- if(!dt){const m=/^(\d{2})(\d{2})(?:[_\-\s]|$)/.exec(String(p.title||p.short||''));if(m&&+m[1]>=1&&+m[1]<=12&&+m[2]>=1&&+m[2]<=31){let y=T.getUTCFullYear(),d0=Date.UTC(y,+m[1]-1,+m[2]);if(d0<today-200*DAY)d0=Date.UTC(y+1,+m[1]-1,+m[2]);dt=d0;src='名稱'}}
- p.dts=dt;p.dsrc=src;p.dtotal=/總表/.test(String(p.title||''));
- // v217（msg 1441）：等待中（交件後等收款、卡點寫「等…」、老大標了等待中）不算逾期，顯示「等 X」；名稱備援日期也不算逾期，只有欄位上的日期過了且不是在等才標逾期
- const blk=String(raw.progressBlocker||'').trim(),wl=cardWaitLab(raw),waiting=p.g==='delivered'||!!wl||(/^(等|等待)(?!你)/.test(blk)||/等(待|回|對方|客戶|主辦|通知|結果)/.test(blk))&&!/^等你/.test(blk);p.dwait=waiting;p.dwlab=waiting?(blk&&!/^等你/.test(blk)&&/等/.test(blk)?'等 '+(blk.replace(/^等待中[：:]?\s*/,'').replace(/^等\s*/,'')||'對方').slice(0,12):(wl?wl.replace(/^等/,'等 '):'等 對方')):'';
- if(dt!=null){const n=Math.round((dt-today)/DAY),x=new Date(dt),md=`${x.getUTCMonth()+1}/${x.getUTCDate()}`;p.dlate=n<0&&!waiting&&src==='欄位';p.dn=n;
-  p.dlab=`${md}・${n<0?(waiting?'已過 '+(-n)+' 天・'+p.dwlab:src==='欄位'?'逾期 '+(-n)+' 天':'已過 '+(-n)+' 天'):n===0?'今天':n===1?'明天':'還有 '+n+' 天'}${waiting&&n>=0?'・'+p.dwlab:''}`}
- else if(waiting)p.dlab=p.dwlab
- return p}
-function projOrder(a,b){projMeta(a);projMeta(b);const g=x=>x.dts==null?2:x.dlate?0:1,ga=g(a),gb=g(b);if(ga!==gb)return ga-gb;
- if(ga<2&&a.dts!==b.dts)return a.dts-b.dts;if(a.dtotal!==b.dtotal)return a.dtotal?-1:1;
+/* 案子卡、案子排序與「要你看」共用台灣日曆日。交件／截止與付款保持各自的用途。 */
+const PDATE_DAY=864e5;
+function projDayParts(y,m,d){const z=Date.UTC(y,m-1,d),x=new Date(z);return x.getUTCFullYear()===y&&x.getUTCMonth()+1===m&&x.getUTCDate()===d?z:null}
+function projDay(v){
+ if(typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)){const [y,m,d]=v.split('-').map(Number);return projDayParts(y,m,d)}
+ if(typeof v==='string'&&!/^\d{4}-\d{2}-\d{2}T.*(?:Z|[+\u2212-]\d\d:\d\d)$/i.test(v))return null;
+ if(typeof v==='string'){const [y,m,d]=v.slice(0,10).split('-').map(Number);if(projDayParts(y,m,d)==null)return null}
+ const t=typeof v==='number'?v:typeof v==='string'?Date.parse(v):NaN;if(!Number.isFinite(t))return null;
+ return Math.floor((t+8*3600e3)/PDATE_DAY)*PDATE_DAY
+}
+function cardWaitLab(c,open){
+ const blk=String(c.progressBlocker||'').trim();
+ if(/^等(?:待\s*)?你/.test(blk))return '';
+ const mOf=s=>/等待(開標|評選|結果|通知|回覆|審查|簽約|付款|收款|決標|公告|中)|等(開標|評選|結果|通知|回覆|對方|客戶|主辦|審查|簽約|決標|公告|收款|付款)/.exec(s);
+ if(blk){const m=mOf(blk);return m?'等'+(m[1]||m[2]):/^等(?!你)/.test(blk)?blk.slice(0,16):''}
+ // 背景 why 不是目前進度；明確的現行步驟／階段／更新才能標等待。
+ const m=mOf([open?.name,c.progressStage,c.progressNote,c.status_text].filter(Boolean).join(' ｜ '));
+ return m?'等'+(m[1]||m[2]):''
+}
+function projectDateInfo(c,title){
+ const now=Date.now(),today=projDay(now),steps=c.progressSteps||[],open=steps.find(s=>s.status==='current'||s.status==='blocked'||s.status==='pending');
+ const delivery=projDay(c.deliveryDate),deadline=projDay(c.deadline),payment=projDay(c.expectedPayDate)??projDay(c.finalDue);
+ const work=delivery??deadline,workKind=delivery!=null?'交件':'截止',workDays=work==null?null:(work-today)/PDATE_DAY;
+ const at=c.deliveredAt,doneStamp=projDay(at),doneEpoch=typeof at==='number'?at:Date.parse(at);
+ const stillSending=steps.some(s=>['current','blocked','pending'].includes(s.status)&&SENT_RE.test(String(s.name||'')));
+ // 以交件時間或當日明確交件的結果時間為準；舊初稿或只有完成勾記不足。
+ const finishedOnTime=steps.some(s=>{const stamp=projDay(s.result_at);return s.status==='done'&&/交件|交付|送件|提交(?:終稿|最終版|成品)/.test(String(s.name||''))&&stamp!=null&&stamp===delivery&&Date.parse(s.result_at)<=now});
+ const confirmed=doneStamp!=null&&doneStamp>=delivery&&doneEpoch<=now;
+ const sent=c.status==='doing'&&delivery!=null&&(confirmed||finishedOnTime)&&!stillSending;
+ const active=c.status==='doing',wait=c.status==='delivered'?'等收款':active?cardWaitLab(c,open):'';
+ let date=null,kind='',role='';
+ if(active&&!sent&&work!=null){date=work;kind=workKind;role='work'}
+ else if(c.status==='paid'&&projDay(c.paidAt)!=null){date=projDay(c.paidAt);kind='入帳';role='settled'}
+ else if(c.status!=='paid'&&payment!=null){date=payment;kind='尾款';role='payment'}
+ else if((sent||c.status==='delivered')&&delivery!=null){date=delivery;kind='已交';role='settled'}
+ if(date==null&&!sent&&c.status!=='delivered'&&c.status!=='paid'){
+  const m=/^(\d{2})(\d{2})(?:[_\-\s]|$)/.exec(String(title||c.title||c.shortTitle||''));
+  if(m){const y=new Date(today).getUTCFullYear(),d=projDayParts(y,+m[1],+m[2]);if(d!=null){date=d<today-200*PDATE_DAY?projDayParts(y+1,+m[1],+m[2]):d;role='name'}}
+ }
+ const days=date==null?null:(date-today)/PDATE_DAY,urgent=active&&!sent&&!wait&&workDays!=null&&workDays<=3;
+ return {date,kind,role,days,sent,wait,late:role==='work'&&!wait&&days<0,urgent,workDays,workKind}
+}
+function workDateLabel(d){const n=d.workDays;if(n==null)return '';const word=d.workKind||'截止';
+ return n<0?`${word}逾期 ${-n} 天`:n===0?(word==='交件'?'今天要交':'今天截止'):`${word}剩 ${n} 天`}
+function projMeta(p){
+ const d=p.pdate||projectDateInfo(p.raw||{},p.title||p.short);
+ p.dts=d.date;p.dsrc=d.role==='work'?'欄位':d.role==='name'?'名稱':d.role;p.dtotal=/總表/.test(String(p.title||''));
+ p.dwait=!!d.wait;p.dwlab=d.wait;p.dlate=d.late;p.dn=d.days;p.dlab='';
+ if(d.date!=null){const x=new Date(d.date),md=`${x.getUTCMonth()+1}/${x.getUTCDate()}`,n=d.days;
+  const rel=d.role==='settled'?'':n<0?(d.late?'逾期 ':'已過 ')+(-n)+' 天':n===0?'今天':n===1?'明天':'還有 '+n+' 天';
+  p.dlab=(d.kind?d.kind+' ':'')+md+(rel?'・'+rel:'')+(d.wait?'・'+d.wait:'')
+ }else if(d.wait)p.dlab=d.wait;
+ return p
+}
+function projOrder(a,b){projMeta(a);projMeta(b);const group=x=>x.dsrc==='欄位'&&!x.dwait?(x.dlate?0:1):x.dts==null?3:2,ga=group(a),gb=group(b);if(ga!==gb)return ga-gb;
+ if(ga<3&&a.dts!==b.dts)return a.dts-b.dts;if(a.dtotal!==b.dtotal)return a.dtotal?-1:1;
  return (+((b.raw||{}).progressUpdatedAt)||0)-(+((a.raw||{}).progressUpdatedAt)||0)}
 {const _pc=projCard;projCard=function(p){let h=_pc(p);projMeta(p);if(!p.dlab)return h;return h.replace(/(<div class="meta">)([\s\S]*?)(<\/div>)/,(m,a,b,c)=>a+b+`<span class="pdl${p.dlate?' late':p.dwait?' wait':''}">${esc(p.dlab)}</span>`+c)}}
 
@@ -6864,7 +6896,7 @@ function roomOf(n){n=String(n||'').replace(/（示意）\s*$/,'').trim();if(!n)r
 /* 最急的一件：k 越小越急（逾期是負數、今天 0、等你動手才走得下去的 0.5、明天 1…），只收 3 天內的 */
 function roomMust(z){const a=[];
  ydJobs().forEach(j=>{if(roomOf(j.project)===z)a.push({k:.5,t:ydFace(j),tag:'等你動手',s:(j.project?j.project+'・':'')+LAGO(j.updatedAt),act:'sheet',id:'youdo:'+j.id})});
- if(z==='proj')projs().forEach(p=>{projMeta(p);if((p.g==='doing'||p.g==='need')&&!p.dwait&&p.dsrc==='欄位'&&p.dn<=3)a.push({k:p.dn,bad:p.dn<0,t:p.short||p.title,tag:p.dn<0?`逾期 ${-p.dn} 天`:p.dn===0?'今天要交':`剩 ${p.dn} 天`,s:p.ask&&p.ask!==(p.short||p.title)?p.ask:p.next,act:'page',id:'proj:'+p.id})});
+ if(z==='proj')projs().forEach(p=>{projMeta(p);if(p.pdate&&p.pdate.urgent)a.push({k:p.dn,bad:p.dlate,t:p.short||p.title,tag:workDateLabel(p.pdate),s:p.ask&&p.ask!==(p.short||p.title)?p.ask:p.next,act:'page',id:'proj:'+p.id})});
  if(z==='opp')opps('all').forEach(o=>{if(!o.exp&&o.days>=0&&o.days<=3)a.push({k:o.days,t:oppCardTitle(o),tag:o.due,s:o.amt,act:'sheet',id:'opp:'+o.id})});
  if(z==='money'&&LV.mo)manualDue(3).forEach(d=>a.push({k:d.in,bad:d.in<0,t:d.name,tag:manualDueLabel(d),s:`${nt(d.amt)}・${d.due} 截止`,act:'billfocus',id:d.id}));
  if(z==='life')over().forEach(r=>a.push({k:r.cyc-r.ago,t:r.name,tag:r.ago>r.cyc?`超過 ${r.ago-r.cyc} 天`:'今天該做',s:`每 ${r.cyc} 天一次`,act:'mustlife',id:r.id}));
