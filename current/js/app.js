@@ -4017,13 +4017,23 @@ ACT.jmergeto=v=>{const [tid,pid]=v.split('|'),t=DB.todo.find(q=>q.id===tid),c=t&
 WRITE.push('jtoproj','jmergeto');
 // 工作屬於哪個交辦或案子
 const normT=s=>String(s||'').replace(/[（(][^）)]*[）)]/g,'').replace(/\s+/g,'').toLowerCase();
-function jobOwner(j){const r=j.raw||{},pj=normT(r.project),tt=normT(j.title||r.title);
- const L=DB.proj.filter(p=>p.raw&&p.raw.id).map(p=>({k:'proj',id:p.id,name:p.title,keys:[p.title,p.short]})).concat(DB.todo.map(t=>({k:'todo',id:t.id,name:t.title,keys:[t.title]})));
- for(const o of L)for(const k of o.keys){const n=normT(k);if(n.length<3)continue;if(pj&&(pj===n||(pj.length>=3&&(pj.includes(n)||n.includes(pj)))))return o;if(tt&&n.length>=4&&tt.includes(n))return o}
- return null}
+function jobOwner(j){
+ const r=j.raw||{}, exact=v=>String(v||'').normalize('NFC').trim(), project=exact(r.project), title=exact(j.title||r.title);
+ const projects=DB.proj.filter(p=>p.raw&&p.raw.id).map(p=>({k:'proj',id:p.id,name:p.title,short:p.short}));
+ const todos=DB.todo.map(t=>({k:'todo',id:t.id,name:t.title}));
+ // A declared project is matched against the project register, never a look-alike task.
+ const unique=(list,key,value)=>list.filter(o=>exact(o[key])===value);
+ if(project){
+  const full=unique(projects,'name',project);if(full.length)return full.length===1?full[0]:null;
+  const aliases=unique(projects,'short',project);return aliases.length===1?aliases[0]:null;
+ }
+ if(!title)return null;
+ const full=unique(projects.concat(todos),'name',title);
+ return full.length===1?full[0]:null;
+}
 {const _j=jobList;jobList=function(){const h=_j();if(E())return h;const js=jobs();if(!js.length)return h;
  return h.split('<div class="rowi" data-card="').map((s,i)=>{if(!i)return s;const id=s.slice(0,s.indexOf('"')),j=js.find(q=>q.id===id);if(!j)return s;const o=jobOwner(j);
-  const own=`<div class="jown">${chip('工作')}${o?`<span>屬於</span>${mb('〈'+esc(clip(o.name,18))+'〉 ›',o.k==='proj'?'page':'sheet',o.k==='proj'?'proj:'+o.id:'cview:todo:'+o.id)}`:'<span>獨立進行，沒對到案子或交辦</span>'}</div>`;
+  const own=`<div class="jown">${chip('工作')}${o?`<span>屬於</span>${mb('〈'+esc(clip(o.name,18))+'〉 ›',o.k==='proj'?'page':'sheet',o.k==='proj'?'proj:'+o.id:'cview:todo:'+o.id)}`:'<span>原案待核對</span>'}</div>`;
   return s.replace('</span></div></div>','</span></div>'+own+'</div>')}).join('<div class="rowi" data-card="')}}
 {const _h=homeL2;homeL2=function(){const h=_h();if(E())return h;const k=h.indexOf('正在跑');if(k<0)return h;
  const a=h.indexOf('<div class="seg jseg"',k),b=h.indexOf('<div class="rows">',k),i=a>-1&&(b<0||a<b)?a:b;if(i<0)return h;
@@ -4195,7 +4205,7 @@ function pcJob(r,d){const id=String(r.id),st=r.status||'running',s=JST[st]||['�
  let own='';try{const jj=jobs().find(q=>q.id===id)||{raw:r,title:r.title},o=jobOwner(jj);if(o)own=`<div class="mrow">${mb('屬於〈'+esc(o.name)+'〉 ›',o.k==='proj'?'page':'sheet',o.k==='proj'?'proj:'+o.id:'cview:todo:'+o.id)}</div>`}catch(e){}
  const original=cardText(r.title);
  const more=(original&&original!==face?pcSec('工作原文',original):'')+kvs([['誰',r.agent],['機器',r.machine],['案子',r.project],['更新',tstr(r.updatedAt)]])+(r.resultPath?`<p class="pc-path">${esc(r.resultPath)}</p>`:'')+own;
- return pcView({title:d?(cardText(d.ask||d.question)||face):face,kick:(d?'拍板後續・':'')+(PCK[st]||'工作'),now,sub,urg:s[1],chips:[d&&d.answerLabel?['你選：'+d.answerLabel]:null,[r.agent?'負責：'+r.agent:''],[r.project],[LAGO(r.updatedAt)]],acts,extra,
+ return pcView({title:d?(cardText(d.ask||d.question)||face):face,kick:(d?'拍板後續・':'')+(PCK[st]||'工作'),now,sub,urg:s[1],chips:[d&&d.answerLabel?['你選：'+d.answerLabel]:null,[r.agent?'負責：'+r.agent:''],[r.project],[!own&&r.project?'原案待核對':''],[LAGO(r.updatedAt)]],acts,extra,
   tools:cardLinks(r.note,st==='waiting_you'?(ydPlan(r).href||r.resultPath):r.resultPath),secs,more,edit:[mb('✎ 改這張','sheet','hedit:job:'+id),mb('▣ 封存','hshelf','job|'+id+'|archive'),mb('🗑 刪掉','hshelf','job|'+id+'|delete')]})}
 function pcEvt(r){const id=String(r.id),face=eventCardTitle(r),bot=LBOT(r.actor),Q=`「${face}」`,pth=r.path||'';
  return pcView({title:face,kick:'已完成・工作紀錄',chips:[[r.actor?'完成：'+r.actor:''],[r.project],[tstr(r.at)]],
