@@ -227,7 +227,7 @@ fab.onclick=()=>{fab.hidden=true;if(!se)return;const el=se,q=sq;try{getSelection
 list.forEach(x=>x.cid);[...new Set(list.map(x=>x.cid))].forEach(mark);
 function findCid(q){q=norm(q);const k=q.slice(0,24);const hit=[...document.querySelectorAll('[data-cid].cmt')].find(e=>norm(quoteOf(e)).includes(k));return hit?hit.dataset.cid:null}
 let tries=0;const iv=setInterval(async()=>{tries++;if(typeof AU==='undefined'||(!AU&&tries<20))return;clearInterval(iv);if(!AU)return;
- if(AU.m==='t'){try{const r=await rpc('hub_report_read',{p_ticket:AU.t});(r.notes||[]).filter(n=>String(n.body).startsWith(HEAD)).forEach(n=>{if(list.some(x=>x.id===n.id))return;
+ if(AU.m==='t'){try{const r=await rpc('hub_report_read',{p_ticket:AU.t});(r.notes||[]).filter(n=>String(n.body).startsWith(HEAD)&&!String(n.body).includes('驗收測試')).forEach(n=>{if(list.some(x=>x.id===n.id))return;
   const g=k=>{const mm=String(n.body).match(new RegExp('\\n'+k+'：([\\s\\S]*?)(?=\\n(?:區塊|原句|留言|時間)：|$)'));return mm?mm[1].trim():''};
   const q=g('原句'),cid=findCid(q);if(!cid)return;const old=list.find(x=>!x.id&&x.cid===cid&&x.note===g('留言'));if(old){old.id=n.id;return}
   list.push({id:n.id,cid,quote:q,where:g('區塊'),note:g('留言'),at:n.created_at})});lset(LK,list);[...new Set(list.map(x=>x.cid))].forEach(mark)}catch(e){}}
