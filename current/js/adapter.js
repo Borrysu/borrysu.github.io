@@ -178,7 +178,7 @@ export function normHub(d) {
   return {
     open: arr(d.open).map(dec), answered: arr(d.answered).map(dec),
     jobs: arr(d.jobs).map(r => ({ id: str(r.id), agent: str(r.agent), machine: str(r.machine), project: str(r.project), title: str(r.title), note: str(r.note), ask: str(r.ask), resultPath: str(r.result_path), sourceKey: str(r.source_key),
-      status: ['queued', 'running', 'waiting_mac', 'waiting_you', 'done', 'failed', 'snoozed', 'reassigned'].includes(r.status) ? r.status : 'running', updatedAt: ts(r.updated_at),
+      status: ['queued', 'running', 'waiting_mac', 'waiting_you', 'done', 'failed', 'snoozed', 'reassigned'].includes(r.status) ? r.status : 'unknown', updatedAt: ts(r.updated_at),
       snoozeUntil: ts(r.snooze_until), snoozeBack: !!r.snooze_back, reassignedTo: str(r.reassigned_to) })),   // v250 d10：晚點再看、交派
     events: arr(d.events).map(r => ({ id: str(r.id), at: ts(r.at), actor: str(r.actor), project: str(r.project), summary: str(r.summary), ask: str(r.ask), path: str(r.path), jobId: str(r.job_id) })),   // v257：05 起「我做好了」由伺服器記事件，帶 job_id
     beats: arr(d.beats).map(r => ({ name: str(r.name), machine: str(r.machine), note: str(r.note), every: num(r.expect_every_s), lastAt: ts(r.last_at), late: !!r.late })),
