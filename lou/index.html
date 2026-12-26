@@ -86,7 +86,7 @@ textarea{width:100%;margin-top:10px;min-height:76px;padding:11px 13px;border:1px
 @media(min-width:1000px){.w{max-width:760px}#sky .w.wide{max-width:1160px;display:grid;grid-template-columns:400px 560px;justify-content:space-between;align-items:start}#sky .left{position:sticky;top:0;padding-top:30px}
 .cover{padding-top:56px}.fl .lb{padding:16px 6px 0 18px}.fl .lb i{font-size:15px;padding-bottom:12px}
 #sky .right{padding-top:20px}
-.sheet{left:0;right:auto;top:0;bottom:0;width:min(480px,calc(50vw - 40px));max-height:none;border-radius:0;padding:0 30px 30px}.sheet .bar{margin:0 -30px;padding:14px 14px 6px 30px}.chat{min-height:330px}#bk{background:none}}
+.sheet{left:0;right:auto;top:0;bottom:0;width:min(480px,calc(50vw - 40px));max-height:none;border-radius:0;padding:0 30px 30px}.sheet .bar{margin:0 -30px;padding:14px 14px 6px 30px}.chat{min-height:330px}#bk{background:none}.shon #sky .left{visibility:hidden}}
 </style></head><body><div id="gate"><p id="gm">打開中</p></div><main id="app" hidden></main>
 <div id="bk" hidden></div><section class="sheet" id="sh" role="dialog" aria-modal="true" aria-labelledby="sht" tabindex="-1" hidden></section>
 <script>
@@ -138,9 +138,9 @@ function tab(i){const t=C.day.tabs[i];$$("[data-t]").forEach((b,j)=>{b.setAttrib
  const c=$("#chat");c.setAttribute("aria-labelledby","t"+i);c.innerHTML=`<small>${E(t.where)}</small>`+t.msgs.map(([w,x])=>`<div class="m ${w}">${w==="h"?face:""}<p>${E(x)}</p></div>`).join("")}
 function open(id){cur=id;light(id);const i=C.floors.findIndex(f=>f.id===id),f=C.floors[i],up=C.floors[i-1],dn=C.floors[i+1],s=$("#sh");
  s.innerHTML=`<div class="bar"><span>${E(f.no)}，住著${E(f.who)}</span><button class="ic" id="x" aria-label="關閉">×</button></div><div data-mt-note="${id}"><h2 id="sht">${E(f.name)}</h2><p>${E(f.lead)}</p><h3>${id==="top"?"你在這裡做什麼":"它幫你做"}</h3>${ul(f.do)}<h3>你這樣說</h3><p class="say">${E(f.say)}</p><h3>它不會做</h3>${ul(f.no2,"x")}<details class="wy"><summary>為什麼這樣蓋</summary><div class="why">${why(f.why)}</div></details><h3>這一層可以嗎</h3>${vote(id)}</div><div class="nav">${up?`<button data-go="${up.id}">上樓：${E(up.name)}</button>`:"<span></span>"}${dn?`<button data-go="${dn.id}">下樓：${E(dn.name)}</button>`:""}</div>`;
- s.hidden=$("#bk").hidden=false;s.classList.remove("op");void s.offsetWidth;s.classList.add("op");s.scrollTop=0;document.body.style.overflow="hidden";s.focus({preventScroll:true});
+ s.hidden=$("#bk").hidden=false;s.classList.remove("op");void s.offsetWidth;s.classList.add("op");s.scrollTop=0;document.body.style.overflow="hidden";document.body.classList.add("shon");s.focus({preventScroll:true});
  $("#x").onclick=close;$$("[data-go]",s).forEach(b=>b.onclick=()=>{open(b.dataset.go);const t=$(`.fl[data-f="${cur}"]`);last=t;t.scrollIntoView({block:"start"})})}
-function close(){$("#sh").hidden=$("#bk").hidden=true;document.body.style.overflow="";cur=null;last&&last.focus({preventScroll:true})}
+function close(){$("#sh").hidden=$("#bk").hidden=true;document.body.style.overflow="";document.body.classList.remove("shon");cur=null;last&&last.focus({preventScroll:true})}
 $("#bk").onclick=close;document.addEventListener("keydown",e=>{if($("#sh").hidden)return;if(e.key==="Escape")close();
  if(e.key==="Tab"){const a=$$("button,summary,textarea",$("#sh")).filter(x=>x.offsetParent);const f=a[0],l=a[a.length-1];if(e.shiftKey&&(document.activeElement===f||document.activeElement===$("#sh"))){e.preventDefault();l.focus()}else if(!e.shiftKey&&document.activeElement===l){e.preventDefault();f.focus()}}});
 async function boot(){$("#gm").textContent="打開中";const old=$("#re");old&&old.remove();
