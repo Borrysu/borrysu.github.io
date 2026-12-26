@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AI 助理問卷</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<style>
+:root{
+  --bg:#f7f4ee; --card:#fffefb; --ink:#23272b; --mute:#5b6168; --line:#ddd7cb;
+  --accent:#2a6b5a; --accent-ink:#fff; --soft:#e2efe9; --warn:#9c4f12; --seg:#d9d3c6;
+  --font:"Noto Sans TC","Microsoft JhengHei","Heiti TC",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#15181a; --card:#1e2224; --ink:#ece9e2; --mute:#a0a6ab; --line:#343a3d;
+  --accent:#74c7ad; --accent-ink:#0d1a15; --soft:#243a31; --warn:#e3a468; --seg:#33393c; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#15181a; --card:#1e2224; --ink:#ece9e2; --mute:#a0a6ab; --line:#343a3d;
+  --accent:#74c7ad; --accent-ink:#0d1a15; --soft:#243a31; --warn:#e3a468; --seg:#33393c; color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.6 var(--font);display:flex;flex-direction:column;-webkit-text-size-adjust:100%}
+button{touch-action:manipulation}
+header{padding:calc(8px + env(safe-area-inset-top)) 16px 10px;background:var(--bg)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;max-width:560px;margin:0 auto}
+.top .brand{font-size:14px;font-weight:700;color:var(--mute)}
+.status{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mute);white-space:nowrap}
+.status::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.status.err{color:var(--warn)}
+.status.err::before{background:var(--warn);border-radius:2px}
+.segs{display:grid;grid-template-columns:repeat(var(--nseg,10),1fr);gap:4px;max-width:560px;margin:2px auto 0}
+.segs i{display:block;height:6px;border-radius:3px;background:var(--seg);overflow:hidden}
+.segs i b{display:block;height:100%;width:0;background:var(--accent);border-radius:3px;transition:width .2s ease}
+.where{max-width:560px;margin:8px auto 0;display:flex;justify-content:space-between;gap:12px;font-size:14px;color:var(--mute)}
+.where strong{color:var(--ink);font-weight:700}
+main{flex:1;overflow:auto;padding:6px 16px 20px;width:100%}
+.wrap{max-width:560px;margin:0 auto}
+.wrap.in{animation:in .18s ease-out}
+@keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.banner{background:var(--soft);border-radius:14px;padding:10px 14px;margin:6px 0 14px;font-size:15px}
+.banner b{display:block;color:var(--accent);font-size:15px}
+h1{font-size:23px;line-height:1.45;margin:10px 0 6px;text-wrap:balance;outline:none}
+.hint{color:var(--mute);font-size:15px;margin:0 0 16px}
+.hero h1{font-size:28px;margin-top:20px}
+.hero .sub{color:var(--mute);font-size:17px;margin:0 0 18px}
+.pills{display:flex;gap:8px;margin:0 0 18px}
+.pills div{flex:1;background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:10px 6px;text-align:center}
+.pills b{display:block;font-size:22px;line-height:1.2}
+.pills span{font-size:13px;color:var(--mute)}
+ul.intro-list{padding-left:20px;margin:0 0 8px}
+ul.intro-list li{margin:8px 0;color:var(--ink)}
+.why{margin:20px 0 0;font-size:14px;color:var(--mute)}
+.why summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
+.opt{display:flex;align-items:center;gap:14px;min-height:56px;padding:10px 16px;margin:0 0 10px;background:var(--card);border:1.5px solid var(--line);border-radius:14px;cursor:pointer;width:100%;text-align:left;font:inherit;color:inherit;transition:background .12s,border-color .12s,transform .1s}
+.opt:active{transform:scale(.985)}
+.opt[aria-checked="true"]{border-color:var(--accent);background:var(--soft);font-weight:600;box-shadow:inset 0 0 0 1px var(--accent)}
+.opt .dot{flex:none;width:24px;height:24px;border:2px solid var(--mute);border-radius:50%;display:grid;place-items:center;font-size:15px;line-height:1;color:transparent}
+.opt.multi .dot{border-radius:7px}
+.opt[aria-checked="true"] .dot{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.opt .dot::after{content:"✓"}
+.opt.idk{border-style:dashed;color:var(--mute);min-height:48px;margin-top:4px}
+.opt[disabled]{opacity:.45;cursor:default}
+.scale{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:0 0 8px}
+.scale .opt{flex-direction:column;justify-content:center;gap:2px;margin:0;padding:8px 2px;text-align:center;min-height:76px;font-size:22px;font-weight:700}
+.scale small{font-size:12px;font-weight:400;line-height:1.25;color:var(--mute)}
+.scale .opt[aria-checked="true"] small{color:var(--ink)}
+textarea,input[type=text]{width:100%;padding:14px;font:inherit;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:14px}
+textarea{min-height:150px;resize:vertical}
+.other{margin:-2px 0 12px}
+label.l{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+h1:focus,h1:focus-visible{outline:none}
+footer{padding:10px 16px calc(8px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}
+.nav{display:flex;gap:10px;max-width:560px;margin:0 auto}
+button.b{min-height:56px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-weight:600;cursor:pointer;padding:0 18px}
+button.b.go{flex:1;background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-size:18px}
+button.b[disabled]{opacity:.4;cursor:default}
+button.b.go.blank{background:var(--card);color:var(--accent)}
+button.b.go.off{background:var(--card);color:var(--mute);border-color:var(--line);opacity:1}
+.stop{background:var(--card);border:2px solid var(--warn);border-radius:14px;padding:14px 16px;margin:16px 0;font-size:18px;font-weight:700;text-wrap:balance}
+.bar{max-width:560px;margin:0 auto 10px;display:flex;align-items:center;gap:10px;font-size:15px;color:var(--warn);font-weight:600}
+.bar span{flex:1}.bar button{flex:none;min-height:44px}
+.bar[hidden]{display:none}
+.skip{display:block;width:100%;max-width:560px;margin:4px auto 0;background:none;border:0;color:var(--mute);font:inherit;font-size:15px;text-decoration:underline;min-height:48px;padding:0 16px;cursor:pointer}
+.note{font-size:14px;color:var(--mute);margin:10px 0}
+.jump{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}
+.jump button{min-height:48px;padding:0 12px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:15px;text-align:left;cursor:pointer}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media (min-width:900px){h1{font-size:26px}.hero h1{font-size:32px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="top"><span class="brand">AI 助理問卷</span><span class="status" id="status">連線中…</span></div>
+  <div class="segs" id="segs" aria-hidden="true"></div>
+  <div class="where"><span id="count"></span><span id="total"></span></div>
+</header>
+<main id="main"></main>
+<footer>
+  <div class="bar" id="bar" role="alert" hidden><span>剛剛的答案沒存到，先別往下填。</span><button class="b" id="retry" type="button">再存一次</button></div>
+  <div class="nav">
+    <button class="b" id="prev" type="button">‹ 上一題</button>
+    <button class="b go" id="next" type="button">下一題</button>
+  </div>
+  <button class="skip" id="skip" type="button">先跳過這題</button>
+</footer>
+
+<script id="data" type="application/json">{"開場": {"標題": "來設定你自己的 AI 助理", "副標": "它會照你的習慣做事，不是你去適應它。回答幾題，我們幫你先排好一份用法。", "內文": ["共 39 題，大多是點選，單手就能填。可以分次填，離開後下次接著填。", "沒有標準答案，也沒有對錯。每題都能「先跳過」，整份也全部可以跳過，不確定就選「不知道」。", "答案只用來寫一份「你的 AI 助理怎麼用」的草稿。寫好先給你看，你說可以才算數，之後隨時能改、能退回。", "我們不會因為這份問卷碰你的電腦。"], "數字": [["39", "題"], ["全部", "可跳過"], ["點選", "為主"]]}, "段落": [{"代號": "A", "名稱": "你的工作", "引言": "先了解你平常在做什麼。"}, {"代號": "B", "名稱": "你的一天", "引言": "工作怎麼流動。"}, {"代號": "C", "名稱": "你的電腦現在長怎樣", "引言": "照實說就好，沒有標準答案。"}, {"代號": "D", "名稱": "你在用的工具", "引言": "只是了解，不會叫你換。"}, {"代號": "E", "名稱": "你想省下什麼", "引言": "最煩的事，最值得先處理。"}, {"代號": "F", "名稱": "你對 AI 的感覺", "引言": "喜歡、討厭、無感都很正常。"}, {"代號": "G", "名稱": "隱私界線", "引言": "哪些東西不想讓 AI 看到。"}, {"代號": "H", "名稱": "AI 可以碰到哪裡", "引言": "從最小開始，不夠再加。"}, {"代號": "I", "名稱": "AI 怎麼跟你講話", "引言": "說話方式也可以照你的喜好。"}, {"代號": "K", "名稱": "工作以外", "引言": "這段都可以跳過；答了，你的 AI 才更像你。"}, {"代號": "J", "名稱": "最後兩題", "引言": "決定從哪裡開始。"}], "題目": [{"id": "A1", "段": "A", "題": "你的工作主要是哪一種？", "型": "多選", "最多": 3, "選項": ["剪接、後製", "拍攝", "企劃、寫腳本", "設計、平面", "經營社群", "接案管理、跟客戶溝通", "行政、帳務", "其他"], "為什麼": "知道工作型態，才決定案子資料夾裡要分哪些格、AI 要幫哪類事。"}, {"id": "A2", "段": "A", "題": "你通常同時有幾個案子在跑？", "型": "單選", "選項": ["1 個", "2～3 個", "4～6 個", "7 個以上"], "為什麼": "案子多才需要嚴一點的命名與進度表；案子少就保持簡單。"}, {"id": "A3", "段": "A", "題": "你的案子通常怎麼分？（最接近的一個）", "型": "單選", "選項": ["按客戶分（一個客戶底下很多支）", "按每一支作品分", "按月份或日期分", "沒有固定分法"], "為什麼": "決定資料夾第一層用客戶、作品還是日期，照你腦中原本的分法，不硬套。"}, {"id": "B2", "段": "B", "題": "上一個案子，客戶或素材的檔案進來時，你第一步放哪？", "型": "單選", "選項": ["下載資料夾", "桌面", "直接放進案子資料夾", "外接硬碟", "雲端硬碟", "看心情"], "為什麼": "找出檔案最常卡住的地方，設一個固定的「收件匣」。"}, {"id": "B3", "段": "B", "題": "同一個檔改很多版時，你通常怎麼存？", "型": "單選", "選項": ["另存新檔，檔名加 v1、v2", "另存新檔，檔名加日期", "另存新檔，加「最終」「改」之類的字", "直接覆蓋同一個檔", "交給軟體自己存"], "為什麼": "照你習慣的方式定版本規則，只補上最容易出錯的地方。"}, {"id": "C1", "段": "C", "題": "你的工作檔主要放在哪？", "型": "多選", "選項": ["這台電腦的內建硬碟", "外接硬碟", "雲端硬碟（Google、iCloud、Dropbox 等）", "公司或客戶的伺服器"], "為什麼": "決定規範的「根資料夾」設在哪，素材大的放外接，文件放雲端。"}, {"id": "C2", "段": "C", "題": "上一次要找半年前的舊檔，大概花了多久？", "型": "單選", "選項": ["一分鐘內找到", "幾分鐘", "要翻很久", "常常找不到"], "為什麼": "量你現在的痛有多大，決定規範要寬鬆還是嚴格。"}, {"id": "C3", "段": "C", "題": "你的案子資料夾現在大概怎麼取名？", "型": "短答", "提示": "打一個你最近一個案子資料夾的真實名稱就好，例如「客戶名 2026-12／1223 標題」。不想打可跳過。", "為什麼": "你原本的命名有它的道理，規範以它為底，只補缺的部分。"}, {"id": "C4", "段": "C", "題": "檔名裡放日期的話，你比較習慣哪種？", "型": "單選", "選項": ["1223（只有月日）", "20261223（年月日）", "2026-12-23", "12_23", "不放日期"], "為什麼": "日期放最前面能自動照時間排；格式用你看得順的。"}, {"id": "C7", "段": "C", "題": "你現在有備份嗎？", "型": "單選", "選項": ["有，自動備份（Time Machine、雲端同步）", "有，偶爾手動拷", "只有成品有備份", "沒有"], "為什麼": "AI 碰檔案之前，先確認東西壞了拿得回來。"}, {"id": "D1", "段": "D", "題": "你主要用哪台電腦工作？", "型": "單選", "選項": ["Mac", "Windows", "兩種都用"], "為什麼": "規範裡的操作步驟要寫對系統。"}, {"id": "D2", "段": "D", "題": "你最常用的專業軟體？", "型": "多選", "選項": ["Final Cut Pro", "Premiere Pro", "DaVinci Resolve", "CapCut 剪映", "After Effects", "Photoshop、Illustrator", "Canva", "Office 或 Google 文件", "其他"], "為什麼": "專業軟體有自己的專案結構，規範要配合它，不去打亂。"}, {"id": "D3", "段": "D", "題": "你用過哪些 AI？", "型": "多選", "選項": ["ChatGPT", "Claude", "Gemini", "手機內建的 AI", "剪輯軟體裡的 AI 功能", "生圖或生影片的 AI", "都沒用過"], "為什麼": "從你已經會的開始，不強迫學新的。", "互斥": ["都沒用過"]}, {"id": "D4", "段": "D", "題": "你有付費訂閱哪個 AI 嗎？", "型": "單選", "選項": ["有", "沒有，用免費的", "沒有，也不打算付", "公司或別人幫我開的"], "為什麼": "免費版和付費版能做的事不同，規範只寫你現在用得到的。"}, {"id": "E1", "段": "E", "題": "下面哪些事最花你時間或最煩？", "型": "多選", "最多": 3, "選項": ["找檔案", "整理、改檔名", "聽打、上字幕", "回訊息、跟客戶來回", "記帳、開發票", "排時程、記截止日", "寫企劃、文案", "挑素材、看毛片", "其他"], "為什麼": "最煩的那件，就是第一個請 AI 幫忙的地方。"}, {"id": "E2", "段": "E", "題": "如果 AI 每週幫你省下時間，你最想省在哪？", "型": "短答", "提示": "一句話就好，例如「不想再自己對字幕時間」。", "為什麼": "用你的話寫進規範，當成之後檢查有沒有真的省到的標準。"}, {"id": "E4", "段": "E", "題": "你現在的做法裡，有哪一個是你一定要保留、不想被改掉的？", "型": "短答", "提示": "例如「我習慣用客戶名開資料夾」「字幕一定自己對」。沒有可跳過。", "為什麼": "新規矩要跟你原本的習慣合得來，這一項會原樣寫進規範、標成不准改。"}, {"id": "F1", "段": "F", "題": "你現在大概多常用 AI？", "型": "單選", "選項": ["每天", "一週幾次", "偶爾", "幾乎沒有", "沒用過"], "為什麼": "用量決定從哪一階開始；很少用就從最簡單的開始。"}, {"id": "F3", "段": "F", "題": "讓 AI 幫你整理電腦裡的檔案，你的感覺是？", "型": "滑桿", "範圍": [1, 5], "兩端": ["很不放心", "完全放心"], "為什麼": "這題是開放 AI 碰檔案的主要門檻，分數低就先不碰。", "各點": ["很不放心", "有點不放心", "普通", "大致放心", "完全放心"], "選填原因": true}, {"id": "F4", "段": "F", "題": "你最擔心 AI 做什麼？", "型": "多選", "選項": ["刪錯或改壞檔案", "把私人或客戶的東西外流", "做錯了我看不出來", "花到錢", "改了我原本的習慣", "學不會、太麻煩", "沒什麼擔心"], "為什麼": "你擔心的每一項，規範裡都會有一條對應的保護。", "互斥": ["沒什麼擔心"]}, {"id": "F5", "段": "F", "題": "新工具你通常怎麼開始用？", "型": "單選", "選項": ["一次全部用起來", "先試一小塊，好用再加", "看別人用得好才跟", "能不換就不換"], "為什麼": "決定升級的節奏：一次開多少、多久檢討一次。"}, {"id": "F6", "段": "F", "題": "要做到哪些，你才比較放心讓 AI 幫忙？", "型": "多選", "選項": ["看得到 AI 做了什麼的紀錄", "隨時能喊停", "改壞了能退回", "先拿不重要的檔試", "有人先教我怎麼用", "AI 做的每一步都先問我", "怎樣都不放心"], "為什麼": "你勾的每一項會變成規範裡的保護條文；也是判斷能開到第幾階的依據。", "互斥": ["怎樣都不放心"]}, {"id": "G1", "段": "G", "題": "哪些東西你不想讓 AI 看到？", "型": "多選", "選項": ["客戶的未公開素材", "私人照片、私人對話", "帳號密碼", "財務、合約", "某些特定資料夾", "沒有特別的"], "為什麼": "這些會寫成「不碰區」，AI 一律不讀不寫。", "互斥": ["沒有特別的"]}, {"id": "K10", "段": "G", "題": "你希望 AI 記住你哪些事，下次不用再講？", "型": "多選", "選項": ["工作習慣和偏好", "常合作的客戶、同事名字", "生活喜好（吃的、作息）", "興趣", "重要日子（生日、紀念日）", "什麼都不要記，每次重講", "其他"], "為什麼": "記得越多越貼心，但也越多東西在 AI 那裡；你決定它記哪些。", "互斥": ["什麼都不要記，每次重講"]}, {"id": "G2", "段": "G", "題": "有沒有客戶要求保密，或作品內容比較私密？", "型": "單選", "選項": ["有，很多案子都是", "有，少數案子", "沒有", "不想回答"], "為什麼": "有的話，規範會加「哪些案子不貼給 AI、不上雲端」的規則。"}, {"id": "G3", "段": "G", "題": "哪些事 AI 一定要先問過你才能做？", "型": "多選", "選項": ["刪除任何東西", "搬動或改檔名", "花錢", "傳東西給別人", "改到原始素材", "全部都要先問", "其他"], "為什麼": "直接變成你的「先問清單」，清單以外的小事 AI 才自己做。"}, {"id": "H1", "段": "H", "題": "現階段，你願意讓 AI 碰到哪一層？", "型": "單選", "選項": ["先不要碰電腦，只幫我想規則（我自己整理）", "可以跟我聊天，我貼內容給它", "可以讀我指定的資料夾，但不能改", "可以在它自己的資料夾裡做東西，不能動我的檔", "可以幫我搬、改名，但要先給我看清單", "可以自己定時做固定的事"], "為什麼": "這是分階段的主開關，選哪一層就只開到哪一層。"}, {"id": "H3", "段": "H", "題": "AI 要刪東西時，你希望？", "型": "單選", "選項": ["永遠不准刪", "只能丟到垃圾桶，由我清空", "問過我就可以刪"], "為什麼": "刪除是最難救回的動作，單獨一題確認。"}, {"id": "I1", "段": "I", "題": "你希望 AI 怎麼跟你講話？", "型": "單選", "選項": ["講清楚原因", "簡短，講結論就好", "像朋友聊天", "像正式的助理"], "為什麼": "寫進規範的「說話方式」，換哪個 AI 都照這個講。"}, {"id": "K8", "段": "I", "題": "你很累、很煩、不想動的時候，希望 AI 怎麼做？", "型": "單選", "選項": ["照常講清楚", "先陪我聊兩句再說事", "少講話，只給最重要的一件", "那時候不要找我"], "為什麼": "同一件事，在你狀態不同時要用不同講法。"}, {"id": "K15", "段": "I", "題": "你覺得 AI 該在什麼時候直接說你錯了？", "型": "單選", "選項": ["重要的才講", "看到就講，不用客氣", "我問了才講", "不要反駁我，照做就好"], "為什麼": "有人要 AI 當提醒的人，有人只要它照做；先講好就不會互相不舒服。"}, {"id": "I2", "段": "I", "題": "AI 要怎麼稱呼你？", "型": "短答", "提示": "例如名字、暱稱，或不用稱呼。", "為什麼": "小事，但每天都會用到。"}, {"id": "K13", "段": "I", "題": "你想幫你的 AI 取名字、或給它某種個性嗎？", "型": "短答", "提示": "例如名字，或想要冷靜、幽默、像朋友；不想取可以空白。", "為什麼": "這是你自己的 AI，名字和個性可以照你喜歡的來。"}, {"id": "I3", "段": "I", "題": "AI 要通知你或問你事情時，用什麼最方便？", "型": "多選", "選項": ["就在 AI 的對話裡", "LINE", "Email", "手機通知", "不要主動找我，我自己去看"], "為什麼": "決定回報管道；不要主動找的，就只在你開口時回。", "互斥": ["不要主動找我，我自己去看"]}, {"id": "K2", "段": "K", "題": "哪些時候你不想被 AI 主動找？", "型": "多選", "選項": ["我睡覺的時間", "吃飯", "跟家人朋友在一起", "拍攝或開會中", "專心剪片、做東西的時候", "週末和假日", "都可以找我", "其他"], "為什麼": "知道哪些時間是你自己的（包括你在睡的時候），AI 就把事情存著，等你方便再說。", "時段欄": {"選項": "我睡覺的時間", "標籤": "大概幾點到幾點？（選填）", "提示": "例如半夜 2 點到早上 10 點"}, "互斥": ["都可以找我"]}, {"id": "K3", "段": "K", "題": "AI 想主動提醒你事情時（例如截止日、該休息了），你覺得？", "型": "單選", "選項": ["很好，多提醒我", "只提醒重要的", "我問了再說，不要主動提醒"], "為什麼": "有人喜歡被提醒，有人覺得被催；照你的感覺定提醒多寡。"}, {"id": "K4", "段": "K", "題": "工作以外，你會想讓 AI 幫哪些事？", "型": "多選", "最多": 3, "選項": ["記行程、提醒約會", "記生活開銷", "提醒繳費、續約、證件到期", "規劃旅行、找餐廳", "買東西比價", "提醒運動、喝水、休息", "整理手機照片", "都不用，只管工作就好", "其他"], "為什麼": "你的 AI 不一定只管工作；選了才幫，沒選的不碰。", "互斥": ["都不用，只管工作就好"]}, {"id": "J1", "段": "J", "題": "你最想先從哪一件開始？", "型": "單選", "選項": ["把資料夾和檔名整理好", "學會用 AI 幫我寫字、聽打", "讓 AI 幫我找檔、整理檔", "讓固定的事自動跑", "還不確定，你們建議"], "為什麼": "第一步照你最想要的，不照我們覺得重要的。"}, {"id": "J2", "段": "J", "題": "試用一段時間後回頭看看要不要調整，你覺得多久一次好？", "型": "單選", "選項": ["一週", "兩週", "一個月", "有問題再說"], "為什麼": "定好回顧時間，規範才會跟著你調，而不是寫完就放著。"}]}</script>
+<script>
+const D=JSON.parse(document.getElementById("data").textContent);
+const QS=D["題目"], N=QS.length, SEC={};D["段落"].forEach(s=>SEC[s["代號"]]=s);
+const IDK="不知道／沒想過";
+// pos: 0 開場，1..N 第幾題，N+1 完成（與 v1 相同）
+// conn: wait 連線中，ok 可以存，no 存不了（開場擋住）；bad 填到一半存檔失敗
+const S={pos:0,a:{},ref:null,conn:"wait",bad:false};
+const STOP_NET="現在連不上，先別填。檢查一下網路，再按「再試一次」。";
+const STOP_LINK="這個連結不完整，請重新點原本傳給你的那個連結。";
+let STOP=STOP_NET;
+const $=id=>document.getElementById(id);
+const status=(t,err)=>{const s=$("status");s.textContent=t;s.className="status"+(err?" err":"")};
+const el=(tag,props,txt)=>{const e=document.createElement(tag);if(props)Object.assign(e,props);if(txt!=null)e.textContent=txt;return e};
+const hasIdk=q=>q["型"]!=="短答"&&q["段"]!=="J";
+const isOther=(q,o)=>o==="其他";
+const SECS=D["段落"].map(s=>s["代號"]);
+const segsEl=$("segs");segsEl.style.setProperty("--nseg",SECS.length);SECS.forEach(()=>{const i=el("i");i.appendChild(el("b"));segsEl.appendChild(i)});
+
+function setA(k,v){
+  if(v==null||v===""||(Array.isArray(v)&&!v.length))delete S.a[k];else S.a[k]=v;
+  save();
+}
+function isDone(){return S.pos>N}
+function paintSegs(){
+  SECS.forEach((c,i)=>{
+    const inSec=QS.filter(x=>x["段"]===c),f0=QS.indexOf(inSec[0])+1,L=inSec.length;
+    let f;
+    if(S.pos>N)f=1;else if(S.pos<f0)f=0;else if(S.pos>f0+L-1)f=1;else f=(S.pos-f0+1)/L;
+    segsEl.children[i].firstChild.style.width=(f*100)+"%";
+  });
+}
+
+// 沒答就按「下一題」等於先跳過，按鈕上直接寫出來
+function paintNext(){
+  const n=$("next"),q=S.pos>=1&&S.pos<=N?QS[S.pos-1]:null;n.className="b go";n.disabled=false;
+  if(S.pos===0){n.textContent=S.conn==="ok"?"開始填":S.conn==="wait"?"連線中…":"現在不能填";if(S.conn!=="ok"){n.disabled=true;n.classList.add("off")}return}
+  if(!q)return;
+  const t=$("t-"+q.id),has=t?!!t.value.trim():S.a[q.id]!=null,last=S.pos===N;
+  n.textContent=has?(last?"完成":"下一題"):(last?"先跳過，完成":"先跳過，下一題");
+  if(!has)n.classList.add("blank");
+  n.disabled=S.bad;$("skip").disabled=S.bad;
+}
+// keep：同一題內改選項，保留捲動位置與焦點，不重播動畫
+function render(keep){
+  const m=$("main"),top=m.scrollTop,fid=keep===true&&document.activeElement?document.activeElement.id:"";m.innerHTML="";
+  const prev=$("prev"),next=$("next"),skip=$("skip");
+  next.style.display="";skip.style.display="";prev.style.display="";prev.disabled=S.pos===0;
+  const wrap=el("div");wrap.className=keep===true?"wrap":"wrap in";m.appendChild(wrap);
+  paintSegs();
+  if(S.pos===0){
+    $("count").textContent="開始前";$("total").textContent="";
+    const o=D["開場"];wrap.classList.add("hero");
+    const h=el("h1",{tabIndex:-1},o["標題"]);wrap.appendChild(h);
+    if(S.conn==="no"){const s=el("p",null,STOP);s.className="stop";s.setAttribute("role","alert");wrap.appendChild(s);
+      const b=el("button",{type:"button",id:"again"},"再試一次");b.className="b";b.onclick=connect;wrap.appendChild(b);
+      skip.style.display="none";prev.style.display="none";paintNext();h.focus({preventScroll:true});return}
+    if(o["副標"])wrap.appendChild(el("p",null,o["副標"])).className="sub";
+    if(o["數字"]){const p=el("div");p.className="pills";o["數字"].forEach(([a,b])=>{const d=el("div");d.appendChild(el("b",null,a));d.appendChild(el("span",null,b));p.appendChild(d)});wrap.appendChild(p)}
+    const ul=el("ul");ul.className="intro-list";o["內文"].forEach(t=>ul.appendChild(el("li",null,t)));wrap.appendChild(ul);
+    paintNext();skip.style.display="none";prev.style.display="none";h.focus({preventScroll:true});return;
+  }
+  if(S.pos>N){
+    $("count").textContent="完成";$("total").textContent=`${N} / ${N}`;
+    const h=el("h1",{tabIndex:-1},"填完了，謝謝");wrap.appendChild(h);
+    const answered=QS.filter(q=>S.a[q.id]!=null).length;
+    wrap.appendChild(el("p",null,`答案已存好，不用再按送出。你答了 ${answered} 題，跳過 ${N-answered} 題。`)).className="hint";
+    wrap.appendChild(el("p",null,"想改哪一段，點下面回去，改完會自動再存。")).className="note";
+    const j=el("div");j.className="jump";
+    D["段落"].forEach(s=>{const first=QS.findIndex(q=>q["段"]===s["代號"]);const b=el("button",{type:"button"},s["名稱"]);b.id="j-"+s["代號"];b.onclick=()=>{S.pos=first+1;save();render()};j.appendChild(b)});
+    wrap.appendChild(j);
+    next.style.display="none";skip.style.display="none";h.focus({preventScroll:true});return;
+  }
+  const q=QS[S.pos-1],sec=SEC[q["段"]];
+  const inSec=QS.filter(x=>x["段"]===q["段"]),si=inSec.indexOf(q);
+  $("count").innerHTML="";const st=el("strong",null,sec["名稱"]);$("count").appendChild(st);$("count").appendChild(document.createTextNode(`　${si+1}/${inSec.length}`));
+  $("total").textContent=`第 ${S.pos} 題，共 ${N} 題`;
+  if(si===0){const bn=el("div");bn.className="banner";bn.appendChild(el("b",null,sec["名稱"]));bn.appendChild(document.createTextNode(sec["引言"]));wrap.appendChild(bn)}
+  const h=el("h1",{tabIndex:-1},q["題"]);h.id="q-title";wrap.appendChild(h);
+  let hint=q["提示"]||"";
+  if(q["型"]==="多選")hint=(q["最多"]?`最多選 ${q["最多"]} 項。`:"可以多選。")+hint;
+  if(q["型"]==="單選")hint=hint||"選一個最接近的。";
+  wrap.appendChild(el("p",null,hint)).className="hint";
+  const v=S.a[q.id],id=q.id;
+  const grp=el("div");grp.setAttribute("role",q["型"]==="多選"?"group":"radiogroup");grp.setAttribute("aria-labelledby","q-title");
+  if(q["型"]==="短答"){
+    const t=el("textarea");t.id="t-"+id;t.value=v||"";t.setAttribute("aria-label",q["題"]);
+    let tm;t.addEventListener("input",()=>{paintNext();clearTimeout(tm);tm=setTimeout(()=>setA(id,t.value.trim()),500)});
+    t.addEventListener("blur",()=>setA(id,t.value.trim()));wrap.appendChild(t);
+  }else if(q["型"]==="滑桿"){
+    const pts=q["各點"],sc=el("div");sc.className="scale";
+    pts.forEach((lab,i)=>{const n=i+1,b=el("button",{type:"button"});b.id=`o-${id}-${n}`;b.className="opt";b.setAttribute("role","radio");
+      b.setAttribute("aria-checked",v===n);b.appendChild(el("span",null,String(n)));b.appendChild(el("small",null,lab));
+      b.onclick=()=>{setA(id,v===n?null:n);render(true)};sc.appendChild(b)});
+    grp.appendChild(sc);
+    grp.appendChild(idkBtn(q,v));wrap.appendChild(grp);
+    if(q["選填原因"]){wrap.appendChild(el("label",{htmlFor:"why-"+id},"想補充原因的話（選填）")).className="l";
+      const t=el("textarea");t.id="why-"+id;t.style.minHeight="90px";t.value=S.a[id+"_why"]||"";
+      let tm;t.addEventListener("input",()=>{clearTimeout(tm);tm=setTimeout(()=>setA(id+"_why",t.value.trim()),500)});
+      t.addEventListener("blur",()=>setA(id+"_why",t.value.trim()));wrap.appendChild(t)}
+  }else{
+    const multi=q["型"]==="多選",cur=multi?(v||[]):v,max=q["最多"],solo=q["互斥"]||[],tf=q["時段欄"];
+    q["選項"].forEach((o,i)=>{
+      const on=multi?cur.includes(o):cur===o;
+      const b=el("button",{type:"button"});b.id=`o-${id}-${i}`;b.className="opt"+(multi?" multi":"");
+      b.setAttribute("role",multi?"checkbox":"radio");b.setAttribute("aria-checked",on);
+      if(multi&&max&&!on&&!solo.includes(o)&&cur.filter(x=>x!==IDK).length>=max)b.disabled=true;
+      b.appendChild(el("span")).className="dot";b.appendChild(el("span",null,o));
+      b.onclick=()=>{
+        if(!multi)setA(id,on?null:o);
+        else{let n=cur.filter(x=>x!==IDK);n=on?n.filter(x=>x!==o):solo.includes(o)?[o]:n.filter(x=>!solo.includes(x)).concat(o);setA(id,n)}
+        if(!(multi?(S.a[id]||[]):[S.a[id]]).includes("其他"))setA(id+"_其他",null);
+        if(tf&&!(S.a[id]||[]).includes(tf["選項"]))setA(id+"_時段",null);
+        render(true);
+      };
+      grp.appendChild(b);
+      if(isOther(q,o)&&on){const t=el("input",{type:"text"});t.id="oth-"+id;t.className="other";t.placeholder="請寫下是什麼";t.value=S.a[id+"_其他"]||"";t.setAttribute("aria-label","其他的內容");
+        t.addEventListener("input",()=>setA(id+"_其他",t.value.trim()));grp.appendChild(t)}
+      if(tf&&tf["選項"]===o&&on){const l=el("label",{htmlFor:"time-"+id},tf["標籤"]);l.className="l";grp.appendChild(l);
+        const t=el("input",{type:"text"});t.id="time-"+id;t.className="other";t.placeholder=tf["提示"];t.value=S.a[id+"_時段"]||"";
+        t.addEventListener("input",()=>setA(id+"_時段",t.value.trim()));grp.appendChild(t)}
+    });
+    if(hasIdk(q))grp.appendChild(idkBtn(q,v));
+    wrap.appendChild(grp);
+  }
+  const w=el("details");w.className="why";w.appendChild(el("summary",null,"為什麼問這題"));w.appendChild(el("div",null,q["為什麼"]));wrap.appendChild(w);
+  paintNext();
+  if(keep===true){m.scrollTop=top;const f=fid&&$(fid);if(f)f.focus({preventScroll:true});return}
+  window.scrollTo(0,0);m.scrollTop=0;h.focus({preventScroll:true});
+}
+function idkBtn(q,v){
+  const multi=q["型"]==="多選",on=multi?(v||[]).includes(IDK):v===IDK;
+  const b=el("button",{type:"button"});b.id="o-"+q.id+"-idk";b.className="opt idk"+(multi?" multi":"");
+  b.setAttribute("role",multi?"checkbox":"radio");b.setAttribute("aria-checked",on);
+  b.appendChild(el("span")).className="dot";b.appendChild(el("span",null,IDK));
+  b.onclick=()=>{setA(q.id,on?null:(multi?[IDK]:IDK));setA(q.id+"_其他",null);setA(q.id+"_why",null);setA(q.id+"_時段",null);render(true)};
+  return b;
+}
+function flush(){const q=S.pos>=1&&S.pos<=N?QS[S.pos-1]:null;if(!q)return;
+  const t=$("t-"+q.id);if(t)setA(q.id,t.value.trim());
+  const w=$("why-"+q.id);if(w)setA(q.id+"_why",w.value.trim())}
+function go(d){flush();S.pos=Math.max(0,Math.min(N+1,S.pos+d));save();render()}
+$("prev").onclick=()=>go(-1);
+$("next").onclick=async()=>{
+  if(S.pos!==0)return go(1);
+  if(S.conn!=="ok")return;
+  // 真的寫一筆成功才放行，免得填完才發現沒存
+  const n=$("next");n.disabled=true;n.textContent="確認能不能存…";S.pos=1;
+  try{await S.ref.set(doc());status("已存");render()}
+  catch(e){S.pos=0;block()}
+};
+$("retry").onclick=()=>save();
+$("skip").onclick=()=>{const q=QS[S.pos-1];if(q){delete S.a[q.id];delete S.a[q.id+"_其他"];delete S.a[q.id+"_why"];delete S.a[q.id+"_時段"];const t=$("t-"+q.id);if(t)t.value="";const w=$("why-"+q.id);if(w)w.value=""}go(1)};
+
+let saving=false,again=false;
+const doc=()=>({v:1,answers:S.a,done:isDone(),pos:S.pos,updatedAt:new Date().toISOString()});
+function bad(b){if(S.bad===b)return;S.bad=b;$("bar").hidden=!b;paintNext()}
+async function save(){
+  if(!S.ref)return;
+  if(saving){again=true;return}
+  saving=true;
+  try{await S.ref.set(doc());status("已存");bad(false)}
+  catch(e){status("沒存到",true);bad(true)}
+  saving=false;if(again){again=false;save()}
+}
+function block(){S.conn="no";status("存不了答案",true);render()}
+// 免登入存檔：網址 ?k= 是這份問卷的專屬代碼，伺服器只認我們建好的代碼
+const TOKEN=new URLSearchParams(location.search).get("k")||"";
+const LK="qform:"+TOKEN;
+async function rpc(fn,body){
+  const c=new AbortController(),tm=setTimeout(()=>c.abort(),12000);
+  try{
+    const r=await fetch("https://wbfdpuytffyaetghqkbl.supabase.co/rest/v1/rpc/"+fn,{method:"POST",signal:c.signal,keepalive:true,
+      headers:{apikey:"sb_publishable_yXl1iCBorFdHNsTl1A4UPg_MQLMYukO","Content-Type":"application/json"},body:JSON.stringify(Object.assign({p_token:TOKEN},body))});
+    if(!r.ok)throw new Error("http "+r.status);
+    const j=await r.json();if(!j.ok)throw new Error(j.error);return j;
+  }finally{clearTimeout(tm)}
+}
+// 手機端另留一份，伺服器沒收到的那幾筆下次打開會補存
+const local={get(){try{return JSON.parse(localStorage.getItem(LK))}catch(e){return null}},
+  put(d,ok){try{localStorage.setItem(LK,JSON.stringify({d,ok}))}catch(e){}}};
+const REF={async set(d){local.put(d,false);await rpc("qform_save",{p_doc:d});local.put(d,true)}};
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"&&S.ref&&S.pos>=1&&S.pos<=N)flush()});
+async function connect(){
+  S.conn="wait";status("連線中…");render();
+  try{
+    if(!TOKEN)throw new Error("bad_token");
+    let d=(await rpc("qform_get",{})).doc;
+    const l=local.get(),pend=!!(l&&!l.ok&&l.d&&(!d||l.d.updatedAt>d.updatedAt));
+    if(pend)d=l.d;
+    if(d){S.a=Object.assign({},d.answers||{});S.pos=Math.max(0,Math.min(N+1,d.pos|0))}
+    S.ref=REF;S.conn="ok";status("已連線，答案自動存");render();
+    if(pend)save();
+  }catch(e){STOP=e.message==="bad_token"?STOP_LINK:STOP_NET;block()}
+}
+connect();
+</script>
+</body>
+</html>
